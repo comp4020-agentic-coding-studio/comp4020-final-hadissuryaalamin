@@ -12,9 +12,11 @@ copy, because there is no stranger to market to.
 Live at <https://comp4020-final-hadissuryaalamin.fly.dev>.
 
 StayCrew v2 development now includes a PostgreSQL runtime and a verified SQLite
-importer. The published course deployment still uses Fly/SQLite. The current
+importer. The published course deployment still uses Fly/SQLite. See the
 [migration status](docs/migration.md) and [PostgreSQL guide](docs/postgresql.md)
-separate local verification from the upcoming Vercel/Supabase deployment.
+for database work. The [durable-state guide](docs/serverless-state.md) covers
+confirmations, Slack recovery, and browser refresh. Hosted Vercel/Supabase
+deployment and acceptance remain pending.
 
 ## For the marker
 

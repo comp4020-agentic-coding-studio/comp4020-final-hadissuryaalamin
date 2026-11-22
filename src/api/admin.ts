@@ -81,7 +81,7 @@ export function applyReviewBatch(db: Database.Database, items: ReviewBatchItem[]
 export function applyReviewBatch(db: PostgresDatabase, items: ReviewBatchItem[]): Promise<void>;
 export function applyReviewBatch(db: ApplicationDatabase, items: ReviewBatchItem[]): void | Promise<void>;
 export function applyReviewBatch(db: ApplicationDatabase, items: ReviewBatchItem[]): void | Promise<void> {
-  if (db instanceof PostgresDatabase) return new PostgresRepository(db).applyReviewBatch(items).then(() => { broadcast({ type: "ranks:changed" }); });
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).applyReviewBatch(items).then(() => { db.afterCommit(() => broadcast({ type: "ranks:changed" })); });
   const period = currentPeriod();
   const run = db.transaction((rows: ReviewBatchItem[]) => {
     const insert = db.prepare("INSERT INTO reviews (cleaner_id, stars, period) VALUES (?, ?, ?)");

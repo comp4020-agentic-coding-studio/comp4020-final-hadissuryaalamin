@@ -1,6 +1,8 @@
 import { Pool, types, type PoolConfig, type PoolClient, type QueryResult, type QueryResultRow } from "pg";
 import { readFileSync } from "node:fs";
 import type Sqlite from "better-sqlite3";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { attachDatabasePool } from "@vercel/functions";
 
 export type ApplicationDatabase = Sqlite.Database | PostgresDatabase;
 
@@ -51,12 +53,15 @@ export function postgresConfig(connectionString: string, env: NodeJS.ProcessEnv 
 
 export class PostgresDatabase {
   readonly pool: Pool;
+  private readonly scope = new AsyncLocalStorage<{ client: PoolClient; afterCommit: (() => void)[] }>();
+  private savepoint = 0;
   constructor(connectionString: string, env: NodeJS.ProcessEnv = process.env) {
     this.pool = new Pool(postgresConfig(connectionString, env));
+    if (env.VERCEL === "1") attachDatabasePool(this.pool);
     this.pool.on("error", () => { console.error("PostgreSQL idle connection failed"); });
   }
   query<T extends QueryResultRow = QueryResultRow>(text: string, values: unknown[] = []): Promise<QueryResult<T>> {
-    return this.pool.query<T>(text, values);
+    return (this.scope.getStore()?.client ?? this.pool).query<T>(text, values);
   }
   prepare(sql: string) {
     const text = compileApplicationSql(sql);
@@ -77,20 +82,43 @@ export class PostgresDatabase {
     }
   }
   async transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+    const active = this.scope.getStore();
+    if (active) {
+      const name = `staycrew_${++this.savepoint}`;
+      const hookCount = active.afterCommit.length;
+      await active.client.query(`SAVEPOINT ${name}`);
+      try {
+        const result = await work(active.client);
+        await active.client.query(`RELEASE SAVEPOINT ${name}`);
+        return result;
+      } catch (error) {
+        active.afterCommit.length = hookCount;
+        await active.client.query(`ROLLBACK TO SAVEPOINT ${name}`);
+        await active.client.query(`RELEASE SAVEPOINT ${name}`);
+        throw error;
+      }
+    }
     const client = await this.pool.connect();
     let destroy = false;
+    const afterCommit: (() => void)[] = [];
     try {
       await client.query("BEGIN");
       // Transaction-local settings are compatible with Supavisor transaction pooling.
       await client.query("SET LOCAL lock_timeout = '10s'");
       await client.query("SET LOCAL statement_timeout = '30s'");
-      const result = await work(client);
+      const result = await this.scope.run({ client, afterCommit }, () => work(client));
       await client.query("COMMIT");
+      for (const notify of afterCommit) { try { notify(); } catch { console.error("Post-commit notification failed"); } }
       return result;
     } catch (error) {
       await client.query("ROLLBACK").catch(() => { destroy = true; });
       throw error;
     } finally { client.release(destroy); }
+  }
+  afterCommit(notify: () => void): void {
+    const active = this.scope.getStore();
+    if (active) active.afterCommit.push(notify);
+    else notify();
   }
   close(): Promise<void> { return this.pool.end(); }
 }

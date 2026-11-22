@@ -50,6 +50,21 @@ const MIGRATIONS: readonly string[] = [
     output_tokens INTEGER NOT NULL,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
   )`,
+  `CREATE TABLE IF NOT EXISTS pending_proposals (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    id TEXT NOT NULL UNIQUE, type TEXT NOT NULL, payload TEXT NOT NULL,
+    description TEXT NOT NULL, expires_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS pending_proposals_expiry_idx ON pending_proposals(expires_at)`,
+  `CREATE TABLE IF NOT EXISTS slack_jobs (
+    event_id TEXT PRIMARY KEY, actor_key TEXT NOT NULL, created_at INTEGER NOT NULL, payload TEXT, response TEXT,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','completed','dead')),
+    attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5), lease_token TEXT,
+    available_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS slack_jobs_ready_idx ON slack_jobs(available_at) WHERE status IN ('pending','processing')`,
+  `CREATE INDEX IF NOT EXISTS slack_jobs_expiry_idx ON slack_jobs(expires_at)`,
+  `CREATE INDEX IF NOT EXISTS slack_jobs_actor_idx ON slack_jobs(actor_key,created_at,event_id) WHERE status IN ('pending','processing')`,
 ];
 
 /** Runs every CREATE TABLE/INDEX statement. Safe to call repeatedly. */

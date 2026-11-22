@@ -1,9 +1,9 @@
 // Slack Events API webhook: epic slack-integration, task 004.
 //
 // Slack retries any webhook not answered with a 2xx within 3 seconds and an
-// LLM call takes longer, so the route verifies, dedupes and filters
-// synchronously, answers 200, then does the lookup, assistant call and Slack
-// post in a detached promise whose errors are caught and logged.
+// LLM call takes longer, so the route verifies and filters, commits an
+// encrypted job, then answers 200. Background work is registered with Vercel
+// waitUntil; the protected drain endpoint recovers abandoned jobs.
 //
 // Slack signs the exact raw bytes, so this plugin registers its own
 // application/json parser (parseAs: "string") that keeps the raw string and
@@ -14,18 +14,13 @@
 
 import type { ApplicationDatabase } from "../db/postgres.ts";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { runAssistant as realRunAssistant } from "../assistant/client.ts";
-import type { CleanerRow } from "../db/types.ts";
-import { postThreadReply as realPostThreadReply } from "../slack/client.ts";
-import { seenEvent } from "../slack/dedupe.ts";
+import { timingSafeEqual } from "node:crypto";
+import { BackgroundTasks } from "../background.ts";
+import { SlackJobs } from "../slack/jobs.ts";
+import { runSlackWorker, type SlackDeps } from "../slack/worker.ts";
 import { verifySlackSignature } from "../slack/verify.ts";
 
-const NOT_LINKED_TEXT = "Your Slack account isn't linked to a cleaner account yet. Ask an Admin to link it.";
-
-export interface SlackDeps {
-  postThreadReply?: (channel: string, threadTs: string, text: string) => Promise<void>;
-  runAssistant?: typeof realRunAssistant;
-}
+export type { SlackDeps } from "../slack/worker.ts";
 
 interface SlackEnvelope {
   type?: string;
@@ -48,8 +43,10 @@ export default async function slackRoutes(
   opts: { db: ApplicationDatabase; deps?: SlackDeps },
 ): Promise<void> {
   const { db } = opts;
-  const postThreadReply = opts.deps?.postThreadReply ?? realPostThreadReply;
-  const runAssistant = opts.deps?.runAssistant ?? realRunAssistant;
+  const jobs = new SlackJobs(db);
+  const tasks = new BackgroundTasks();
+  const work = () => runSlackWorker(db, opts.deps, () => app.log.error("slack job failed; retry queued"));
+  app.addHook("onClose", async () => { await tasks.close(); });
 
   const rawBodies = new WeakMap<FastifyRequest, string>();
   app.addContentTypeParser("application/json", { parseAs: "string" }, (request, body, done) => {
@@ -64,27 +61,14 @@ export default async function slackRoutes(
     }
   });
 
-  async function handleMessage(channel: string, threadTs: string, slackUserId: string, text: string): Promise<void> {
-    try {
-      const cleaner = await db.prepare("SELECT * FROM cleaners WHERE slack_user_id = ?").get(slackUserId) as
-        | CleanerRow
-        | undefined;
-      let reply: string;
-      if (!cleaner) {
-        reply = NOT_LINKED_TEXT;
-      } else {
-        try {
-          reply = await runAssistant(text, { db, role: "cleaner", userId: cleaner.user_id, via: "slack" });
-        } catch (err) {
-          reply = err instanceof Error ? err.message : String(err);
-        }
-      }
-      await postThreadReply(channel, threadTs, reply);
-    } catch (err) {
-      // postThreadReply's errors carry only Slack's error code, never the token.
-      app.log.error({ slackError: err instanceof Error ? err.message : "unknown" }, "slack reply failed");
-    }
-  }
+  app.get("/api/internal/slack/drain", async (request, reply) => {
+    const secret = process.env.CRON_SECRET;
+    if (!secret) return reply.code(503).send({ error: "job runner is not configured" });
+    const expected = Buffer.from(`Bearer ${secret}`);
+    const actual = Buffer.from(request.headers.authorization ?? "");
+    if (actual.length !== expected.length || !timingSafeEqual(actual,expected)) return reply.code(401).send({ error: "unauthorized" });
+    return reply.send({ processed: await work() });
+  });
 
   app.post("/api/slack/events", async (request, reply) => {
     const signingSecret = process.env.SLACK_SIGNING_SECRET;
@@ -115,10 +99,6 @@ export default async function slackRoutes(
       return reply.code(200).send();
     }
 
-    if (typeof body.event_id === "string" && seenEvent(body.event_id)) {
-      return reply.code(200).send();
-    }
-
     const event = body.event;
     if (
       !event ||
@@ -133,8 +113,15 @@ export default async function slackRoutes(
       return reply.code(200).send();
     }
 
-    const threadTs = event.thread_ts ?? event.ts;
-    void handleMessage(channelId, threadTs, event.user, event.text);
+    if (typeof body.event_id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(body.event_id)) {
+      return reply.code(400).send({ error: "event_id is required" });
+    }
+    if (event.thread_ts !== undefined && typeof event.thread_ts !== "string") {
+      return reply.code(400).send({ error: "thread_ts must be a string" });
+    }
+    await jobs.enqueue(body.event_id, { channel: channelId, threadTs: event.thread_ts ?? event.ts,
+      slackUserId: event.user, text: event.text });
+    tasks.run(work().then(() => {}));
     return reply.code(200).send();
   });
 }

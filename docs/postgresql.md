@@ -136,6 +136,6 @@ out-of-range IDs, or normalization collisions in a separately reviewed copy;
 do not silently drop or change source records to force an import through.
 
 Final cutover still needs a fresh authoritative snapshot and write pause.
-Durable proposals/Slack idempotency, supported background replies, and updates
-across instances precede Vercel preview and the production switch in
+The [durable-state implementation](serverless-state.md) is verified locally.
+Hosted background execution and recovery scheduling must pass preview acceptance before the production switch in
 [migration.md](migration.md).

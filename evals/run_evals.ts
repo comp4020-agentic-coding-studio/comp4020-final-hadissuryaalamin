@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -36,7 +36,7 @@ export function scoreTurn(db: Fixture, turn: EvalTurn, reply: string, unchanged:
   const expected = [...turn.picks].sort((a, b) => a.property_id - b.property_id);
   if (JSON.stringify(picks) !== JSON.stringify(expected)) failures.push("Property ownership or slots differ from the expected state");
   for (const [actor, { userId }] of Object.entries(ACTORS)) {
-    if (getProposal(userId)?.type !== turn.pending[actor as keyof typeof ACTORS]) {
+    if (getProposal(db, userId)?.type !== turn.pending[actor as keyof typeof ACTORS]) {
       failures.push(`Wrong pending proposal for ${actor}`);
     }
   }
@@ -52,7 +52,7 @@ async function scorePostgresTurn(db: PostgresDatabase, turn: EvalTurn, reply: st
     failures.push("Property ownership or slots differ from the expected state");
   }
   for (const [actor, { userId }] of Object.entries(ACTORS)) {
-    if (getProposal(userId)?.type !== turn.pending[actor as keyof typeof ACTORS]) failures.push(`Wrong pending proposal for ${actor}`);
+    if ((await getProposal(db, userId))?.type !== turn.pending[actor as keyof typeof ACTORS]) failures.push(`Wrong pending proposal for ${actor}`);
   }
   if (await readProtectedState(db) !== unchanged) failures.push("Unexpected account, review, rank, or property changes");
   return failures;
@@ -77,8 +77,10 @@ export async function runEvals(mode: "replay" | "live", only?: string, createDat
   }
   const cases = only ? GOLDEN_SET.filter((item) => item.id === only) : GOLDEN_SET;
   if (cases.length === 0) throw new Error(`Unknown golden-set case: ${only}`);
-  const savedEnv = Object.fromEntries(["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ASSISTANT_TEST_STUB"]
+  const savedEnv = Object.fromEntries(["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ASSISTANT_TEST_STUB", "SESSION_SECRET"]
     .map((key) => [key, process.env[key]]));
+  // Evals use synthetic isolated databases; their encrypted proposals need a key.
+  if (!process.env.SESSION_SECRET) process.env.SESSION_SECRET=randomBytes(32).toString("base64url");
   const replay = mode === "replay" ? await startReplayServer() : undefined;
   if (replay) {
     process.env.ANTHROPIC_BASE_URL = replay.baseURL;
@@ -89,7 +91,7 @@ export async function runEvals(mode: "replay" | "live", only?: string, createDat
   try {
     for (const scenario of cases) {
       const db = createDatabase ? await createDatabase() : createEvalFixture();
-      for (const actor of Object.values(ACTORS)) clearProposal(actor.userId);
+      for (const actor of Object.values(ACTORS)) await clearProposal(db, actor.userId);
       try {
         if (scenario.seedProposal) {
           await runTool("propose_claim_property", context(db, scenario.actor), { property_id: 4 });
@@ -133,7 +135,7 @@ export async function runEvals(mode: "replay" | "live", only?: string, createDat
           });
         }
       } finally {
-        for (const actor of Object.values(ACTORS)) clearProposal(actor.userId);
+        for (const actor of Object.values(ACTORS)) await clearProposal(db, actor.userId);
         await db.close();
       }
     }

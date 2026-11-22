@@ -314,9 +314,8 @@
 
       // Live updates (public/realtime.js): any claim, release or rank change
       // re-runs the same refreshAll() the page loads with.
-      onRealtime("pick:claimed", () => refreshAll().catch((err) => console.error(err)));
-      onRealtime("pick:released", () => refreshAll().catch((err) => console.error(err)));
-      onRealtime("ranks:changed", () => refreshAll().catch((err) => console.error(err)));
+
+      onRealtime("refresh", () => refreshAll().catch((err) => console.error(err)));
 
       refreshAll().catch((err) => console.error(err));
     </script>

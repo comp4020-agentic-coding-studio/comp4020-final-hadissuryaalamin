@@ -234,8 +234,8 @@
 
       // Live updates (public/realtime.js): a claim/release elsewhere never
       // removes a row here, it just changes who holds it.
-      onRealtime("pick:claimed", () => refreshAll().catch((err) => console.error(err)));
-      onRealtime("pick:released", () => refreshAll().catch((err) => console.error(err)));
+
+      onRealtime("refresh", () => refreshAll().catch((err) => console.error(err)));
 
       (async () => {
         try {

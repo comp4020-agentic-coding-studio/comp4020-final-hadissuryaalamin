@@ -403,9 +403,8 @@
 
       // Live updates (public/realtime.js): standings, roster and the summary
       // all come out of refreshAll(), so any of these events just re-runs it.
-      onRealtime("ranks:changed", () => refreshAll().catch((err) => console.error(err)));
-      onRealtime("pick:claimed", () => refreshAll().catch((err) => console.error(err)));
-      onRealtime("pick:released", () => refreshAll().catch((err) => console.error(err)));
+
+      onRealtime("refresh", () => refreshAll().catch((err) => console.error(err)));
 
       (async () => {
         try {

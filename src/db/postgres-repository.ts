@@ -56,6 +56,10 @@ export class PostgresRepository {
 
   async createCleaner(username: string, password: string) {
     const hash = await hashPassword(password);
+    return this.createCleanerHash(username, hash);
+  }
+
+  async createCleanerHash(username: string, hash: string) {
     return this.db.transaction(async (client) => {
       const user = (await client.query<{ id: number }>(
         "INSERT INTO staycrew.users (username, password_hash, role) VALUES ($1, $2, 'cleaner') RETURNING id", [username, hash],

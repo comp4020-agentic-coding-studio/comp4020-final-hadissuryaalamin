@@ -22,8 +22,14 @@ export async function createCleanerAccount(
   db: ApplicationDatabase,
   input: CreateCleanerAccountInput,
 ): Promise<CreateCleanerAccountResult> {
-  if (db instanceof PostgresDatabase) return new PostgresRepository(db).createCleaner(input.username, input.password);
   const passwordHash = await hashPassword(input.password);
+  return createCleanerAccountFromHash(db, input.username, passwordHash);
+}
+
+/** Internal confirmation path: plaintext passwords never enter proposal storage. */
+export async function createCleanerAccountFromHash(db: ApplicationDatabase, username: string, passwordHash: string): Promise<CreateCleanerAccountResult> {
+  if (!/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(passwordHash)) throw new Error("Invalid password hash");
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).createCleanerHash(username, passwordHash);
 
   const insert = db.transaction((username: string, hash: string): number => {
     const result = db
@@ -34,6 +40,6 @@ export async function createCleanerAccount(
     return userId;
   });
 
-  const userId = insert(input.username, passwordHash);
-  return { user_id: userId, username: input.username };
+  const userId = insert(username, passwordHash);
+  return { user_id: userId, username };
 }

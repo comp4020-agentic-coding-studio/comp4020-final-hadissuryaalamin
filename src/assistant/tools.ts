@@ -17,8 +17,11 @@ import {
   propertyNameTaken,
   type ReviewBatchItem,
 } from "../api/admin.ts";
-import { createCleanerAccount } from "../auth/index.ts";
-import { setProposal, getProposal, clearProposal, consumeProposal } from "./proposals.ts";
+import { createCleanerAccountFromHash } from "../auth/accounts.ts";
+import { hashPassword } from "../auth/password.ts";
+import { PostgresDatabase } from "../db/postgres.ts";
+import { isUniqueViolation } from "../db/errors.ts";
+import { setProposal, clearProposal, withProposal, type Proposal } from "./proposals.ts";
 import { parseReviewsCsv, parseCleanersCsv, parsePropertiesCsv } from "./csv.ts";
 import { capForRank } from "../ranking/index.ts";
 import type { CleanerRow, PickRow, PropertyRow } from "../db/types.ts";
@@ -189,6 +192,8 @@ export interface RunToolContext {
   db: ApplicationDatabase;
   role: "cleaner" | "admin";
   userId: number;
+  /** Captured by the assistant at request start. null forbids same-turn execution. */
+  pendingProposalId?: string | null;
   /** Where the request came from, for the audit log. Defaults to "assistant" (the in-app chat). */
   via?: "assistant" | "slack";
   /** The file the user attached to this message, if any. propose_*_from_file
@@ -246,7 +251,7 @@ async function proposeClaimProperty(ctx: RunToolContext, input: Record<string, u
   const username = user?.username ?? `user ${userId}`;
 
   const description = `Claim ${property.name} at ${property.address} for ${username}.`;
-  setProposal(userId, "claim_property", { propertyId }, description);
+  await setProposal(db, userId, "claim_property", { propertyId }, description);
   return description;
 }
 
@@ -278,7 +283,7 @@ async function proposeReleaseProperty(ctx: RunToolContext, input: Record<string,
   const propertyAddress = property?.address ?? "an unknown address";
 
   const description = `Release ${propertyName} at ${propertyAddress}.`;
-  setProposal(userId, "release_property", { pickId }, description);
+  await setProposal(db, userId, "release_property", { pickId }, description);
   return description;
 }
 
@@ -307,7 +312,7 @@ async function proposeReviewBatchFromFile(ctx: RunToolContext): Promise<string> 
     description += ` Unknown username(s): ${formatNameList(unknownUsernames)}.`;
   }
 
-  setProposal(ctx.userId, "review_batch", { items }, description);
+  await setProposal(ctx.db, ctx.userId, "review_batch", { items }, description);
   return description;
 }
 
@@ -339,7 +344,8 @@ async function proposeCreateCleanersFromFile(ctx: RunToolContext): Promise<strin
     description += ` Skipped ${invalidLines.length} invalid line(s).`;
   }
 
-  setProposal(ctx.userId, "create_cleaners", { rows }, description);
+  const hashedRows = await Promise.all(rows.map(async (row) => ({ username: row.username, passwordHash: await hashPassword(row.password) })));
+  await setProposal(ctx.db, ctx.userId, "create_cleaners", { rows: hashedRows }, description);
   return description;
 }
 
@@ -385,7 +391,7 @@ async function proposeCreatePropertiesFromFile(ctx: RunToolContext): Promise<str
     return description + " Nothing new to create.";
   }
 
-  setProposal(ctx.userId, "create_properties", { rows }, description);
+  await setProposal(ctx.db, ctx.userId, "create_properties", { rows }, description);
   return description;
 }
 
@@ -410,7 +416,7 @@ async function proposeCreateCleaner(ctx: RunToolContext, input: Record<string, u
   }
 
   const description = `Create cleaner account "${username}".`;
-  setProposal(ctx.userId, "create_cleaners", { rows: [{ username, password }] }, description);
+  await setProposal(ctx.db, ctx.userId, "create_cleaners", { rows: [{ username, passwordHash: await hashPassword(password) }] }, description);
   return description;
 }
 
@@ -447,7 +453,7 @@ async function proposeCreateProperties(ctx: RunToolContext, input: Record<string
   const description = `Create ${fresh.length} propert${fresh.length === 1 ? "y" : "ies"}: ${formatNameList(
     fresh.map((r) => r.name),
   )}.${takenNote}`;
-  setProposal(ctx.userId, "create_properties", { rows: fresh }, description);
+  await setProposal(ctx.db, ctx.userId, "create_properties", { rows: fresh }, description);
   return description;
 }
 
@@ -490,19 +496,25 @@ async function releaseResultMessage(
 }
 
 /**
- * Carries out whatever is in `getProposal(ctx.userId)` -- the only code path
+ * Carries out whatever is in `getProposal(ctx.db, ctx.userId)` -- the only code path
  * in this file that actually writes picks/reviews/cleaners/properties --
  * dispatching on the proposal's `type` across every kind a propose_* tool
- * can store. Always clears the slot before returning, on every branch
- * (including an unknown/missing type), so a stale or malformed entry can
- * never be executed twice. Returns "Nothing pending to confirm." if there
- * is no pending proposal.
+ * can store. PostgreSQL consumes the proposal and applies the action in one
+ * transaction; an interrupted transaction restores both. Returns
+ * "Nothing pending to confirm." when its captured version is unavailable.
  */
 async function executePendingAction(ctx: RunToolContext): Promise<string> {
-  const proposal = consumeProposal(ctx.userId);
-  if (!proposal) return "Nothing pending to confirm.";
-  const log = async (action: string, outcome: Outcome, detail: string) =>
-    audit({ ...await actorLabel(ctx.db, ctx.userId), via: ctx.via ?? "assistant", action, outcome, detail });
+  return await withProposal(ctx.db, ctx.userId, ctx.pendingProposalId, (proposal) => executeProposal(ctx, proposal)) ?? "Nothing pending to confirm.";
+}
+
+async function executeProposal(ctx: RunToolContext, proposal: Proposal): Promise<string> {
+  const cleanerAction = ["claim_property", "release_property"].includes(proposal.type);
+  if (cleanerAction ? ctx.role !== "cleaner" : ctx.role !== "admin") return "That action is not available to your role.";
+  const log = async (action: string, outcome: Outcome, detail: string) => {
+    const entry={ ...await actorLabel(ctx.db, ctx.userId), via: ctx.via ?? "assistant", action, outcome, detail };
+    if (ctx.db instanceof PostgresDatabase) ctx.db.afterCommit(() => audit(entry));
+    else audit(entry);
+  };
 
   switch (proposal.type) {
     case "claim_property": {
@@ -537,14 +549,15 @@ async function executePendingAction(ctx: RunToolContext): Promise<string> {
       return `Submitted ${data.items.length} review(s).`;
     }
     case "create_cleaners": {
-      const data = proposal.data as { rows: { username: string; password: string }[] };
+      const data = proposal.data as { rows: { username: string; passwordHash: string }[] };
       let created = 0;
       const failed: string[] = [];
       for (const row of data.rows) {
         try {
-          await createCleanerAccount(ctx.db, row);
+          await createCleanerAccountFromHash(ctx.db, row.username, row.passwordHash);
           created++;
-        } catch {
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
           failed.push(row.username);
         }
       }
@@ -575,9 +588,8 @@ async function executePendingAction(ctx: RunToolContext): Promise<string> {
 }
 
 /** Discards the pending proposal for `ctx.userId`, if any, without carrying it out. */
-function cancelPendingAction(ctx: RunToolContext): string {
-  const hadProposal = getProposal(ctx.userId) !== undefined;
-  clearProposal(ctx.userId);
+async function cancelPendingAction(ctx: RunToolContext): Promise<string> {
+  const hadProposal = await clearProposal(ctx.db, ctx.userId, ctx.pendingProposalId);
   return hadProposal ? "Cancelled." : "Nothing was pending.";
 }
 

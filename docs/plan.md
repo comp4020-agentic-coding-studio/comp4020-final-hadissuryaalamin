@@ -26,7 +26,8 @@ and restored into an isolated copy. The [baseline record](baselines/v1.md)
 distinguishes the verified replay from the still-pending live model evaluation.
 The [PostgreSQL implementation](migrations/postgresql-2026-11-22.md) now includes
 the schema, importer, async runtime, production-data rehearsal, and real
-concurrency checks. Durable serverless state and hosting verification are next;
+concurrency checks. [Durable proposals, Slack jobs, and browser polling](serverless-state.md)
+are implemented and verified locally. Hosted lifecycle, scheduling, and preview verification are next;
 migration acceptance is not yet complete.
 
 - Tag the current version `v1.0` in git so you can always compare.

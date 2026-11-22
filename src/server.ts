@@ -44,6 +44,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 // invalidates existing cookies, which is acceptable for a dev box and is NOT
 // how it should run in prod (hence the recommendation above).
 if (!process.env.SESSION_SECRET) {
+  if (process.env.DATABASE_URL || process.env.VERCEL === "1") throw new Error("SESSION_SECRET must be configured for persistent deployments");
   process.env.SESSION_SECRET = randomBytes(32).toString("base64url");
 }
 
@@ -58,7 +59,8 @@ export function buildApp(): ReturnType<typeof Fastify> {
   // available to routes that want to know who's logged in without
   // *requiring* a session (none currently do, but it's the integration
   // point the task calls for).
-  app.addHook("onRequest", async (request) => {
+  app.addHook("onRequest", async (request, reply) => {
+    if (request.url.startsWith("/api/")) reply.header("cache-control","private, no-store");
     const token = readSessionCookie(request.headers.cookie);
     const session = verifySessionToken(token);
     if (session) {

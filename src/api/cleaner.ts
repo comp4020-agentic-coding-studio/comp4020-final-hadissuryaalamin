@@ -138,7 +138,7 @@ export function claimProperty(db: PostgresDatabase, userId: number, propertyId: 
 export function claimProperty(db: ApplicationDatabase, userId: number, propertyId: number): ClaimResult | Promise<ClaimResult>;
 export function claimProperty(db: ApplicationDatabase, userId: number, propertyId: number): ClaimResult | Promise<ClaimResult> {
   if (db instanceof PostgresDatabase) return new PostgresRepository(db).claimProperty(userId, propertyId).then((result) => {
-    if (result.ok) broadcast({ type: "pick:claimed", payload: { property_id: propertyId } });
+    if (result.ok) db.afterCommit(() => broadcast({ type: "pick:claimed", payload: { property_id: propertyId } }));
     return result;
   });
   const cleaner = db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(userId) as
@@ -201,7 +201,7 @@ export function releaseProperty(db: PostgresDatabase, userId: number, pickId: nu
 export function releaseProperty(db: ApplicationDatabase, userId: number, pickId: number): ReleaseResult | Promise<ReleaseResult>;
 export function releaseProperty(db: ApplicationDatabase, userId: number, pickId: number): ReleaseResult | Promise<ReleaseResult> {
   if (db instanceof PostgresDatabase) return new PostgresRepository(db).releaseProperty(userId, pickId).then((result) => {
-    if (result.ok) broadcast({ type: "pick:released", payload: { property_id: result.pick.property_id } });
+    if (result.ok) db.afterCommit(() => broadcast({ type: "pick:released", payload: { property_id: result.pick.property_id } }));
     return result;
   });
   const pick = db.prepare("SELECT * FROM picks WHERE id = ?").get(pickId) as PickRow | undefined;

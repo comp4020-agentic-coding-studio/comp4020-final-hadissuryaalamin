@@ -12,6 +12,7 @@ export async function postThreadReply(channel: string, threadTs: string, text: s
 
   const response = await fetch(POST_MESSAGE_URL, {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     headers: {
       Authorization: `Bearer ${process.env.SLACK_BOT_TOKEN}`,
       "Content-Type": "application/json; charset=utf-8",
@@ -20,7 +21,7 @@ export async function postThreadReply(channel: string, threadTs: string, text: s
   });
 
   const result = (await response.json()) as { ok?: boolean; error?: string };
-  if (!result.ok) {
+  if (!response.ok || !result.ok) {
     throw new Error(`slack chat.postMessage failed: ${result.error ?? "unknown_error"}`);
   }
 }

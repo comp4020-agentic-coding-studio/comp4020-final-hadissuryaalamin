@@ -4,7 +4,7 @@
 
 Decision recorded on 22 November 2026: operate StayCrew as a personal project on **Vercel + Supabase**, retain the existing course data, and minimize recurring costs. This replaces the earlier tentative AWS/Lightsail-first hosting plan. AWS can be explored separately later.
 
-Status (22 November 2026): source preservation, the authoritative backup, and the local PostgreSQL milestone are verified. The private [StayCrewV2 repository](https://github.com/hadissuryaalamin/StayCrewV2) retains the original history and four tags. The [production snapshot](backups/fly-v1-2026-11-22.md) has been rehearsed into PostgreSQL with all 189 rows and fields preserved. The app supports PostgreSQL through `DATABASE_URL`; see [the implementation record](migrations/postgresql-2026-11-22.md) and [operating guide](postgresql.md). Checks include 291 unit tests, 23 PostgreSQL integration tests, 19 HTTP/WebSocket contracts on each backend, and 28/28 replay messages per backend. Durable serverless state, Slack background work, and updates across instances are next. Live model evaluation, hosted Supabase/Vercel configuration, and cutover remain open. Production still uses course Fly/SQLite and the existing Slack webhook.
+Status (22 November 2026): source preservation, the authoritative backup, and the local PostgreSQL milestone are verified. The private [StayCrewV2 repository](https://github.com/hadissuryaalamin/StayCrewV2) retains the original history and four tags. The [production snapshot](backups/fly-v1-2026-11-22.md) has been rehearsed into PostgreSQL with all 189 rows and fields preserved. The app supports PostgreSQL through `DATABASE_URL`; see [the implementation record](migrations/postgresql-2026-11-22.md) and [operating guide](postgresql.md). Checks include 291 unit tests, 23 PostgreSQL integration tests, 19 HTTP/WebSocket contracts on each backend, and 28/28 replay messages per backend. The [durable-state implementation](serverless-state.md) now persists proposals and Slack jobs, registers background work, and refreshes browsers across instances. Local checks pass: 297 unit tests, 35 PostgreSQL integration tests, and 19 contracts per backend. Hosted background execution and scheduled recovery still need preview verification. Live model evaluation, hosted Supabase/Vercel configuration, and cutover remain open. Production still uses course Fly/SQLite and the existing Slack webhook.
 
 ```text
 Browser + Slack → Vercel: frontend + Fastify backend → Supabase PostgreSQL
@@ -36,9 +36,9 @@ Measure the production database before selecting the Free plan. Free hosting doe
 - SQLite through `better-sqlite3`, with users, cleaners, reviews, properties, picks, and assistant usage.
 - Two roles, signed session cookies, ranking rules, property slot caps, and database-enforced claim uniqueness.
 - Shared business functions used by web pages, the assistant, and Slack.
-- Proposed actions require confirmation; pending proposals and Slack event deduplication currently live in process memory.
-- A signed Slack webhook acknowledges quickly, then runs assistant/reply work in a detached promise.
-- WebSocket broadcasts currently reach clients registered in the same server process.
+- Proposed actions require confirmation. The v2 working tree stores versioned proposals and encrypted Slack jobs in the private database.
+- A signed Slack webhook commits the job before acknowledgement, then registers supported background work; a private recovery endpoint drains retries.
+- The browser uses authenticated polling for updates across instances. The legacy WebSocket endpoint remains available for local contracts.
 - Existing Docker image, TypeScript/Vitest checks, and course-specific Fly deployment workflow.
 
 These state and background-processing assumptions need adaptation before Vercel deployment. [Vercel supports Fastify](https://vercel.com/docs/frameworks/backend/fastify), but its [function filesystem is not persistent](https://vercel.com/docs/functions/runtimes#file-system-support). Uploading a writable SQLite file alongside the app is not a persistence solution.

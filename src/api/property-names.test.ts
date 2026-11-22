@@ -74,9 +74,9 @@ describe("property names are unique", () => {
     }));
 
     expect(reply).toContain("Left out, already exist: king01, BAY02.");
-    const proposal = getProposal(adminId) as { data: { rows: { name: string }[] } };
+    const proposal = getProposal(db, adminId) as { data: { rows: { name: string }[] } };
     expect(proposal.data.rows.map((r) => r.name)).toEqual(["Bay02"]);
-    clearProposal(adminId);
+    clearProposal(db, adminId);
   });
 
   it("the CSV path leaves out existing names too", async () => {
@@ -92,9 +92,9 @@ describe("property names are unique", () => {
     const reply = String(await runTool("propose_create_properties_from_file", ctx));
 
     expect(reply.toLowerCase()).toContain("already exist");
-    const proposal = getProposal(adminId) as { data: { rows: { name: string }[] } };
+    const proposal = getProposal(db, adminId) as { data: { rows: { name: string }[] } };
     expect(proposal.data.rows.map((r) => r.name)).toEqual(["King03"]);
-    clearProposal(adminId);
+    clearProposal(db, adminId);
   });
 
   it("migrating a database that already holds duplicates still boots, without the rule", () => {
