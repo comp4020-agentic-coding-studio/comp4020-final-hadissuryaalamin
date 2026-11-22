@@ -43,10 +43,14 @@ export function postgresConfig(connectionString: string, env: NodeJS.ProcessEnv 
   for (const key of ["ssl", "sslmode", "sslcert", "sslkey", "sslrootcert"]) url.searchParams.delete(key);
   const max = Number(env.DATABASE_POOL_MAX ?? 2);
   if (!Number.isInteger(max) || max < 1 || max > 20) throw new Error("DATABASE_POOL_MAX must be an integer from 1 to 20");
+  // A static module URL lets Vercel trace the public CA and avoids relying on cwd.
+  const caFile = env.DATABASE_CA_FILE === "config/certs/supabase-root-2021.crt"
+    ? new URL("../../config/certs/supabase-root-2021.crt", import.meta.url)
+    : env.DATABASE_CA_FILE;
   return {
     connectionString: url.toString(), max, connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 10_000, allowExitOnIdle: true, application_name: "staycrew",
-    ssl: local ? false : { rejectUnauthorized: true, ...(env.DATABASE_CA_FILE ? { ca: readFileSync(env.DATABASE_CA_FILE, "utf8") } : {}) },
+    ssl: local ? false : { rejectUnauthorized: true, ...(caFile ? { ca: readFileSync(caFile, "utf8") } : {}) },
     types: valueTypes,
   };
 }

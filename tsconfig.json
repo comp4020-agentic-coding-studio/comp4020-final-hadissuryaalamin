@@ -8,6 +8,8 @@
     // Imports name the file they mean, extension and all --- which is what
     // node itself wants when it runs a .ts file directly.
     "allowImportingTsExtensions": true,
+    // Native Node runs .ts sources; Vercel's emitted JS must import .js files.
+    "rewriteRelativeImportExtensions": true,
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"],
     "strict": true,

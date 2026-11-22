@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { readFileSync } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import { marked } from "marked";
@@ -186,21 +187,30 @@ ${body}
   return app;
 }
 
-async function main(): Promise<void> {
-  if (db instanceof PostgresDatabase) await db.assertRuntimePrivileges();
-  // Boots the admin account from SEED_ADMIN_USERNAME/SEED_ADMIN_PASSWORD if
-  // none exists yet; no-op otherwise (see src/auth/seed.ts).
-  await seedAdminIfMissing(db);
+const app = buildApp();
+let initialized: Promise<void> | undefined;
 
-  const app = buildApp();
+function initialize(): Promise<void> {
+  // Concurrent first requests must share privilege checks, seeding, and route setup.
+  return initialized ??= (async () => {
+    if (db instanceof PostgresDatabase) await db.assertRuntimePrivileges();
+    await seedAdminIfMissing(db);
+    await app.ready();
+  })().catch((error: unknown) => { initialized = undefined; throw error; });
+}
+
+export default async function handler(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  await initialize();
+  app.server.emit("request", request, response);
+}
+
+async function main(): Promise<void> {
+  await initialize();
   const port = Number(process.env.PORT ?? 8080);
   await app.listen({ host: "0.0.0.0", port });
 }
 
-// This module is only ever run directly (`node src/server.ts`), never
-// imported by a test — `buildApp` above is exported for that if a future
-// task wants it, but nothing currently does.
-main().catch((err: unknown) => {
+if (process.env.VERCEL !== "1") main().catch((err: unknown) => {
   console.error(err);
   process.exit(1);
 });
