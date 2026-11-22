@@ -193,6 +193,11 @@ mise tool versions and frozen pnpm lockfile, then runs typechecking, unit tests
 suite. It needs no hosted database credentials, model key, Slack token, or Vercel
 token. The existing course/Fly workflow remains operational during migration.
 
+The replay records a comparison with the original `v1.0` baseline. CI fetches full
+history and restores that ref locally at the verified commit
+`fcada1f5129d3d4b60697dbc3a7e5639b365b138` if the tag is absent; an existing tag
+must resolve to that same commit. This does not publish or replace a remote tag.
+
 The workflow passed `actionlint` in the official container, image digest
 `sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667`.
 The commands it invokes most recently passed locally: 299 unit tests, 35
