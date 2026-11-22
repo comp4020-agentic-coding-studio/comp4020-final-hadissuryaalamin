@@ -9,6 +9,8 @@
     "check:evidence": "node scripts/check-evidence.ts",
     "eval": "node evals/run_evals.ts",
     "db:backup": "node scripts/sqlite-backup.ts",
+    "db:verify": "node scripts/verify-sqlite-backup.ts",
+    "db:restore-check": "node scripts/restore-sqlite-backup.ts",
     "test": "vitest run",
     "test:unit": "vitest run --config vitest.unit.config.ts",
     "start": "node src/server.ts"

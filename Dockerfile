@@ -24,6 +24,8 @@ WORKDIR /app
 # this install run its native build step non-interactively — no
 # `pnpm approve-builds` needed, it's already declared in the committed config.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# The root prepare lifecycle runs during install, including --prod installs.
+COPY scripts/prepare.ts ./scripts/prepare.ts
 RUN corepack enable \
     && pnpm install --prod --frozen-lockfile
 

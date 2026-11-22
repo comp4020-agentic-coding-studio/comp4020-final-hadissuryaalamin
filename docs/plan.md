@@ -19,9 +19,12 @@ Take StayCrew from a live course assignment to a small production system: it ans
 
 Progress on 22 November 2026: local `v1.0` tag, existing application checks,
 22 synthetic assistant scenarios (28 messages), a replay/live eval runner,
-and WAL-aware SQLite backup tooling are in place. The [baseline record](baselines/v1.md)
-distinguishes the verified replay from the still-pending live model evaluation
-and authoritative Fly backup. Migration acceptance is not yet complete.
+and WAL-aware SQLite backup tooling are in place. The private personal repository
+now retains the existing history and tags. The [authoritative Fly backup](backups/fly-v1-2026-11-22.md)
+has been captured, downloaded with explicit destination approval, verified,
+and restored into an isolated copy. The [baseline record](baselines/v1.md)
+distinguishes the verified replay from the still-pending live model evaluation.
+PostgreSQL conversion is next; migration acceptance is not yet complete.
 
 - Tag the current version `v1.0` in git so you can always compare.
 - Write a small **golden set** of 20–30 Slack messages with the expected outcome:

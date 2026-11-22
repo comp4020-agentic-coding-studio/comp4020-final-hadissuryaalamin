@@ -3,8 +3,16 @@
 # it, node_modules and any local data ship to the builder.
 .git
 node_modules
+data
+.pnpm-store
 dist
 *.log
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.manifest.json
 .env
 .env.*
 .envrc
