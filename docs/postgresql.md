@@ -2,8 +2,15 @@
 
 The app runs against PostgreSQL when `DATABASE_URL` is set. Without it, the
 existing SQLite path remains available for v1 comparison. Production still uses
-course Fly/SQLite; no Supabase project or Vercel deployment has been provisioned.
+course Fly/SQLite. The new Free-plan StayCrewV2 Supabase project in Sydney is
+provisioned with both migrations and a restricted runtime login. Hosted pooler
+tests and encrypted transport on both pooler connection legs are verified after
+SSL enforcement. The Vercel Preview is running, with basic Admin/Cleaner flows
+verified and GitHub Preview CI passing. Native Git deployment and owner import
+connectivity remain pending; see [the Preview setup](vercel-preview.md).
 See [the verified database milestone](migrations/postgresql-2026-11-22.md).
+The [hosted setup checklist](supabase-setup.md) records the project reference,
+hosted schema/access verification, and the remaining setup checks.
 
 ## Verify locally
 
@@ -44,8 +51,8 @@ supabase migration list --remote="PROJECT_REF"
 supabase db advisors --remote="PROJECT_REF" --type=all --level=warn --fail-on=error
 ```
 
-Replace `PROJECT_REF` with the independently owned target; a hosted project
-has not been selected yet. Keep CLI access tokens scoped and database
+Replace `PROJECT_REF` with `mjjpzokvfntkzamlcenk`, the independently owned target
+recorded in [the hosted setup checklist](supabase-setup.md). Keep CLI access tokens scoped and database
 passwords private, never on command arguments or in Git. The test harness
 applies the same SQL directly to isolated fixture databases. Separate CLI
 verification confirmed the official migration history and an idempotent push.
