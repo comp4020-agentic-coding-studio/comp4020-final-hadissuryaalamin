@@ -196,7 +196,8 @@ token. The existing course/Fly workflow remains operational during migration.
 The workflow passed `actionlint` in the official container, image digest
 `sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667`.
 The commands it invokes most recently passed locally: 299 unit tests, 35
-PostgreSQL tests, and 19 HTTP contracts. It has not run on GitHub yet.
+PostgreSQL tests, and 19 HTTP contracts. GitHub run results are available in the
+[draft pull request checks](https://github.com/hadissuryaalamin/StayCrewV2/pull/1/checks).
 
 Preview deployment will use Vercel's native Git integration rather than a second
 deployment job. CI checks and native Preview builds run independently; CI is not
@@ -205,10 +206,14 @@ yet a deployment gate. `vercel.json` now sets
 `main` once this configuration is published. Unspecified branches remain enabled,
 as documented in [Vercel Git configuration](https://vercel.com/docs/project-configuration/git-configuration).
 
-These changes are local and have not been pushed. Publish the reviewed fixes and
-workflow on a feature branch, create a draft pull request, and connect that
-repository to the existing Vercel project with Production branch `main`. Avoid
-creating another project. Before connecting, ensure the disabled-main Git
+The owner approved publication, and the reviewed changes are published on
+`preview/vercel-supabase` in [draft PR #1](https://github.com/hadissuryaalamin/StayCrewV2/pull/1).
+The branch retains the three preceding migration commits required by the current
+application. Repository `main` has not been changed. A separate existing local
+edit to `docs/postgresql.md` was excluded from the publication commit.
+
+Next, connect the repository to the existing Vercel project with Production
+branch `main`. Avoid creating another project. Before connecting, ensure the disabled-main Git
 configuration is present on the repository's default branch. If the import UI
 requires an initial Production deploy, stop that import path and configure only
 the existing project's Git connection. Git auto-deployment is not active yet;
