@@ -9,11 +9,17 @@ import type Database from "better-sqlite3";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { requireAuth } from "../auth/index.ts";
 import { activePeriod, capForRank, computeScore, type PeriodedReview, type Rank } from "../ranking/index.ts";
-import type { CleanerRow, PickRow, PropertyRow } from "../db/types.ts";
+import type { CleanerRow, CleanerStatus, PickRow, PropertyRow } from "../db/types.ts";
+import { PostgresDatabase, type ApplicationDatabase } from "../db/postgres.ts";
+import { PostgresRepository } from "../db/postgres-repository.ts";
 import { broadcast } from "../realtime/broadcast.ts";
 import { actorLabel, audit } from "../audit.ts";
 
-export function propertyLabel(db: Database.Database, propertyId: number): string {
+export function propertyLabel(db: Database.Database, propertyId: number): string;
+export function propertyLabel(db: PostgresDatabase, propertyId: number): Promise<string>;
+export function propertyLabel(db: ApplicationDatabase, propertyId: number): string | Promise<string>;
+export function propertyLabel(db: ApplicationDatabase, propertyId: number): string | Promise<string> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).propertyLabel(propertyId);
   const row = db.prepare("SELECT name FROM properties WHERE id = ?").get(propertyId) as { name: string } | undefined;
   return row ? `property ${propertyId} "${row.name}"` : `property ${propertyId}`;
 }
@@ -31,7 +37,11 @@ function scoreForCleaner(db: Database.Database, cleanerId: number): number | nul
 }
 
 /** Body of `GET /api/me`: a cleaner's own status, or undefined if no cleaner row. */
-export function getMyStatus(db: Database.Database, userId: number) {
+export function getMyStatus(db: Database.Database, userId: number): CleanerStatus | undefined;
+export function getMyStatus(db: PostgresDatabase, userId: number): Promise<CleanerStatus | undefined>;
+export function getMyStatus(db: ApplicationDatabase, userId: number): CleanerStatus | undefined | Promise<CleanerStatus | undefined>;
+export function getMyStatus(db: ApplicationDatabase, userId: number): CleanerStatus | undefined | Promise<CleanerStatus | undefined> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).getMyStatus(userId);
   const cleaner = db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(userId) as
     | CleanerRow
     | undefined;
@@ -58,7 +68,12 @@ export function getMyStatus(db: Database.Database, userId: number) {
 }
 
 /** Body of `GET /api/leaderboard`: every cleaner, ranked and sorted. */
-export function getLeaderboard(db: Database.Database) {
+type Leaderboard = Awaited<ReturnType<PostgresRepository["getLeaderboard"]>>;
+export function getLeaderboard(db: Database.Database): Leaderboard;
+export function getLeaderboard(db: PostgresDatabase): Promise<Leaderboard>;
+export function getLeaderboard(db: ApplicationDatabase): Leaderboard | Promise<Leaderboard>;
+export function getLeaderboard(db: ApplicationDatabase): Leaderboard | Promise<Leaderboard> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).getLeaderboard();
   const rows = db
     .prepare(
       "SELECT c.user_id AS cleaner_id, c.rank, u.username FROM cleaners c JOIN users u ON u.id = c.user_id",
@@ -82,7 +97,12 @@ export function getLeaderboard(db: Database.Database) {
 }
 
 /** Body of `GET /api/properties`: every property with its current claimant, if any. */
-export function getPropertiesList(db: Database.Database) {
+type Properties = Awaited<ReturnType<PostgresRepository["getProperties"]>>;
+export function getPropertiesList(db: Database.Database): Properties;
+export function getPropertiesList(db: PostgresDatabase): Promise<Properties>;
+export function getPropertiesList(db: ApplicationDatabase): Properties | Promise<Properties>;
+export function getPropertiesList(db: ApplicationDatabase): Properties | Promise<Properties> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).getProperties();
   const rows = db
     .prepare(
       `SELECT p.id, p.name, p.address, u.username AS owner_username
@@ -113,7 +133,14 @@ export type ClaimResult = { ok: true; pick: PickRow } | { ok: false; reason: Cla
  * `role` -- callers (the HTTP route, or an assistant propose tool) are
  * responsible for that; `"forbidden"` here only covers "no cleaners row".
  */
-export function claimProperty(db: Database.Database, userId: number, propertyId: number): ClaimResult {
+export function claimProperty(db: Database.Database, userId: number, propertyId: number): ClaimResult;
+export function claimProperty(db: PostgresDatabase, userId: number, propertyId: number): Promise<ClaimResult>;
+export function claimProperty(db: ApplicationDatabase, userId: number, propertyId: number): ClaimResult | Promise<ClaimResult>;
+export function claimProperty(db: ApplicationDatabase, userId: number, propertyId: number): ClaimResult | Promise<ClaimResult> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).claimProperty(userId, propertyId).then((result) => {
+    if (result.ok) db.afterCommit(() => broadcast({ type: "pick:claimed", payload: { property_id: propertyId } }));
+    return result;
+  });
   const cleaner = db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(userId) as
     | CleanerRow
     | undefined;
@@ -169,7 +196,14 @@ export type ReleaseFailureReason = "not-found" | "forbidden";
 export type ReleaseResult = { ok: true; pick: PickRow } | { ok: false; reason: ReleaseFailureReason };
 
 /** Releases `pickId` on behalf of `userId`, or returns why it couldn't. Broadcasts `pick:released` on success. */
-export function releaseProperty(db: Database.Database, userId: number, pickId: number): ReleaseResult {
+export function releaseProperty(db: Database.Database, userId: number, pickId: number): ReleaseResult;
+export function releaseProperty(db: PostgresDatabase, userId: number, pickId: number): Promise<ReleaseResult>;
+export function releaseProperty(db: ApplicationDatabase, userId: number, pickId: number): ReleaseResult | Promise<ReleaseResult>;
+export function releaseProperty(db: ApplicationDatabase, userId: number, pickId: number): ReleaseResult | Promise<ReleaseResult> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).releaseProperty(userId, pickId).then((result) => {
+    if (result.ok) db.afterCommit(() => broadcast({ type: "pick:released", payload: { property_id: result.pick.property_id } }));
+    return result;
+  });
   const pick = db.prepare("SELECT * FROM picks WHERE id = ?").get(pickId) as PickRow | undefined;
   if (!pick) {
     return { ok: false, reason: "not-found" };
@@ -182,13 +216,13 @@ export function releaseProperty(db: Database.Database, userId: number, pickId: n
   return { ok: true, pick };
 }
 
-export default async function cleanerRoutes(app: FastifyInstance, opts: { db: Database.Database }): Promise<void> {
+export default async function cleanerRoutes(app: FastifyInstance, opts: { db: ApplicationDatabase }): Promise<void> {
   const { db } = opts;
   const authed = { preHandler: requireAuth };
 
   app.get("/api/me", authed, async (request: FastifyRequest, reply: FastifyReply) => {
     const userId = request.session!.user_id;
-    const status = getMyStatus(db, userId);
+    const status = await getMyStatus(db, userId);
     if (!status) {
       return reply.code(404).send({ error: "Not a cleaner" });
     }
@@ -200,23 +234,24 @@ export default async function cleanerRoutes(app: FastifyInstance, opts: { db: Da
     authed,
     async (request: FastifyRequest, reply: FastifyReply) => {
       const userId = request.session!.user_id;
-      const who = actorLabel(db, userId);
+      const who = await actorLabel(db, userId);
       if (request.session!.role !== "cleaner") {
         audit({ ...who, via: "web", action: "claim", outcome: "refused", detail: "only cleaners can claim" });
         return reply.code(403).send({ error: "Forbidden" });
       }
       const propertyId = (request.body as { property_id?: number } | undefined)?.property_id;
-      if (typeof propertyId !== "number") {
+      if (typeof propertyId !== "number" || !Number.isSafeInteger(propertyId) || propertyId < 1) {
         return reply.code(400).send({ error: "property_id is required" });
       }
 
-      const result = claimProperty(db, userId, propertyId);
+      const result = await claimProperty(db, userId, propertyId);
+      const label = await propertyLabel(db, propertyId);
       audit({
         ...who,
         via: "web",
         action: "claim",
         outcome: result.ok ? "ok" : "refused",
-        detail: result.ok ? `${propertyLabel(db, propertyId)} into slot ${result.pick.slot}` : `${propertyLabel(db, propertyId)} (${result.reason})`,
+        detail: result.ok ? `${label} into slot ${result.pick.slot}` : `${label} (${result.reason})`,
       });
       if (!result.ok) {
         const status: Record<ClaimFailureReason, number> = {
@@ -243,14 +278,14 @@ export default async function cleanerRoutes(app: FastifyInstance, opts: { db: Da
     async (request: FastifyRequest, reply: FastifyReply) => {
       const userId = request.session!.user_id;
       const id = Number((request.params as { id: string }).id);
-      const before = db.prepare("SELECT property_id FROM picks WHERE id = ?").get(id) as { property_id: number } | undefined;
-      const result = releaseProperty(db, userId, id);
+      const before = await db.prepare("SELECT property_id FROM picks WHERE id = ?").get(id) as { property_id: number } | undefined;
+      const result = await releaseProperty(db, userId, id);
       audit({
-        ...actorLabel(db, userId),
+        ...await actorLabel(db, userId),
         via: "web",
         action: "release",
         outcome: result.ok ? "ok" : "refused",
-        detail: `${before ? propertyLabel(db, before.property_id) : `pick ${id}`}${result.ok ? "" : ` (${result.reason})`}`,
+        detail: `${before ? await propertyLabel(db, before.property_id) : `pick ${id}`}${result.ok ? "" : ` (${result.reason})`}`,
       });
       if (!result.ok) {
         const status: Record<ReleaseFailureReason, number> = { "not-found": 404, forbidden: 403 };
@@ -262,10 +297,10 @@ export default async function cleanerRoutes(app: FastifyInstance, opts: { db: Da
   );
 
   app.get("/api/leaderboard", authed, async (_request: FastifyRequest, reply: FastifyReply) => {
-    return reply.send(getLeaderboard(db));
+    return reply.send(await getLeaderboard(db));
   });
 
   app.get("/api/properties", authed, async (_request: FastifyRequest, reply: FastifyReply) => {
-    return reply.send(getPropertiesList(db));
+    return reply.send(await getPropertiesList(db));
   });
 }

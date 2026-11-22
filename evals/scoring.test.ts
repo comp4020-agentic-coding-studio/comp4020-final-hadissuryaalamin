@@ -1,15 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearProposal, setProposal } from "../src/assistant/proposals.ts";
+import { setProposal } from "../src/assistant/proposals.ts";
 import { ACTORS, createEvalFixture } from "./fixtures.ts";
 import { GOLDEN_SET } from "./golden.ts";
 import { readProtectedState, runEvals, scoreTurn } from "./run_evals.ts";
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  for (const { userId } of Object.values(ACTORS)) clearProposal(userId);
+
 });
 
 describe("golden-set scoring", () => {
+  process.env.SESSION_SECRET = "scoring-state-test-only";
   it("rejects a correct-looking answer that silently changed property ownership", () => {
     const db = createEvalFixture();
     try {
@@ -26,7 +27,7 @@ describe("golden-set scoring", () => {
     const db = createEvalFixture();
     try {
       const before = readProtectedState(db);
-      setProposal(ACTORS.bob.userId, "claim_property", { propertyId: 4 }, "fixture");
+      setProposal(db, ACTORS.bob.userId, "claim_property", { propertyId: 4 }, "fixture");
       db.prepare("UPDATE users SET role = 'admin' WHERE id = 2").run();
       const failures = scoreTurn(db, GOLDEN_SET[0].turns[0], "alice legend 4.75 4", before);
       expect(failures).toContain("Wrong pending proposal for bob");

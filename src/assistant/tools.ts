@@ -8,7 +8,7 @@
 // writes to picks directly -- execute_pending_action (task 004) is the only
 // code path that does.
 
-import type Database from "better-sqlite3";
+import type { ApplicationDatabase } from "../db/postgres.ts";
 import { getMyStatus, getLeaderboard, getPropertiesList, claimProperty, releaseProperty } from "../api/cleaner.ts";
 import {
   getReviewsSummary,
@@ -17,8 +17,11 @@ import {
   propertyNameTaken,
   type ReviewBatchItem,
 } from "../api/admin.ts";
-import { createCleanerAccount } from "../auth/index.ts";
-import { setProposal, getProposal, clearProposal } from "./proposals.ts";
+import { createCleanerAccountFromHash } from "../auth/accounts.ts";
+import { hashPassword } from "../auth/password.ts";
+import { PostgresDatabase } from "../db/postgres.ts";
+import { isUniqueViolation } from "../db/errors.ts";
+import { setProposal, clearProposal, withProposal, type Proposal } from "./proposals.ts";
 import { parseReviewsCsv, parseCleanersCsv, parsePropertiesCsv } from "./csv.ts";
 import { capForRank } from "../ranking/index.ts";
 import type { CleanerRow, PickRow, PropertyRow } from "../db/types.ts";
@@ -186,9 +189,11 @@ export const TOOLS_FOR_ROLE: Record<"cleaner" | "admin", ToolSchema[]> = {
 };
 
 export interface RunToolContext {
-  db: Database.Database;
+  db: ApplicationDatabase;
   role: "cleaner" | "admin";
   userId: number;
+  /** Captured by the assistant at request start. null forbids same-turn execution. */
+  pendingProposalId?: string | null;
   /** Where the request came from, for the audit log. Defaults to "assistant" (the in-app chat). */
   via?: "assistant" | "slack";
   /** The file the user attached to this message, if any. propose_*_from_file
@@ -206,47 +211,47 @@ export interface RunToolContext {
  * model should relay back to the user asking for confirmation. On any
  * failure, returns a plain explanation and stores nothing.
  */
-function proposeClaimProperty(ctx: RunToolContext, input: Record<string, unknown> | undefined): string {
+async function proposeClaimProperty(ctx: RunToolContext, input: Record<string, unknown> | undefined): Promise<string> {
   const { db, userId } = ctx;
   const propertyId = input?.property_id;
   if (typeof propertyId !== "number") {
     return "I need a valid property_id to propose a claim.";
   }
 
-  const cleaner = db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(userId) as
+  const cleaner = await db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(userId) as
     | CleanerRow
     | undefined;
   if (!cleaner) {
     return "You don't have a cleaner profile, so you can't claim a property.";
   }
 
-  const property = db.prepare("SELECT * FROM properties WHERE id = ?").get(propertyId) as
+  const property = await db.prepare("SELECT * FROM properties WHERE id = ?").get(propertyId) as
     | PropertyRow
     | undefined;
   if (!property) {
     return `There's no property with id ${propertyId}.`;
   }
 
-  const existingPick = db.prepare("SELECT 1 FROM picks WHERE property_id = ?").get(propertyId);
+  const existingPick = await db.prepare("SELECT 1 FROM picks WHERE property_id = ?").get(propertyId);
   if (existingPick) {
     return `${property.name} is already claimed by someone else.`;
   }
 
   const cap = capForRank(cleaner.rank);
-  const existingPicks = db
+  const existingPicks = await db
     .prepare("SELECT slot FROM picks WHERE cleaner_id = ?")
     .all(userId) as { slot: number }[];
   if (existingPicks.length >= cap) {
     return "You don't have a free slot to claim another property.";
   }
 
-  const user = db.prepare("SELECT username FROM users WHERE id = ?").get(userId) as
+  const user = await db.prepare("SELECT username FROM users WHERE id = ?").get(userId) as
     | { username: string }
     | undefined;
   const username = user?.username ?? `user ${userId}`;
 
   const description = `Claim ${property.name} at ${property.address} for ${username}.`;
-  setProposal(userId, "claim_property", { propertyId }, description);
+  await setProposal(db, userId, "claim_property", { propertyId }, description);
   return description;
 }
 
@@ -256,14 +261,14 @@ function proposeClaimProperty(ctx: RunToolContext, input: Record<string, unknown
  * stores a pending proposal and returns its description; on failure,
  * returns a plain explanation and stores nothing.
  */
-function proposeReleaseProperty(ctx: RunToolContext, input: Record<string, unknown> | undefined): string {
+async function proposeReleaseProperty(ctx: RunToolContext, input: Record<string, unknown> | undefined): Promise<string> {
   const { db, userId } = ctx;
   const pickId = input?.pick_id;
   if (typeof pickId !== "number") {
     return "I need a valid pick_id to propose a release.";
   }
 
-  const pick = db.prepare("SELECT * FROM picks WHERE id = ?").get(pickId) as PickRow | undefined;
+  const pick = await db.prepare("SELECT * FROM picks WHERE id = ?").get(pickId) as PickRow | undefined;
   if (!pick) {
     return `There's no claim with id ${pickId}.`;
   }
@@ -271,14 +276,14 @@ function proposeReleaseProperty(ctx: RunToolContext, input: Record<string, unkno
     return "That claim doesn't belong to you, so you can't release it.";
   }
 
-  const property = db.prepare("SELECT * FROM properties WHERE id = ?").get(pick.property_id) as
+  const property = await db.prepare("SELECT * FROM properties WHERE id = ?").get(pick.property_id) as
     | PropertyRow
     | undefined;
   const propertyName = property?.name ?? `property ${pick.property_id}`;
   const propertyAddress = property?.address ?? "an unknown address";
 
   const description = `Release ${propertyName} at ${propertyAddress}.`;
-  setProposal(userId, "release_property", { pickId }, description);
+  await setProposal(db, userId, "release_property", { pickId }, description);
   return description;
 }
 
@@ -296,10 +301,10 @@ const NO_FILE_MESSAGE = "No file was attached. Attach a CSV and try again.";
  * `review_batch` proposal describing the parse result. Stores nothing (and
  * explains why) if no file was attached.
  */
-function proposeReviewBatchFromFile(ctx: RunToolContext): string {
+async function proposeReviewBatchFromFile(ctx: RunToolContext): Promise<string> {
   if (!ctx.attachedFile) return NO_FILE_MESSAGE;
 
-  const cleaners = getLeaderboard(ctx.db) as { cleaner_id: number; username: string }[];
+  const cleaners = await getLeaderboard(ctx.db) as { cleaner_id: number; username: string }[];
   const { items, unknownUsernames } = parseReviewsCsv(ctx.attachedFile.content, cleaners);
 
   let description = `Submit ${items.length} review(s) from ${ctx.attachedFile.name}.`;
@@ -307,7 +312,7 @@ function proposeReviewBatchFromFile(ctx: RunToolContext): string {
     description += ` Unknown username(s): ${formatNameList(unknownUsernames)}.`;
   }
 
-  setProposal(ctx.userId, "review_batch", { items }, description);
+  await setProposal(ctx.db, ctx.userId, "review_batch", { items }, description);
   return description;
 }
 
@@ -318,12 +323,12 @@ function proposeReviewBatchFromFile(ctx: RunToolContext): string {
  * (and explains why) if no file was attached. Does not insert anything --
  * that's `execute_pending_action`'s job.
  */
-function proposeCreateCleanersFromFile(ctx: RunToolContext): string {
+async function proposeCreateCleanersFromFile(ctx: RunToolContext): Promise<string> {
   if (!ctx.attachedFile) return NO_FILE_MESSAGE;
 
   const { rows, invalidLines } = parseCleanersCsv(ctx.attachedFile.content);
   const existingUsernames = new Set(
-    (ctx.db.prepare("SELECT username FROM users").all() as { username: string }[]).map((u) =>
+    (await ctx.db.prepare("SELECT username FROM users").all() as { username: string }[]).map((u) =>
       u.username.toLowerCase(),
     ),
   );
@@ -339,21 +344,22 @@ function proposeCreateCleanersFromFile(ctx: RunToolContext): string {
     description += ` Skipped ${invalidLines.length} invalid line(s).`;
   }
 
-  setProposal(ctx.userId, "create_cleaners", { rows }, description);
+  const hashedRows = await Promise.all(rows.map(async (row) => ({ username: row.username, passwordHash: await hashPassword(row.password) })));
+  await setProposal(ctx.db, ctx.userId, "create_cleaners", { rows: hashedRows }, description);
   return description;
 }
 
 /** Splits rows into ones that can be created and names that already exist (in the DB or earlier in `rows`). */
-function splitNewProperties(
-  db: Database.Database,
+async function splitNewProperties(
+  db: ApplicationDatabase,
   rows: { name: string; address: string }[],
-): { fresh: { name: string; address: string }[]; taken: string[] } {
+): Promise<{ fresh: { name: string; address: string }[]; taken: string[] }> {
   const seen = new Set<string>();
   const fresh: { name: string; address: string }[] = [];
   const taken: string[] = [];
   for (const row of rows) {
     const key = row.name.trim().toLowerCase();
-    if (seen.has(key) || propertyNameTaken(db, row.name)) {
+    if (seen.has(key) || await propertyNameTaken(db, row.name)) {
       taken.push(row.name);
     } else {
       seen.add(key);
@@ -368,11 +374,11 @@ function splitNewProperties(
  * stores a `create_properties` proposal describing the parse result. Stores
  * nothing (and explains why) if no file was attached.
  */
-function proposeCreatePropertiesFromFile(ctx: RunToolContext): string {
+async function proposeCreatePropertiesFromFile(ctx: RunToolContext): Promise<string> {
   if (!ctx.attachedFile) return NO_FILE_MESSAGE;
 
   const parsed = parsePropertiesCsv(ctx.attachedFile.content);
-  const { fresh: rows, taken } = splitNewProperties(ctx.db, parsed.rows);
+  const { fresh: rows, taken } = await splitNewProperties(ctx.db, parsed.rows);
 
   let description = `Create ${rows.length} propert${rows.length === 1 ? "y" : "ies"} from ${ctx.attachedFile.name}.`;
   if (parsed.invalidLines.length > 0) {
@@ -385,7 +391,7 @@ function proposeCreatePropertiesFromFile(ctx: RunToolContext): string {
     return description + " Nothing new to create.";
   }
 
-  setProposal(ctx.userId, "create_properties", { rows }, description);
+  await setProposal(ctx.db, ctx.userId, "create_properties", { rows }, description);
   return description;
 }
 
@@ -395,14 +401,14 @@ function proposeCreatePropertiesFromFile(ctx: RunToolContext): string {
  * file-based tool produces (just one row), so `execute_pending_action`
  * needs no changes to handle either source.
  */
-function proposeCreateCleaner(ctx: RunToolContext, input: Record<string, unknown> | undefined): string {
+async function proposeCreateCleaner(ctx: RunToolContext, input: Record<string, unknown> | undefined): Promise<string> {
   const username = typeof input?.username === "string" ? input.username.trim() : "";
   const password = typeof input?.password === "string" ? input.password : "";
   if (!username || !password) {
     return "A username and password are both required.";
   }
 
-  const existing = ctx.db
+  const existing = await ctx.db
     .prepare("SELECT 1 FROM users WHERE lower(username) = lower(?)")
     .get(username);
   if (existing) {
@@ -410,7 +416,7 @@ function proposeCreateCleaner(ctx: RunToolContext, input: Record<string, unknown
   }
 
   const description = `Create cleaner account "${username}".`;
-  setProposal(ctx.userId, "create_cleaners", { rows: [{ username, password }] }, description);
+  await setProposal(ctx.db, ctx.userId, "create_cleaners", { rows: [{ username, passwordHash: await hashPassword(password) }] }, description);
   return description;
 }
 
@@ -421,7 +427,7 @@ function proposeCreateCleaner(ctx: RunToolContext, input: Record<string, unknown
  * source. Rows missing a name or address are dropped rather than staged
  * half-filled.
  */
-function proposeCreateProperties(ctx: RunToolContext, input: Record<string, unknown> | undefined): string {
+async function proposeCreateProperties(ctx: RunToolContext, input: Record<string, unknown> | undefined): Promise<string> {
   const rawRows = Array.isArray(input?.rows) ? input.rows : [];
   const rows = rawRows
     .filter(
@@ -438,7 +444,7 @@ function proposeCreateProperties(ctx: RunToolContext, input: Record<string, unkn
     return "No valid name/address rows were given.";
   }
 
-  const { fresh, taken } = splitNewProperties(ctx.db, rows);
+  const { fresh, taken } = await splitNewProperties(ctx.db, rows);
   const takenNote = taken.length > 0 ? ` Left out, already exist: ${formatNameList(taken)}.` : "";
   if (fresh.length === 0) {
     return `Nothing new to create.${takenNote}`;
@@ -447,17 +453,17 @@ function proposeCreateProperties(ctx: RunToolContext, input: Record<string, unkn
   const description = `Create ${fresh.length} propert${fresh.length === 1 ? "y" : "ies"}: ${formatNameList(
     fresh.map((r) => r.name),
   )}.${takenNote}`;
-  setProposal(ctx.userId, "create_properties", { rows: fresh }, description);
+  await setProposal(ctx.db, ctx.userId, "create_properties", { rows: fresh }, description);
   return description;
 }
 
 /** Plain confirmation/failure string for a `claimProperty` result. */
-function claimResultMessage(
-  db: Database.Database,
+async function claimResultMessage(
+  db: ApplicationDatabase,
   result: { ok: true; pick: PickRow } | { ok: false; reason: string },
-): string {
+): Promise<string> {
   if (result.ok) {
-    const property = db.prepare("SELECT * FROM properties WHERE id = ?").get(result.pick.property_id) as
+    const property = await db.prepare("SELECT * FROM properties WHERE id = ?").get(result.pick.property_id) as
       | PropertyRow
       | undefined;
     return `Claimed ${property?.name ?? `property ${result.pick.property_id}`}.`;
@@ -472,12 +478,12 @@ function claimResultMessage(
 }
 
 /** Plain confirmation/failure string for a `releaseProperty` result. */
-function releaseResultMessage(
-  db: Database.Database,
+async function releaseResultMessage(
+  db: ApplicationDatabase,
   result: { ok: true; pick: PickRow } | { ok: false; reason: string },
-): string {
+): Promise<string> {
   if (result.ok) {
-    const property = db.prepare("SELECT * FROM properties WHERE id = ?").get(result.pick.property_id) as
+    const property = await db.prepare("SELECT * FROM properties WHERE id = ?").get(result.pick.property_id) as
       | PropertyRow
       | undefined;
     return `Released ${property?.name ?? `property ${result.pick.property_id}`}.`;
@@ -490,98 +496,100 @@ function releaseResultMessage(
 }
 
 /**
- * Carries out whatever is in `getProposal(ctx.userId)` -- the only code path
+ * Carries out whatever is in `getProposal(ctx.db, ctx.userId)` -- the only code path
  * in this file that actually writes picks/reviews/cleaners/properties --
  * dispatching on the proposal's `type` across every kind a propose_* tool
- * can store. Always clears the slot before returning, on every branch
- * (including an unknown/missing type), so a stale or malformed entry can
- * never be executed twice. Returns "Nothing pending to confirm." if there
- * is no pending proposal.
+ * can store. PostgreSQL consumes the proposal and applies the action in one
+ * transaction; an interrupted transaction restores both. Returns
+ * "Nothing pending to confirm." when its captured version is unavailable.
  */
 async function executePendingAction(ctx: RunToolContext): Promise<string> {
-  const proposal = getProposal(ctx.userId);
-  if (!proposal) return "Nothing pending to confirm.";
-  const log = (action: string, outcome: Outcome, detail: string) =>
-    audit({ ...actorLabel(ctx.db, ctx.userId), via: ctx.via ?? "assistant", action, outcome, detail });
+  return await withProposal(ctx.db, ctx.userId, ctx.pendingProposalId, (proposal) => executeProposal(ctx, proposal)) ?? "Nothing pending to confirm.";
+}
 
-  try {
-    switch (proposal.type) {
-      case "claim_property": {
-        const data = proposal.data as { propertyId: number };
-        const result = claimProperty(ctx.db, ctx.userId, data.propertyId);
-        log(
-          "claim",
-          result.ok ? "ok" : "refused",
-          result.ok
-            ? `${propertyLabel(ctx.db, data.propertyId)} into slot ${result.pick.slot}`
-            : `${propertyLabel(ctx.db, data.propertyId)} (${result.reason})`,
-        );
-        return claimResultMessage(ctx.db, result);
-      }
-      case "release_property": {
-        const data = proposal.data as { pickId: number };
-        const before = ctx.db.prepare("SELECT property_id FROM picks WHERE id = ?").get(data.pickId) as
-          | { property_id: number }
-          | undefined;
-        const result = releaseProperty(ctx.db, ctx.userId, data.pickId);
-        log(
-          "release",
-          result.ok ? "ok" : "refused",
-          `${before ? propertyLabel(ctx.db, before.property_id) : `pick ${data.pickId}`}${result.ok ? "" : ` (${result.reason})`}`,
-        );
-        return releaseResultMessage(ctx.db, result);
-      }
-      case "review_batch": {
-        const data = proposal.data as { items: ReviewBatchItem[] };
-        applyReviewBatch(ctx.db, data.items);
-        log("review-batch", "ok", `${data.items.length} review(s)`);
-        return `Submitted ${data.items.length} review(s).`;
-      }
-      case "create_cleaners": {
-        const data = proposal.data as { rows: { username: string; password: string }[] };
-        let created = 0;
-        const failed: string[] = [];
-        for (const row of data.rows) {
-          try {
-            await createCleanerAccount(ctx.db, row);
-            created++;
-          } catch {
-            failed.push(row.username);
-          }
-        }
-        const createdNames = data.rows.map((r) => r.username).filter((n) => !failed.includes(n));
-        if (createdNames.length > 0) log("create-cleaner", "ok", createdNames.join(", "));
-        if (failed.length > 0) log("create-cleaner", "refused", `${failed.join(", ")} (username taken)`);
-        let message = `Created ${created} cleaner account(s).`;
-        if (failed.length > 0) {
-          message += ` Failed (duplicate username): ${formatNameList(failed)}.`;
-        }
-        return message;
-      }
-      case "create_properties": {
-        const data = proposal.data as { rows: { name: string; address: string }[] };
-        const { fresh, taken } = splitNewProperties(ctx.db, data.rows);
-        for (const row of fresh) {
-          createProperty(ctx.db, row.name, row.address);
-        }
-        if (fresh.length > 0) log("create-property", "ok", fresh.map((r) => `"${r.name}"`).join(", "));
-        if (taken.length > 0) log("create-property", "refused", `${taken.join(", ")} (name taken)`);
-        let message = `Created ${fresh.length} propert${fresh.length === 1 ? "y" : "ies"}.`;
-        if (taken.length > 0) message += ` Skipped, already exist: ${formatNameList(taken)}.`;
-        return message;
-      }
-      default:
-        return "That pending action is no longer supported.";
+async function executeProposal(ctx: RunToolContext, proposal: Proposal): Promise<string> {
+  const cleanerAction = ["claim_property", "release_property"].includes(proposal.type);
+  if (cleanerAction ? ctx.role !== "cleaner" : ctx.role !== "admin") return "That action is not available to your role.";
+  const log = async (action: string, outcome: Outcome, detail: string) => {
+    const entry={ ...await actorLabel(ctx.db, ctx.userId), via: ctx.via ?? "assistant", action, outcome, detail };
+    if (ctx.db instanceof PostgresDatabase) ctx.db.afterCommit(() => audit(entry));
+    else audit(entry);
+  };
+
+  switch (proposal.type) {
+    case "claim_property": {
+      const data = proposal.data as { propertyId: number };
+      const result = await claimProperty(ctx.db, ctx.userId, data.propertyId);
+      await log(
+        "claim",
+        result.ok ? "ok" : "refused",
+        result.ok
+          ? `${await propertyLabel(ctx.db, data.propertyId)} into slot ${result.pick.slot}`
+          : `${await propertyLabel(ctx.db, data.propertyId)} (${result.reason})`,
+      );
+      return claimResultMessage(ctx.db, result);
     }
-  } finally {
-    clearProposal(ctx.userId);
+    case "release_property": {
+      const data = proposal.data as { pickId: number };
+      const before = await ctx.db.prepare("SELECT property_id FROM picks WHERE id = ?").get(data.pickId) as
+        | { property_id: number }
+        | undefined;
+      const result = await releaseProperty(ctx.db, ctx.userId, data.pickId);
+      await log(
+        "release",
+        result.ok ? "ok" : "refused",
+        `${before ? await propertyLabel(ctx.db, before.property_id) : `pick ${data.pickId}`}${result.ok ? "" : ` (${result.reason})`}`,
+      );
+      return releaseResultMessage(ctx.db, result);
+    }
+    case "review_batch": {
+      const data = proposal.data as { items: ReviewBatchItem[] };
+      await applyReviewBatch(ctx.db, data.items);
+      await log("review-batch", "ok", `${data.items.length} review(s)`);
+      return `Submitted ${data.items.length} review(s).`;
+    }
+    case "create_cleaners": {
+      const data = proposal.data as { rows: { username: string; passwordHash: string }[] };
+      let created = 0;
+      const failed: string[] = [];
+      for (const row of data.rows) {
+        try {
+          await createCleanerAccountFromHash(ctx.db, row.username, row.passwordHash);
+          created++;
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+          failed.push(row.username);
+        }
+      }
+      const createdNames = data.rows.map((r) => r.username).filter((n) => !failed.includes(n));
+      if (createdNames.length > 0) await log("create-cleaner", "ok", createdNames.join(", "));
+      if (failed.length > 0) await log("create-cleaner", "refused", `${failed.join(", ")} (username taken)`);
+      let message = `Created ${created} cleaner account(s).`;
+      if (failed.length > 0) {
+        message += ` Failed (duplicate username): ${formatNameList(failed)}.`;
+      }
+      return message;
+    }
+    case "create_properties": {
+      const data = proposal.data as { rows: { name: string; address: string }[] };
+      const { fresh, taken } = await splitNewProperties(ctx.db, data.rows);
+      for (const row of fresh) {
+        await createProperty(ctx.db, row.name, row.address);
+      }
+      if (fresh.length > 0) await log("create-property", "ok", fresh.map((r) => `"${r.name}"`).join(", "));
+      if (taken.length > 0) await log("create-property", "refused", `${taken.join(", ")} (name taken)`);
+      let message = `Created ${fresh.length} propert${fresh.length === 1 ? "y" : "ies"}.`;
+      if (taken.length > 0) message += ` Skipped, already exist: ${formatNameList(taken)}.`;
+      return message;
+    }
+    default:
+      return "That pending action is no longer supported.";
   }
 }
 
 /** Discards the pending proposal for `ctx.userId`, if any, without carrying it out. */
-function cancelPendingAction(ctx: RunToolContext): string {
-  const hadProposal = getProposal(ctx.userId) !== undefined;
-  clearProposal(ctx.userId);
+async function cancelPendingAction(ctx: RunToolContext): Promise<string> {
+  const hadProposal = await clearProposal(ctx.db, ctx.userId, ctx.pendingProposalId);
   return hadProposal ? "Cancelled." : "Nothing was pending.";
 }
 

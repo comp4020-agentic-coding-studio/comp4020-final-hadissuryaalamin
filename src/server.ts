@@ -9,12 +9,14 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { readFileSync } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import { marked } from "marked";
 import { WebSocketServer } from "ws";
 import { db } from "./db/index.ts";
 import type { UserRow } from "./db/types.ts";
+import { PostgresDatabase } from "./db/postgres.ts";
 import {
   verifyPassword,
   createSessionToken,
@@ -43,6 +45,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 // invalidates existing cookies, which is acceptable for a dev box and is NOT
 // how it should run in prod (hence the recommendation above).
 if (!process.env.SESSION_SECRET) {
+  if (process.env.DATABASE_URL || process.env.VERCEL === "1") throw new Error("SESSION_SECRET must be configured for persistent deployments");
   process.env.SESSION_SECRET = randomBytes(32).toString("base64url");
 }
 
@@ -57,7 +60,8 @@ export function buildApp(): ReturnType<typeof Fastify> {
   // available to routes that want to know who's logged in without
   // *requiring* a session (none currently do, but it's the integration
   // point the task calls for).
-  app.addHook("onRequest", async (request) => {
+  app.addHook("onRequest", async (request, reply) => {
+    if (request.url.startsWith("/api/")) reply.header("cache-control","private, no-store");
     const token = readSessionCookie(request.headers.cookie);
     const session = verifySessionToken(token);
     if (session) {
@@ -68,7 +72,7 @@ export function buildApp(): ReturnType<typeof Fastify> {
   app.addHook("onResponse", async (request) => {
     if (request.roleRefused && request.session && request.method !== "GET") {
       audit({
-        ...actorLabel(db, request.session.user_id),
+        ...await actorLabel(db, request.session.user_id),
         via: "web",
         action: `${request.method} ${request.routeOptions.url ?? request.url}`,
         outcome: "refused",
@@ -120,7 +124,7 @@ export function buildApp(): ReturnType<typeof Fastify> {
       return reply.code(400).send({ error: "username and password are required" });
     }
 
-    const user = db.prepare("SELECT * FROM users WHERE username = ?").get(username) as UserRow | undefined;
+    const user = await db.prepare("SELECT * FROM users WHERE username = ?").get(username) as UserRow | undefined;
     const valid = user ? await verifyPassword(password, user.password_hash) : false;
     if (!user || !valid) {
       audit({ actor: username, role: user?.role ?? "unknown", via: "web", action: "login", outcome: "refused", detail: "wrong username or password" });
@@ -137,7 +141,7 @@ export function buildApp(): ReturnType<typeof Fastify> {
   // (clearing an already-absent cookie is harmless).
   app.post("/logout", async (request, reply) => {
     if (request.session) {
-      audit({ ...actorLabel(db, request.session.user_id), via: "web", action: "logout", outcome: "ok", detail: "signed out" });
+      audit({ ...await actorLabel(db, request.session.user_id), via: "web", action: "logout", outcome: "ok", detail: "signed out" });
     }
     reply.header("set-cookie", buildClearSessionCookieHeader());
     return reply.send({ ok: true });
@@ -178,24 +182,35 @@ ${body}
   app.register(cleanerRoutes, { db });
   app.register(assistantRoutes, { db });
   app.register(slackRoutes, { db });
+  if (db instanceof PostgresDatabase) app.addHook("onClose", async () => { await db.close(); });
 
   return app;
 }
 
-async function main(): Promise<void> {
-  // Boots the admin account from SEED_ADMIN_USERNAME/SEED_ADMIN_PASSWORD if
-  // none exists yet; no-op otherwise (see src/auth/seed.ts).
-  await seedAdminIfMissing(db);
+const app = buildApp();
+let initialized: Promise<void> | undefined;
 
-  const app = buildApp();
+function initialize(): Promise<void> {
+  // Concurrent first requests must share privilege checks, seeding, and route setup.
+  return initialized ??= (async () => {
+    if (db instanceof PostgresDatabase) await db.assertRuntimePrivileges();
+    await seedAdminIfMissing(db);
+    await app.ready();
+  })().catch((error: unknown) => { initialized = undefined; throw error; });
+}
+
+export default async function handler(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  await initialize();
+  app.server.emit("request", request, response);
+}
+
+async function main(): Promise<void> {
+  await initialize();
   const port = Number(process.env.PORT ?? 8080);
   await app.listen({ host: "0.0.0.0", port });
 }
 
-// This module is only ever run directly (`node src/server.ts`), never
-// imported by a test — `buildApp` above is exported for that if a future
-// task wants it, but nothing currently does.
-main().catch((err: unknown) => {
+if (process.env.VERCEL !== "1") main().catch((err: unknown) => {
   console.error(err);
   process.exit(1);
 });

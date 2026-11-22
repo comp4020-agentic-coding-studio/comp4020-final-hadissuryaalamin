@@ -7,8 +7,13 @@
     "typecheck": "tsc --noEmit",
     "check": "pnpm typecheck && pnpm test:unit && pnpm test",
     "check:evidence": "node scripts/check-evidence.ts",
+    "check:postgres": "node scripts/test-postgres.ts",
     "eval": "node evals/run_evals.ts",
     "db:backup": "node scripts/sqlite-backup.ts",
+    "db:verify": "node scripts/verify-sqlite-backup.ts",
+    "db:restore-check": "node scripts/restore-sqlite-backup.ts",
+    "db:import": "node scripts/import-sqlite-postgres.ts",
+    "db:rehearse": "node scripts/rehearse-postgres-import.ts",
     "test": "vitest run",
     "test:unit": "vitest run --config vitest.unit.config.ts",
     "start": "node src/server.ts"
@@ -17,6 +22,7 @@
     "@types/better-sqlite3": "^9.6.0",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^24.0.0",
+    "@types/pg": "8.23.1",
     "@types/ws": "^8.18.2",
     "jsdom": "^30.1.0",
     "typescript": "^6.0.3",
@@ -24,15 +30,18 @@
   },
   "packageManager": "pnpm@11.9.0",
   "engines": {
+    "node": "24.x",
     "pnpm": ">=11"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",
     "@fastify/static": "^10.1.5",
+    "@vercel/functions": "3.11.3",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.0.3",
     "fastify": "^5.12.5",
     "marked": "^18.0.14",
+    "pg": "8.23.1",
     "ws": "^8.22.0"
   }
 }

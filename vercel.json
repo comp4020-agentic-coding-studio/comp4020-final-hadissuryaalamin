@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastify",
+  "fluid": true,
+  "regions": ["syd1"],
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  }
+}

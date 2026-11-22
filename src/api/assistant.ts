@@ -4,7 +4,7 @@
 // src/assistant/client.ts (runAssistant). Same plugin shape as
 // src/api/admin.ts/src/api/cleaner.ts: `(app, { db }) => Promise<void>`.
 
-import type Database from "better-sqlite3";
+import type { ApplicationDatabase } from "../db/postgres.ts";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { requireAuth } from "../auth/index.ts";
 import { runAssistant, type HistoryTurn } from "../assistant/client.ts";
@@ -31,7 +31,7 @@ function parseHistory(raw: unknown): HistoryTurn[] | null {
 
 export default async function assistantRoutes(
   app: FastifyInstance,
-  opts: { db: Database.Database },
+  opts: { db: ApplicationDatabase },
 ): Promise<void> {
   const { db } = opts;
   const authed = { preHandler: requireAuth };
@@ -70,7 +70,7 @@ export default async function assistantRoutes(
       }
 
       const userId = request.session!.user_id;
-      const cleaner = db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(userId) as
+      const cleaner = await db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(userId) as
         | CleanerRow
         | undefined;
       const role = cleaner ? "cleaner" : "admin";

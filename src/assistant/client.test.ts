@@ -56,6 +56,22 @@ function toolUseResponse(
   return { content, stop_reason: "tool_use", usage };
 }
 
+describe("confirmation turn binding", () => {
+  it("cannot propose and execute a fresh action within one user message", async () => {
+    const db=createConnection(":memory:");
+    const userId=insertCleaner(db,"one-turn-confirmation");
+    db.prepare("UPDATE cleaners SET rank='awesome' WHERE user_id=?").run(userId);
+    db.prepare("INSERT INTO properties (id,name,address) VALUES (1,'Fixture','Street')").run();
+    createMock.mockResolvedValueOnce({ content:[{ type:"tool_use",id:"propose",name:"propose_claim_property",input:{ property_id:1 } }],usage:{} });
+    createMock.mockResolvedValueOnce(toolUseResponse("execute","execute_pending_action"));
+    createMock.mockResolvedValueOnce(textResponse("Please confirm in a later message."));
+    await runAssistant("claim it",{ db,role:"cleaner",userId });
+    expect(db.prepare("SELECT * FROM picks").all()).toEqual([]);
+    expect(db.prepare("SELECT * FROM pending_proposals").all()).toHaveLength(1);
+    db.close();
+  });
+});
+
 beforeAll(() => {
   process.env.SESSION_SECRET = "test-secret";
 });
@@ -92,7 +108,7 @@ describe("runAssistant — plain text, no tool use", () => {
 
     await runAssistant("hi", { db, role: "cleaner", userId });
 
-    expect(constructorMock).toHaveBeenCalledWith({ baseURL: undefined, apiKey: undefined });
+    expect(constructorMock).toHaveBeenCalledWith({ baseURL: undefined, apiKey: undefined, timeout: 20_000, maxRetries: 0 });
   });
 
   it("sends the role-scoped tool set and a system prompt naming the read-only boundary", async () => {
@@ -171,7 +187,7 @@ describe("runAssistant — pending-proposal context", () => {
     createMock.mockResolvedValueOnce(textResponse("ok"));
     const db = createConnection(":memory:");
     const userId = insertCleaner(db, "cleaner-9");
-    setProposal(userId, "claim_property", { propertyId: 1 }, "claim property 42");
+    setProposal(db, userId, "claim_property", { propertyId: 1 }, "claim property 42");
 
     await runAssistant("yes", { db, role: "cleaner", userId });
 
@@ -180,7 +196,7 @@ describe("runAssistant — pending-proposal context", () => {
     expect(call.system).toContain("execute_pending_action");
     expect(call.system).toContain("cancel_pending_action");
 
-    clearProposal(userId);
+    clearProposal(db, userId);
   });
 
   it("does not mention a pending action when none is pending", async () => {

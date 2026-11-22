@@ -3,7 +3,7 @@ import fastify, { type FastifyInstance } from "fastify";
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createConnection } from "../db/connection.ts";
-import { resetSeenEvents } from "../slack/dedupe.ts";
+
 import slackRoutes from "./slack.ts";
 
 const SECRET = "test-signing-secret";
@@ -85,12 +85,41 @@ async function send(app: FastifyInstance, raw: string, opts: { timestamp?: strin
 // pending promise callback the detached work could have queued.
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 
+describe("durable webhook scheduling", () => {
+  it("acknowledges a persisted event while the assistant is still running",async () => {
+    const h=build();addCleaner(h.db,"U1");
+    let finish:(text:string)=>void=()=>{};
+    h.runAssistant.mockImplementationOnce(()=>new Promise<string>((resolve)=>{ finish=resolve; }));
+    const response=await send(h.app,messageBody());
+    expect(response.statusCode).toBe(200);
+    expect(h.db.prepare("SELECT count(*) AS count FROM slack_jobs").get()).toEqual({ count:1 });
+    expect(h.postThreadReply).not.toHaveBeenCalled();
+    await vi.waitFor(()=>expect(h.runAssistant).toHaveBeenCalled());
+    finish("delayed fixture reply");await h.posted;await h.app.close();h.db.close();
+  });
+  it("requires a configured private bearer secret for the recovery endpoint",async () => {
+    const h=build();
+    delete process.env.CRON_SECRET;
+    expect((await h.app.inject({ method:"GET",url:"/api/internal/slack/drain" })).statusCode).toBe(503);
+    process.env.CRON_SECRET="job-runner-fixture-only";
+    expect((await h.app.inject({ method:"GET",url:"/api/internal/slack/drain" })).statusCode).toBe(401);
+    const response=await h.app.inject({ method:"GET",url:"/api/internal/slack/drain",headers:{ authorization:"Bearer job-runner-fixture-only" } });
+    expect(response.statusCode).toBe(200);expect(response.json()).toEqual({ processed:0 });
+    delete process.env.CRON_SECRET;await h.app.close();h.db.close();
+  });
+  it("does not acknowledge success when the event cannot be committed",async () => {
+    const h=build();h.db.exec("DROP TABLE slack_jobs");
+    expect((await send(h.app,messageBody())).statusCode).toBe(500);
+    expect(h.runAssistant).not.toHaveBeenCalled();await h.app.close();h.db.close();
+  });
+});
+
 beforeEach(() => {
   process.env.SLACK_SIGNING_SECRET = SECRET;
   process.env.SLACK_BOT_TOKEN = "xoxb-test";
   process.env.SLACK_CHANNEL_ID = CHANNEL;
   delete process.env.SLACK_TEST_STUB;
-  resetSeenEvents();
+  process.env.SESSION_SECRET = "slack-state-test-only";
 });
 
 afterEach(() => {
@@ -220,17 +249,15 @@ describe("POST /api/slack/events", () => {
     expect(h.postThreadReply).not.toHaveBeenCalled();
   });
 
-  it("posts the assistant's error message as text", async () => {
+  it("queues a retry when the assistant is unavailable", async () => {
     const h = build();
     addCleaner(h.db, "U1");
     h.runAssistant.mockRejectedValueOnce(new Error("Could not reach the assistant right now."));
-    await send(h.app, messageBody());
-    await h.posted;
-    expect(h.postThreadReply).toHaveBeenCalledWith(
-      CHANNEL,
-      "1700000000.000100",
-      "Could not reach the assistant right now.",
-    );
+    expect((await send(h.app, messageBody())).statusCode).toBe(200);
+    await vi.waitFor(() => expect(h.db.prepare("SELECT status FROM slack_jobs").get()).toEqual({ status: "pending" }));
+    expect(h.postThreadReply).not.toHaveBeenCalled();
+    await h.app.close();
+    h.db.close();
   });
 
   it("logs only the Slack error code when posting fails, never the message text", async () => {
@@ -251,7 +278,7 @@ describe("POST /api/slack/events", () => {
     await logPromise;
     expect(logError).toHaveBeenCalled();
     const out = logged.join("");
-    expect(out).toContain("channel_not_found");
+    expect(out).toContain("slack job failed; retry queued");
     expect(out).not.toContain("xoxb-test");
     expect(out).not.toContain("Smith St");
   });

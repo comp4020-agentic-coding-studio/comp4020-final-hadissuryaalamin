@@ -88,6 +88,7 @@ export async function runAssistant(
   const client = new Anthropic({
     baseURL: process.env.ANTHROPIC_BASE_URL,
     apiKey: process.env.ANTHROPIC_AUTH_TOKEN,
+    timeout: 20_000, maxRetries: 0,
   });
   const model = process.env.ANTHROPIC_MODEL || DEFAULT_MODEL;
   const tools = TOOLS_FOR_ROLE[ctx.role];
@@ -95,7 +96,8 @@ export async function runAssistant(
   // The server keeps no conversation: the chat page sends the turns still on
   // screen as `history`, plain text only. A pending action is still re-derived
   // from the server's own store every call, never from that history.
-  const pending = getProposal(ctx.userId);
+  const pending = await getProposal(ctx.db, ctx.userId);
+  ctx = { ...ctx, pendingProposalId: pending?.id ?? null };
   let system = buildSystemPrompt(ctx.role);
   if (history && history.length > 0) {
     system += HISTORY_NOTE;
@@ -179,7 +181,7 @@ export async function runAssistant(
   } catch (err) {
     throw new Error(UNREACHABLE_TEXT);
   } finally {
-    recordUsage(ctx.db, {
+    await recordUsage(ctx.db, {
       userId: ctx.userId,
       inputTokens: totalInputTokens,
       outputTokens: totalOutputTokens,

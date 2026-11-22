@@ -95,3 +95,15 @@ pnpm.cmd eval
 
 These are disposable local test settings. Use a fresh test database or matching
 existing fixture credentials; the seed does not reset an existing account.
+
+## PostgreSQL parity
+
+`pnpm check:postgres` runs the same 28 messages against real PostgreSQL after
+importing synthetic fixtures into an isolated database. It verifies exact picks,
+proposal ownership, protected rows, and usage completion, then runs the existing
+HTTP/WebSocket contracts against the PostgreSQL app. Docker Desktop is required;
+the temporary database uses tmpfs and is removed afterward.
+
+The current result is saved under ignored `data/evals/postgres-replay.json` and
+includes `database: "postgresql"`. SQLite replay remains available with `pnpm eval`.
+These remain scripted protocol checks; live model quality is still unmeasured.

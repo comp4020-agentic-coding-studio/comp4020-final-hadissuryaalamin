@@ -1,5 +1,6 @@
 import { createConnection } from "../src/db/connection.ts";
 import type { RunToolContext } from "../src/assistant/tools.ts";
+import type { ApplicationDatabase } from "../src/db/postgres.ts";
 
 export const ACTORS = {
   admin: { userId: 1, role: "admin" },
@@ -41,6 +42,6 @@ export function createEvalFixture() {
   return db;
 }
 
-export function context(db: ReturnType<typeof createEvalFixture>, actor: Actor): RunToolContext {
+export function context(db: ApplicationDatabase, actor: Actor): RunToolContext {
   return { db, ...ACTORS[actor], via: "slack" };
 }
