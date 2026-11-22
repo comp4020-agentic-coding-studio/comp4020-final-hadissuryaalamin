@@ -7,6 +7,10 @@ export { migrate } from "./schema.ts";
 export type { CleanerRow, PickRow, PropertyRow, Rank, ReviewRow, Role, UserRow } from "./types.ts";
 
 import { createConnection, resolveDbPath } from "./connection.ts";
+import { PostgresDatabase, type ApplicationDatabase } from "./postgres.ts";
 
-/** The live connection, opened (and migrated) once, at import time. */
-export const db = createConnection(resolveDbPath());
+/** PostgreSQL runtime pools use pre-applied migrations. SQLite remains available
+ * for local/v1 comparison; never point a serverless deploy at its local file. */
+export const db: ApplicationDatabase = process.env.DATABASE_URL
+  ? new PostgresDatabase(process.env.DATABASE_URL)
+  : createConnection(resolveDbPath());

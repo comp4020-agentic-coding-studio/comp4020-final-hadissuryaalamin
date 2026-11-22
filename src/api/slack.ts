@@ -12,7 +12,7 @@
 //
 // Never log the bot token or message text.
 
-import type Database from "better-sqlite3";
+import type { ApplicationDatabase } from "../db/postgres.ts";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { runAssistant as realRunAssistant } from "../assistant/client.ts";
 import type { CleanerRow } from "../db/types.ts";
@@ -45,7 +45,7 @@ interface SlackEnvelope {
 
 export default async function slackRoutes(
   app: FastifyInstance,
-  opts: { db: Database.Database; deps?: SlackDeps },
+  opts: { db: ApplicationDatabase; deps?: SlackDeps },
 ): Promise<void> {
   const { db } = opts;
   const postThreadReply = opts.deps?.postThreadReply ?? realPostThreadReply;
@@ -66,7 +66,7 @@ export default async function slackRoutes(
 
   async function handleMessage(channel: string, threadTs: string, slackUserId: string, text: string): Promise<void> {
     try {
-      const cleaner = db.prepare("SELECT * FROM cleaners WHERE slack_user_id = ?").get(slackUserId) as
+      const cleaner = await db.prepare("SELECT * FROM cleaners WHERE slack_user_id = ?").get(slackUserId) as
         | CleanerRow
         | undefined;
       let reply: string;

@@ -20,9 +20,12 @@ import {
 } from "../ranking/index.ts";
 import type { CleanerRow, PropertyRow } from "../db/types.ts";
 import { actorLabel, audit, type Outcome } from "../audit.ts";
+import { PostgresDatabase, type ApplicationDatabase } from "../db/postgres.ts";
+import { PostgresRepository } from "../db/postgres-repository.ts";
+import { isForeignKeyViolation, isUniqueViolation } from "../db/errors.ts";
 
-function usernameOf(db: Database.Database, userId: number): string {
-  const row = db.prepare("SELECT username FROM users WHERE id = ?").get(userId) as { username: string } | undefined;
+async function usernameOf(db: ApplicationDatabase, userId: number): Promise<string> {
+  const row = await db.prepare("SELECT username FROM users WHERE id = ?").get(userId) as { username: string } | undefined;
   return row ? row.username : `cleaner ${userId}`;
 }
 
@@ -39,11 +42,16 @@ export interface ReviewBatchItem {
 function isReviewBatchItem(value: unknown): value is ReviewBatchItem {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Record<string, unknown>;
-  return typeof v.cleaner_id === "number" && typeof v.stars === "number";
+  return Number.isSafeInteger(v.cleaner_id) && Number(v.cleaner_id) > 0 &&
+    Number.isInteger(v.stars) && Number(v.stars) >= 1 && Number(v.stars) <= 5;
 }
 
 /** True if another property already has this name, ignoring case and surrounding spaces. */
-export function propertyNameTaken(db: Database.Database, name: string, excludeId?: number): boolean {
+export function propertyNameTaken(db: Database.Database, name: string, excludeId?: number): boolean;
+export function propertyNameTaken(db: PostgresDatabase, name: string, excludeId?: number): Promise<boolean>;
+export function propertyNameTaken(db: ApplicationDatabase, name: string, excludeId?: number): boolean | Promise<boolean>;
+export function propertyNameTaken(db: ApplicationDatabase, name: string, excludeId?: number): boolean | Promise<boolean> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).propertyNameTaken(name, excludeId);
   return (
     db
       .prepare("SELECT 1 FROM properties WHERE lower(trim(name)) = lower(trim(?)) AND id != ?")
@@ -54,7 +62,11 @@ export function propertyNameTaken(db: Database.Database, name: string, excludeId
 /** Inserts a property row and returns it — the body of `POST /api/properties`,
  * extracted so the assistant's `propose_create_properties_from_file` /
  * `execute_pending_action` path (task 004) can call it directly. */
-export function createProperty(db: Database.Database, name: string, address: string): PropertyRow {
+export function createProperty(db: Database.Database, name: string, address: string): PropertyRow;
+export function createProperty(db: PostgresDatabase, name: string, address: string): Promise<PropertyRow>;
+export function createProperty(db: ApplicationDatabase, name: string, address: string): PropertyRow | Promise<PropertyRow>;
+export function createProperty(db: ApplicationDatabase, name: string, address: string): PropertyRow | Promise<PropertyRow> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).createProperty(name, address);
   const result = db.prepare("INSERT INTO properties (name, address) VALUES (?, ?)").run(name, address);
   return db.prepare("SELECT * FROM properties WHERE id = ?").get(result.lastInsertRowid) as PropertyRow;
 }
@@ -65,7 +77,11 @@ export function createProperty(db: Database.Database, name: string, address: str
  * the assistant's `execute_pending_action` (task 004) can run the exact
  * same write path for a `review_batch` proposal.
  */
-export function applyReviewBatch(db: Database.Database, items: ReviewBatchItem[]): void {
+export function applyReviewBatch(db: Database.Database, items: ReviewBatchItem[]): void;
+export function applyReviewBatch(db: PostgresDatabase, items: ReviewBatchItem[]): Promise<void>;
+export function applyReviewBatch(db: ApplicationDatabase, items: ReviewBatchItem[]): void | Promise<void>;
+export function applyReviewBatch(db: ApplicationDatabase, items: ReviewBatchItem[]): void | Promise<void> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).applyReviewBatch(items).then(() => { broadcast({ type: "ranks:changed" }); });
   const period = currentPeriod();
   const run = db.transaction((rows: ReviewBatchItem[]) => {
     const insert = db.prepare("INSERT INTO reviews (cleaner_id, stars, period) VALUES (?, ?, ?)");
@@ -126,7 +142,12 @@ function applyCapDrops(db: Database.Database, cleanerId: number, rank: Rank): vo
 }
 
 /** Body of `GET /api/reviews/summary`: stats for the most recent review period. */
-export function getReviewsSummary(db: Database.Database) {
+type ReviewsSummary = Awaited<ReturnType<PostgresRepository["getReviewsSummary"]>>;
+export function getReviewsSummary(db: Database.Database): ReviewsSummary;
+export function getReviewsSummary(db: PostgresDatabase): Promise<ReviewsSummary>;
+export function getReviewsSummary(db: ApplicationDatabase): ReviewsSummary | Promise<ReviewsSummary>;
+export function getReviewsSummary(db: ApplicationDatabase): ReviewsSummary | Promise<ReviewsSummary> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).getReviewsSummary();
   const periodRow = db.prepare("SELECT MAX(period) AS period FROM reviews").get() as {
     period: string | null;
   };
@@ -152,11 +173,11 @@ export function getReviewsSummary(db: Database.Database) {
   };
 }
 
-export default async function adminRoutes(app: FastifyInstance, opts: { db: Database.Database }): Promise<void> {
+export default async function adminRoutes(app: FastifyInstance, opts: { db: ApplicationDatabase }): Promise<void> {
   const { db } = opts;
   const adminOnly = { preHandler: requireRole("admin") };
-  const log = (request: FastifyRequest, action: string, outcome: Outcome, detail: string) =>
-    audit({ ...actorLabel(db, request.session!.user_id), via: "web", action, outcome, detail });
+  const log = async (request: FastifyRequest, action: string, outcome: Outcome, detail: string) =>
+    audit({ ...await actorLabel(db, request.session!.user_id), via: "web", action, outcome, detail });
 
   app.post<{ Body: { name: string; address: string } }>(
     "/api/properties",
@@ -166,12 +187,17 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Data
       if (typeof name !== "string" || typeof address !== "string") {
         return reply.code(400).send({ error: "name and address are required" });
       }
-      if (propertyNameTaken(db, name)) {
-        log(request, "create-property", "refused", `"${name}" (name taken)`);
+      if (await propertyNameTaken(db, name)) {
+        await log(request, "create-property", "refused", `"${name}" (name taken)`);
         return reply.code(409).send({ error: `A property named "${name.trim()}" already exists.` });
       }
-      const row = createProperty(db, name, address);
-      log(request, "create-property", "ok", `property ${row.id} "${row.name}"`);
+      let row: PropertyRow;
+      try { row = await createProperty(db, name, address); }
+      catch (error) {
+        if (isUniqueViolation(error)) return reply.code(409).send({ error: `A property named "${name.trim()}" already exists.` });
+        throw error;
+      }
+      await log(request, "create-property", "ok", `property ${row.id} "${row.name}"`);
       return reply.code(201).send(row);
     },
   );
@@ -181,7 +207,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Data
     adminOnly,
     async (request, reply) => {
       const id = Number(request.params.id);
-      const existing = db.prepare("SELECT * FROM properties WHERE id = ?").get(id) as
+      const existing = await db.prepare("SELECT * FROM properties WHERE id = ?").get(id) as
         | PropertyRow
         | undefined;
       if (!existing) {
@@ -189,13 +215,17 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Data
       }
       const name = request.body?.name ?? existing.name;
       const address = request.body?.address ?? existing.address;
-      if (propertyNameTaken(db, name, id)) {
-        log(request, "edit-property", "refused", `property ${id} -> "${name}" (name taken)`);
+      if (await propertyNameTaken(db, name, id)) {
+        await log(request, "edit-property", "refused", `property ${id} -> "${name}" (name taken)`);
         return reply.code(409).send({ error: `A property named "${name.trim()}" already exists.` });
       }
-      db.prepare("UPDATE properties SET name = ?, address = ? WHERE id = ?").run(name, address, id);
-      const row = db.prepare("SELECT * FROM properties WHERE id = ?").get(id) as PropertyRow;
-      log(request, "edit-property", "ok", `property ${id} "${existing.name}" -> "${row.name}", ${row.address}`);
+      try { await db.prepare("UPDATE properties SET name = ?, address = ? WHERE id = ?").run(name, address, id); }
+      catch (error) {
+        if (isUniqueViolation(error)) return reply.code(409).send({ error: `A property named "${name.trim()}" already exists.` });
+        throw error;
+      }
+      const row = await db.prepare("SELECT * FROM properties WHERE id = ?").get(id) as PropertyRow;
+      await log(request, "edit-property", "ok", `property ${id} "${existing.name}" -> "${row.name}", ${row.address}`);
       return reply.send(row);
     },
   );
@@ -205,14 +235,18 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Data
     adminOnly,
     async (request, reply) => {
       const id = Number(request.params.id);
-      const existing = db.prepare("SELECT * FROM properties WHERE id = ?").get(id) as
+      const existing = await db.prepare("SELECT * FROM properties WHERE id = ?").get(id) as
         | PropertyRow
         | undefined;
       if (!existing) {
         return reply.code(404).send({ error: "Not found" });
       }
-      db.prepare("DELETE FROM properties WHERE id = ?").run(id);
-      log(request, "delete-property", "ok", `property ${id} "${existing.name}"`);
+      try { await db.prepare("DELETE FROM properties WHERE id = ?").run(id); }
+      catch (error) {
+        if (isForeignKeyViolation(error)) return reply.code(409).send({ error: "Release this property's claim before deleting it." });
+        throw error;
+      }
+      await log(request, "delete-property", "ok", `property ${id} "${existing.name}"`);
       return reply.code(204).send();
     },
   );
@@ -227,11 +261,12 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Data
       }
       try {
         const result = await createCleanerAccount(db, { username, password });
-        const row = db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(result.user_id) as CleanerRow;
-        log(request, "create-cleaner", "ok", username);
+        const row = await db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(result.user_id) as CleanerRow;
+        await log(request, "create-cleaner", "ok", username);
         return reply.code(201).send({ ...result, rank: row.rank });
-      } catch {
-        log(request, "create-cleaner", "refused", `${username} (username taken)`);
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+        await log(request, "create-cleaner", "refused", `${username} (username taken)`);
         return reply.code(409).send({ error: "Username already taken" });
       }
     },
@@ -246,8 +281,12 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Data
         return reply.code(400).send({ error: "Body must be an array of {cleaner_id, stars}" });
       }
       const period = currentPeriod();
-      applyReviewBatch(db, body);
-      log(request, "review-batch", "ok", `${body.length} review(s) for ${period}`);
+      try { await applyReviewBatch(db, body); }
+      catch (error) {
+        if (isForeignKeyViolation(error)) return reply.code(400).send({ error: "A cleaner in this batch no longer exists." });
+        throw error;
+      }
+      await log(request, "review-batch", "ok", `${body.length} review(s) for ${period}`);
 
       return reply.code(200).send({ period, count: body.length });
     },
@@ -262,20 +301,27 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Data
       if (rank !== "legend" && rank !== "awesome" && rank !== "normal") {
         return reply.code(400).send({ error: "rank must be legend, awesome, or normal" });
       }
-      const existing = db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(cleanerId) as
+      const existing = await db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(cleanerId) as
         | CleanerRow
         | undefined;
       if (!existing) {
         return reply.code(404).send({ error: "Not found" });
       }
 
+      if (db instanceof PostgresDatabase) {
+        const row = await new PostgresRepository(db).overrideRank(cleanerId, rank);
+        if (!row) return reply.code(404).send({ error: "Not found" });
+        broadcast({ type: "ranks:changed" });
+        await log(request, "set-rank", "ok", `${await usernameOf(db, cleanerId)} ${existing.rank} -> ${rank}`);
+        return reply.send(row);
+      }
       const run = db.transaction((newRank: Rank) => {
         db.prepare("UPDATE cleaners SET rank = ? WHERE user_id = ?").run(newRank, cleanerId);
         applyCapDrops(db, cleanerId, newRank);
       });
       run(rank as Rank);
       broadcast({ type: "ranks:changed" });
-      log(request, "set-rank", "ok", `${usernameOf(db, cleanerId)} ${existing.rank} -> ${rank}`);
+      await log(request, "set-rank", "ok", `${await usernameOf(db, cleanerId)} ${existing.rank} -> ${rank}`);
 
       const row = db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(cleanerId) as CleanerRow;
       return reply.send(row);
@@ -287,7 +333,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Data
     adminOnly,
     async (request, reply) => {
       const cleanerId = Number(request.params.id);
-      const existing = db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(cleanerId) as
+      const existing = await db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(cleanerId) as
         | CleanerRow
         | undefined;
       if (!existing) {
@@ -297,7 +343,14 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Data
       // Children first (no ON DELETE CASCADE on these FKs), then the
       // leaderboard is recomputed over the now-smaller cleaner pool —
       // removing someone can shift the legend/awesome cap boundary.
-      const name = usernameOf(db, cleanerId);
+      const name = await usernameOf(db, cleanerId);
+      if (db instanceof PostgresDatabase) {
+        const deleted = await new PostgresRepository(db).deleteCleaner(cleanerId);
+        if (!deleted) return reply.code(404).send({ error: "Not found" });
+        broadcast({ type: "ranks:changed" });
+        await log(request, "delete-cleaner", "ok", name);
+        return reply.code(204).send();
+      }
       const run = db.transaction((id: number) => {
         db.prepare("DELETE FROM picks WHERE cleaner_id = ?").run(id);
         db.prepare("DELETE FROM reviews WHERE cleaner_id = ?").run(id);
@@ -307,7 +360,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Data
         recomputeAndApply(db);
       });
       run(cleanerId);
-      log(request, "delete-cleaner", "ok", name);
+      await log(request, "delete-cleaner", "ok", name);
 
       return reply.code(204).send();
     },
@@ -320,7 +373,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Data
   );
 
   app.get("/api/cleaners/slack", adminOnly, async (_request: FastifyRequest, reply: FastifyReply) => {
-    const rows = db
+    const rows = await db
       .prepare(
         "SELECT c.user_id AS user_id, u.username AS username, c.slack_user_id AS slack_user_id " +
           "FROM cleaners c JOIN users u ON u.id = c.user_id ORDER BY u.username",
@@ -344,13 +397,13 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Data
         return reply.code(400).send({ error: "Slack member ID should look like U0123ABCD" });
       }
 
-      const existing = db.prepare("SELECT user_id FROM cleaners WHERE user_id = ?").get(cleanerId);
+      const existing = await db.prepare("SELECT user_id FROM cleaners WHERE user_id = ?").get(cleanerId);
       if (!existing) {
         return reply.code(404).send({ error: "Not found" });
       }
 
       if (slackId !== null) {
-        const clash = db
+        const clash = await db
           .prepare(
             "SELECT u.username AS username FROM cleaners c JOIN users u ON u.id = c.user_id " +
               "WHERE c.slack_user_id = ? AND c.user_id != ?",
@@ -363,17 +416,21 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Data
         }
       }
 
-      db.prepare("UPDATE cleaners SET slack_user_id = ? WHERE user_id = ?").run(slackId, cleanerId);
-      log(request, "link-slack", "ok", `${usernameOf(db, cleanerId)} -> ${slackId ?? "unlinked"}`);
-      return reply.send(slackRowFor.get(cleanerId));
+      try { await db.prepare("UPDATE cleaners SET slack_user_id = ? WHERE user_id = ?").run(slackId, cleanerId); }
+      catch (error) {
+        if (isUniqueViolation(error)) return reply.code(409).send({ error: "That Slack member ID is already linked to another cleaner." });
+        throw error;
+      }
+      await log(request, "link-slack", "ok", `${await usernameOf(db, cleanerId)} -> ${slackId ?? "unlinked"}`);
+      return reply.send(await slackRowFor.get(cleanerId));
     },
   );
 
   app.get("/api/reviews/summary", adminOnly, async (_request: FastifyRequest, reply: FastifyReply) => {
-    return reply.send(getReviewsSummary(db));
+    return reply.send(await getReviewsSummary(db));
   });
 
   app.get("/api/assistant/usage", adminOnly, async (_request: FastifyRequest, reply: FastifyReply) => {
-    return reply.send(getUsageSummary(db));
+    return reply.send(await getUsageSummary(db));
   });
 }

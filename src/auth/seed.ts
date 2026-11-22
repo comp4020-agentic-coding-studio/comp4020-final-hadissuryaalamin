@@ -1,5 +1,6 @@
-import type Database from "better-sqlite3";
 import { hashPassword } from "./password.ts";
+import { PostgresDatabase, type ApplicationDatabase } from "../db/postgres.ts";
+import { PostgresRepository } from "../db/postgres-repository.ts";
 
 export interface SeedAdminResult {
   seeded: boolean;
@@ -13,9 +14,10 @@ export interface SeedAdminResult {
  * dev box without them still boots. Never hardcodes a password.
  */
 export async function seedAdminIfMissing(
-  db: Database.Database,
+  db: ApplicationDatabase,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<SeedAdminResult> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).seedAdmin(env.SEED_ADMIN_USERNAME, env.SEED_ADMIN_PASSWORD);
   const existingAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
   if (existingAdmin) {
     return { seeded: false };

@@ -179,7 +179,7 @@ export async function runAssistant(
   } catch (err) {
     throw new Error(UNREACHABLE_TEXT);
   } finally {
-    recordUsage(ctx.db, {
+    await recordUsage(ctx.db, {
       userId: ctx.userId,
       inputTokens: totalInputTokens,
       outputTokens: totalOutputTokens,

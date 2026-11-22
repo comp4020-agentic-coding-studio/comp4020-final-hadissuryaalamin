@@ -4,6 +4,8 @@
 // outlives any one machine. Never pass a password or a session token in.
 
 import type Database from "better-sqlite3";
+import { PostgresDatabase, type ApplicationDatabase } from "./db/postgres.ts";
+import { PostgresRepository } from "./db/postgres-repository.ts";
 
 export type Via = "web" | "assistant" | "slack";
 export type Outcome = "ok" | "refused";
@@ -32,7 +34,12 @@ export function audit(input: AuditInput, sink: (event: AuditEvent) => void = wri
   sink({ audit: true, time: new Date().toISOString(), ...input, msg });
 }
 
-export function actorLabel(db: Database.Database, userId: number): { actor: string; role: string } {
+type ActorLabel = { actor: string; role: string };
+export function actorLabel(db: Database.Database, userId: number): ActorLabel;
+export function actorLabel(db: PostgresDatabase, userId: number): Promise<ActorLabel>;
+export function actorLabel(db: ApplicationDatabase, userId: number): ActorLabel | Promise<ActorLabel>;
+export function actorLabel(db: ApplicationDatabase, userId: number): ActorLabel | Promise<ActorLabel> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).actorLabel(userId);
   const row = db.prepare("SELECT username, role FROM users WHERE id = ?").get(userId) as
     | { username: string; role: string }
     | undefined;

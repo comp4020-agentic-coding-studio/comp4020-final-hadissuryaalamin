@@ -1,5 +1,6 @@
-import type Database from "better-sqlite3";
 import { hashPassword } from "./password.ts";
+import { PostgresDatabase, type ApplicationDatabase } from "../db/postgres.ts";
+import { PostgresRepository } from "../db/postgres-repository.ts";
 
 export interface CreateCleanerAccountInput {
   username: string;
@@ -18,9 +19,10 @@ export interface CreateCleanerAccountResult {
  * endpoint calls this. Throws (unique constraint) if the username is taken.
  */
 export async function createCleanerAccount(
-  db: Database.Database,
+  db: ApplicationDatabase,
   input: CreateCleanerAccountInput,
 ): Promise<CreateCleanerAccountResult> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).createCleaner(input.username, input.password);
   const passwordHash = await hashPassword(input.password);
 
   const insert = db.transaction((username: string, hash: string): number => {

@@ -24,7 +24,10 @@ now retains the existing history and tags. The [authoritative Fly backup](backup
 has been captured, downloaded with explicit destination approval, verified,
 and restored into an isolated copy. The [baseline record](baselines/v1.md)
 distinguishes the verified replay from the still-pending live model evaluation.
-PostgreSQL conversion is next; migration acceptance is not yet complete.
+The [PostgreSQL implementation](migrations/postgresql-2026-11-22.md) now includes
+the schema, importer, async runtime, production-data rehearsal, and real
+concurrency checks. Durable serverless state and hosting verification are next;
+migration acceptance is not yet complete.
 
 - Tag the current version `v1.0` in git so you can always compare.
 - Write a small **golden set** of 20–30 Slack messages with the expected outcome:

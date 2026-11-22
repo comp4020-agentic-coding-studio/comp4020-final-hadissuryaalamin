@@ -15,6 +15,7 @@ import { marked } from "marked";
 import { WebSocketServer } from "ws";
 import { db } from "./db/index.ts";
 import type { UserRow } from "./db/types.ts";
+import { PostgresDatabase } from "./db/postgres.ts";
 import {
   verifyPassword,
   createSessionToken,
@@ -68,7 +69,7 @@ export function buildApp(): ReturnType<typeof Fastify> {
   app.addHook("onResponse", async (request) => {
     if (request.roleRefused && request.session && request.method !== "GET") {
       audit({
-        ...actorLabel(db, request.session.user_id),
+        ...await actorLabel(db, request.session.user_id),
         via: "web",
         action: `${request.method} ${request.routeOptions.url ?? request.url}`,
         outcome: "refused",
@@ -120,7 +121,7 @@ export function buildApp(): ReturnType<typeof Fastify> {
       return reply.code(400).send({ error: "username and password are required" });
     }
 
-    const user = db.prepare("SELECT * FROM users WHERE username = ?").get(username) as UserRow | undefined;
+    const user = await db.prepare("SELECT * FROM users WHERE username = ?").get(username) as UserRow | undefined;
     const valid = user ? await verifyPassword(password, user.password_hash) : false;
     if (!user || !valid) {
       audit({ actor: username, role: user?.role ?? "unknown", via: "web", action: "login", outcome: "refused", detail: "wrong username or password" });
@@ -137,7 +138,7 @@ export function buildApp(): ReturnType<typeof Fastify> {
   // (clearing an already-absent cookie is harmless).
   app.post("/logout", async (request, reply) => {
     if (request.session) {
-      audit({ ...actorLabel(db, request.session.user_id), via: "web", action: "logout", outcome: "ok", detail: "signed out" });
+      audit({ ...await actorLabel(db, request.session.user_id), via: "web", action: "logout", outcome: "ok", detail: "signed out" });
     }
     reply.header("set-cookie", buildClearSessionCookieHeader());
     return reply.send({ ok: true });
@@ -178,11 +179,13 @@ ${body}
   app.register(cleanerRoutes, { db });
   app.register(assistantRoutes, { db });
   app.register(slackRoutes, { db });
+  if (db instanceof PostgresDatabase) app.addHook("onClose", async () => { await db.close(); });
 
   return app;
 }
 
 async function main(): Promise<void> {
+  if (db instanceof PostgresDatabase) await db.assertRuntimePrivileges();
   // Boots the admin account from SEED_ADMIN_USERNAME/SEED_ADMIN_PASSWORD if
   // none exists yet; no-op otherwise (see src/auth/seed.ts).
   await seedAdminIfMissing(db);

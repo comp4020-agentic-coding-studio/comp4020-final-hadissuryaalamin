@@ -14,7 +14,8 @@
     "noEmit": true,
     "skipLibCheck": true,
     "moduleDetection": "force",
-    "verbatimModuleSyntax": true
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true
   },
-  "include": ["*.ts", "spec", "scripts", "src", "evals"]
+  "include": ["*.ts", "spec", "scripts", "src", "evals", "integration"]
 }

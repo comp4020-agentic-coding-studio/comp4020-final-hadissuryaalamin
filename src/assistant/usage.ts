@@ -4,6 +4,8 @@
 // the spec — just totals and the earliest timestamp on record.
 
 import type Database from "better-sqlite3";
+import { PostgresDatabase, type ApplicationDatabase } from "../db/postgres.ts";
+import { PostgresRepository } from "../db/postgres-repository.ts";
 
 export interface RecordUsageArgs {
   userId: number;
@@ -12,7 +14,11 @@ export interface RecordUsageArgs {
 }
 
 /** Inserts one usage row for a single assistant request. */
-export function recordUsage(db: Database.Database, args: RecordUsageArgs): void {
+export function recordUsage(db: Database.Database, args: RecordUsageArgs): void;
+export function recordUsage(db: PostgresDatabase, args: RecordUsageArgs): Promise<void>;
+export function recordUsage(db: ApplicationDatabase, args: RecordUsageArgs): void | Promise<void>;
+export function recordUsage(db: ApplicationDatabase, args: RecordUsageArgs): void | Promise<void> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).recordUsage(args);
   db.prepare(
     "INSERT INTO assistant_usage (user_id, input_tokens, output_tokens) VALUES (?, ?, ?)",
   ).run(args.userId, args.inputTokens, args.outputTokens);
@@ -27,7 +33,11 @@ export interface UsageSummary {
 }
 
 /** Aggregates every recorded row. Empty table gives all-zero totals and `since: null`. */
-export function getUsageSummary(db: Database.Database): UsageSummary {
+export function getUsageSummary(db: Database.Database): UsageSummary;
+export function getUsageSummary(db: PostgresDatabase): Promise<UsageSummary>;
+export function getUsageSummary(db: ApplicationDatabase): UsageSummary | Promise<UsageSummary>;
+export function getUsageSummary(db: ApplicationDatabase): UsageSummary | Promise<UsageSummary> {
+  if (db instanceof PostgresDatabase) return new PostgresRepository(db).getUsageSummary();
   const row = db
     .prepare(
       `SELECT

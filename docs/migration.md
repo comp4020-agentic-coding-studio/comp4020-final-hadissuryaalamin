@@ -4,7 +4,7 @@
 
 Decision recorded on 22 November 2026: operate StayCrew as a personal project on **Vercel + Supabase**, retain the existing course data, and minimize recurring costs. This replaces the earlier tentative AWS/Lightsail-first hosting plan. AWS can be explored separately later.
 
-Status (22 November 2026): baseline and source preservation are verified. The personal [StayCrewV2 repository](https://github.com/hadissuryaalamin/StayCrewV2) retains the existing history and four tags; `origin` now points there and `course` preserves the original remote. The authoritative Fly SQLite snapshot has been downloaded to the explicitly approved, Git-ignored local directory and restored successfully; see [the production backup record](backups/fly-v1-2026-11-22.md). Existing application checks pass, including 287 unit tests and 19 HTTP/WebSocket contracts. See also [the initial baseline](baselines/v1.md), [eval instructions](../evals/README.md), and [backup instructions](sqlite-backup.md). Live model evaluation, PostgreSQL conversion, Supabase/Vercel provisioning, and production cutover remain open. The course deployment still serves production and its Slack webhook has not changed.
+Status (22 November 2026): source preservation, the authoritative backup, and the local PostgreSQL milestone are verified. The private [StayCrewV2 repository](https://github.com/hadissuryaalamin/StayCrewV2) retains the original history and four tags. The [production snapshot](backups/fly-v1-2026-11-22.md) has been rehearsed into PostgreSQL with all 189 rows and fields preserved. The app supports PostgreSQL through `DATABASE_URL`; see [the implementation record](migrations/postgresql-2026-11-22.md) and [operating guide](postgresql.md). Checks include 291 unit tests, 23 PostgreSQL integration tests, 19 HTTP/WebSocket contracts on each backend, and 28/28 replay messages per backend. Durable serverless state, Slack background work, and updates across instances are next. Live model evaluation, hosted Supabase/Vercel configuration, and cutover remain open. Production still uses course Fly/SQLite and the existing Slack webhook.
 
 ```text
 Browser + Slack → Vercel: frontend + Fastify backend → Supabase PostgreSQL
@@ -110,8 +110,8 @@ These state and background-processing assumptions need adaptation before Vercel 
 - [ ] Personal source repository and deployment ownership established; history retained
 - [ ] Existing course data imported with IDs, relationships, accounts, reviews, ranks, picks, and Slack mappings verified
 - [ ] Existing login and role boundaries preserved; private admin credential in use
-- [ ] Ranking and claim-race tests pass against PostgreSQL
+- [x] Ranking and claim-race tests pass against PostgreSQL (local PostgreSQL 17; hosted target pending)
 - [ ] Proposals, Slack retries, background replies, and real-time updates work across instances
 - [ ] CI passes; preview verified; production URL and Slack webhook switched
-- [ ] Independent backup/export and restore verified
+- [x] Independent backup/export and restore verified (authoritative snapshot, SQLite restore and local PostgreSQL rehearsal)
 - [ ] Free-plan limits, AI usage costs, deployment, rollback, and shutdown documented

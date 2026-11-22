@@ -53,3 +53,12 @@ export function getProposal(userId: number): Proposal | undefined {
 export function clearProposal(userId: number): void {
   proposals.delete(userId);
 }
+
+/** Consume synchronously before async writes so concurrent confirmations cannot
+ * execute the same proposal twice within one process. Durable cross-instance
+ * consumption follows in the serverless-state migration. */
+export function consumeProposal(userId: number): Proposal | undefined {
+  const proposal = getProposal(userId);
+  proposals.delete(userId);
+  return proposal;
+}

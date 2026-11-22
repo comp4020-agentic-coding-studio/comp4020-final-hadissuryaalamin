@@ -40,3 +40,11 @@ export interface PickRow {
   /** 1-5, unique per cleaner_id */
   slot: number;
 }
+
+export interface CleanerStatus {
+  username: string | null;
+  rank: Rank;
+  score: number | null;
+  picks: { id: number; property_id: number; slot: number }[];
+  slots_remaining: number;
+}

@@ -1,0 +1,141 @@
+# PostgreSQL development and import
+
+The app runs against PostgreSQL when `DATABASE_URL` is set. Without it, the
+existing SQLite path remains available for v1 comparison. Production still uses
+course Fly/SQLite; no Supabase project or Vercel deployment has been provisioned.
+See [the verified database milestone](migrations/postgresql-2026-11-22.md).
+
+## Verify locally
+
+Install locked dependencies with pnpm 11.9 and use Node.js 24. Start Docker
+Desktop, then run:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm check:postgres
+```
+
+This provisions the pinned PostgreSQL 17 image, applies migrations to a new
+database, and runs migration, security, concurrency, assistant, and full
+HTTP/WebSocket contracts. Fixtures are synthetic. The database lives in tmpfs,
+binds only to loopback, and is removed afterward. Temporary credentials and
+JSON reports live under ignored `data/postgres-tests/`; credentials are never
+passed on process arguments.
+
+The suite runs all 28 golden-set messages on PostgreSQL and saves
+`data/evals/postgres-replay.json`. Replay uses scripted tool choices, not live
+model accuracy. `pnpm check` still checks TypeScript, all unit tests, and the
+existing running-server contracts. See `evals/README.md` for disposable SQLite
+server settings. On Windows, use `pnpm.cmd` if PowerShell blocks `pnpm.ps1`.
+
+## Apply versioned migrations
+
+The initial migration is
+`supabase/migrations/20261122101111_staycrew_initial.sql`. Supabase CLI **3.2.0**
+was used to create, apply, list, and inspect it. Check commands with `--help`;
+v3 uses `--remote` rather than the older `--db-url` flags.
+
+After configuring the intended owner account privately:
+
+```sh
+supabase db push --remote="PROJECT_REF" --skip-vault --dry-run
+supabase db push --remote="PROJECT_REF" --skip-vault --yes
+supabase migration list --remote="PROJECT_REF"
+supabase db advisors --remote="PROJECT_REF" --type=all --level=warn --fail-on=error
+```
+
+Replace `PROJECT_REF` with the independently owned target; a hosted project
+has not been selected yet. Keep CLI access tokens scoped and database
+passwords private, never on command arguments or in Git. The test harness
+applies the same SQL directly to isolated fixture databases. Separate CLI
+verification confirmed the official migration history and an idempotent push.
+
+`supabase/config.toml` configures local database-only development: Data API,
+Supabase Auth, and unused services are disabled locally. Hosted settings must
+be configured separately. Keep `staycrew` out of exposed API schemas.
+
+## Separate runtime and owner access
+
+The migration creates the private `staycrew` schema and `staycrew_backend`
+NOLOGIN group, granting only schema usage, table DML, and sequence usage/select.
+RLS policies restrict access to that backend group. Data API roles get no access.
+
+An owner provisions a separate runtime login:
+
+```sql
+create role staycrew_runtime login nosuperuser nocreatedb nocreaterole nobypassrls;
+grant staycrew_backend to staycrew_runtime;
+```
+
+Set its strong password privately, for example with psql's `\password` prompt.
+Do not commit password-bearing SQL. Use this login for `DATABASE_URL`; app
+startup rejects owner credentials. Application Admin/Cleaner accounts are
+separate from this PostgreSQL login.
+
+Use transaction pooling for the hosted runtime and a direct owner connection
+for schema migration/import. Configure values privately:
+
+| Setting | Purpose |
+|---|---|
+| `DATABASE_URL` | Runtime connection using the non-owner login |
+| `IMPORT_DATABASE_URL` | Explicit owner connection for one-time import |
+| `DATABASE_POOL_MAX` | Pool size, default 2; accepted range 1–20 |
+| `DATABASE_CA_FILE` | Optional trusted database CA PEM path |
+| `SESSION_SECRET` | Stable signing secret shared across app instances |
+
+The driver verifies remote TLS certificates and permits plain PostgreSQL only
+on loopback. URL SSL options cannot disable remote certificate verification.
+Queries use bound values, qualified private tables, and unnamed statements.
+Transactions pin one client until commit/rollback; no session search path is
+required. Start after setting the environment, or use a Git-ignored env file:
+
+```sh
+node --env-file=.env src/server.ts
+```
+
+Keep test stub flags out of deployment configuration. Bootstrap credentials
+create an Admin only when none exists; imported accounts are not reset.
+
+## Rehearse a source snapshot
+
+Use an already approved private snapshot and its source manifest:
+
+```sh
+pnpm db:rehearse --source <snapshot.db> --manifest <source-manifest.json> --report <new-private-report.json>
+```
+
+This creates temporary local PostgreSQL, imports the snapshot, compares every
+field, and checks application query parity under a non-owner runtime role.
+The database is removed afterward. Reports contain aggregate counts/checksums,
+not account records. Keep reports in the approved private backup directory;
+existing reports are never overwritten.
+
+Optionally set `BACKUP_VERIFY_USERNAME` and `BACKUP_VERIFY_PASSWORD` privately
+to check a known imported account through the real authentication helper.
+The recorded rehearsal verified the Admin credential. Cleaner password sign-in
+still needs the owner's private credentials for preview acceptance.
+
+## Import into the selected target
+
+Apply migrations first. Set `IMPORT_DATABASE_URL` privately to the owner
+connection of the intended empty database, then run:
+
+```sh
+pnpm db:import --source <snapshot.db> --manifest <source-manifest.json>
+```
+
+The importer validates SHA-256, size, integrity, relationships, and source
+issues. It locks all six target tables, refuses existing rows, inserts parents
+before children in bound batches, and compares every column before committing.
+IDs, hashes, ranks, periods, timestamps, claims, slots, and Slack mappings are
+preserved. Identity sequences retain SQLite's historical AUTOINCREMENT marks,
+including deleted IDs, and restart transactionally.
+
+The source is never opened for writes. Resolve malformed timestamps, periods,
+out-of-range IDs, or normalization collisions in a separately reviewed copy;
+do not silently drop or change source records to force an import through.
+
+Final cutover still needs a fresh authoritative snapshot and write pause.
+Durable proposals/Slack idempotency, supported background replies, and updates
+across instances precede Vercel preview and the production switch in
+[migration.md](migration.md).

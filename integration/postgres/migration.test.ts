@@ -1,0 +1,296 @@
+import Database from "better-sqlite3";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createEvalFixture } from "../../evals/fixtures.ts";
+import { createConnection } from "../../src/db/connection.ts";
+import { PostgresDatabase } from "../../src/db/postgres.ts";
+import { PostgresRepository } from "../../src/db/postgres-repository.ts";
+import { getLeaderboard, getMyStatus, getPropertiesList } from "../../src/api/cleaner.ts";
+import { getReviewsSummary } from "../../src/api/admin.ts";
+import { getUsageSummary } from "../../src/assistant/usage.ts";
+import { hashPassword } from "../../src/auth/password.ts";
+import { createSqliteBackup } from "../../scripts/sqlite-backup.ts";
+import { importSqliteToPostgres, IMPORT_TABLES } from "../../scripts/import-sqlite-postgres.ts";
+import { runTool } from "../../src/assistant/tools.ts";
+import { clearProposal, getProposal } from "../../src/assistant/proposals.ts";
+import { runAssistant } from "../../src/assistant/client.ts";
+import { startReplayServer } from "../../evals/replay.ts";
+import { GOLDEN_SET } from "../../evals/golden.ts";
+import { runEvals } from "../../evals/run_evals.ts";
+
+let owner: PostgresDatabase;
+let runtime: PostgresDatabase;
+let peer: PostgresDatabase;
+let repo: PostgresRepository;
+let second: PostgresRepository;
+let directory: string;
+let source: string;
+let manifest: string;
+let fixture: Database.Database;
+let runtimeConnection: string;
+const password = "postgres-fixture-only-password";
+
+beforeAll(async () => {
+  const url = process.env.POSTGRES_TEST_URL;
+  if (!url) throw new Error("Run pnpm check:postgres to provision an isolated test database");
+  const target = new URL(url);
+  if (target.hostname !== "127.0.0.1" || target.pathname !== "/staycrew_test") {
+    throw new Error("PostgreSQL checks require the dedicated loopback staycrew_test database");
+  }
+  owner = new PostgresDatabase(url);
+  await owner.query("CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS; CREATE ROLE staycrew_probe NOLOGIN");
+  for (const file of readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql")).sort()) {
+    await owner.transaction(async (client) => { await client.query(readFileSync(join("supabase/migrations", file), "utf8")); });
+  }
+  const runtimePassword = randomBytes(24).toString("hex");
+  await owner.query(`CREATE ROLE staycrew_test_runtime LOGIN PASSWORD '${runtimePassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; GRANT staycrew_backend TO staycrew_test_runtime`);
+  const runtimeUrl = new URL(url);
+  runtimeUrl.username = "staycrew_test_runtime";
+  runtimeUrl.password = runtimePassword;
+  runtimeConnection = runtimeUrl.toString();
+  runtime = new PostgresDatabase(runtimeUrl.toString());
+  peer = new PostgresDatabase(runtimeUrl.toString());
+  repo = new PostgresRepository(runtime);
+  second = new PostgresRepository(peer);
+  await Promise.all([runtime.query("SELECT 1"), peer.query("SELECT 1")]);
+  directory = mkdtempSync(join(tmpdir(), "staycrew-pg-fixture-"));
+  fixture = createEvalFixture();
+  fixture.prepare("UPDATE users SET password_hash = ? WHERE id = 1").run(await hashPassword(password));
+  fixture.prepare("UPDATE sqlite_sequence SET seq = 42 WHERE name = 'users'").run();
+  fixture.prepare("INSERT INTO assistant_usage (user_id, input_tokens, output_tokens, created_at) VALUES (1, 10, 2, '2026-11-01T00:00:00.000Z')").run();
+  const live = join(directory, "fixture.db");
+  await fixture.backup(live);
+  const backup = await createSqliteBackup({ source: live, output: join(directory, "snapshot.db"), sourceLabel: "synthetic-postgres-fixture" });
+  source = backup.output;
+  manifest = backup.manifestPath;
+});
+
+beforeEach(async () => {
+  for (const id of [1, 2, 3, 4]) clearProposal(id);
+  await owner.query(`TRUNCATE ${IMPORT_TABLES.map((table) => `staycrew.${table.name}`).join(", ")} RESTART IDENTITY CASCADE`);
+  await importSqliteToPostgres({ source, manifest, target: owner });
+});
+
+afterAll(async () => {
+  fixture?.close();
+  await Promise.all([owner?.close(), runtime?.close(), peer?.close()]);
+  if (directory) {
+    const target = resolve(directory);
+    if (dirname(target) !== resolve(tmpdir()) || !basename(target).startsWith("staycrew-pg-fixture-")) throw new Error("Invalid fixture cleanup path");
+    rmSync(target, { recursive: true, force: true });
+  }
+});
+
+describe("PostgreSQL migration and read parity", () => {
+  it("preserves all six tables and the source checksum", async () => {
+    const verification = JSON.parse(readFileSync(manifest, "utf8"));
+    for (const table of IMPORT_TABLES) {
+      const count = (await owner.query(`SELECT count(*) AS count FROM staycrew.${table.name}`)).rows[0].count;
+      expect(count).toBe(verification.counts[table.name]);
+    }
+  });
+  it("matches SQLite status, scores, active periods, ranking, owners and summaries", async () => {
+    expect(await repo.getMyStatus(2)).toEqual(getMyStatus(fixture, 2));
+    expect(await repo.getMyStatus(3)).toEqual(getMyStatus(fixture, 3));
+    expect(await repo.getMyStatus(4)).toEqual(getMyStatus(fixture, 4));
+    expect(await repo.getMyStatus(1)).toBeUndefined();
+    expect(await repo.getLeaderboard()).toEqual(getLeaderboard(fixture));
+    expect(await repo.getProperties()).toEqual(getPropertiesList(fixture));
+    expect(await repo.getReviewsSummary()).toEqual(getReviewsSummary(fixture));
+    expect(await repo.getUsageSummary()).toEqual(getUsageSummary(fixture));
+  });
+  it("authenticates an imported hash without exposing it in the result", async () => {
+    expect(await repo.authenticate("admin", password)).toEqual({ user_id: 1, username: "admin", role: "admin" });
+    expect(await repo.authenticate("admin", "wrong-password")).toBeUndefined();
+    expect(await repo.authenticate("admin' OR 1=1 --", password)).toBeUndefined();
+  });
+  it("keeps the original JavaScript review-summary rounding at half-cent boundaries", async () => {
+    const edge = createEvalFixture();
+    try {
+      edge.exec("DELETE FROM reviews");
+      const insert = edge.prepare("INSERT INTO reviews (cleaner_id, stars, period) VALUES (2, ?, '2026-11')");
+      for (let i = 0; i < 200; i++) insert.run(i === 0 ? 2 : 1);
+      await owner.query("DELETE FROM staycrew.reviews");
+      await owner.query("INSERT INTO staycrew.reviews (cleaner_id, stars, period) SELECT 2, CASE WHEN i = 1 THEN 2 ELSE 1 END, '2026-11' FROM generate_series(1, 200) i");
+      expect(await repo.getReviewsSummary()).toEqual(getReviewsSummary(edge));
+    } finally { edge.close(); }
+  });
+  it("preserves deleted-ID high-water marks and normal sequence insertion", async () => {
+    const account = await repo.createCleaner("fresh", password);
+    expect(account.user_id).toBe(43);
+    expect((await repo.getMyStatus(account.user_id))?.rank).toBe("normal");
+    expect((await repo.createProperty("New", "Example Street")).id).toBe(5);
+  });
+  it("refuses a repeated import without modifying existing rows", async () => {
+    await expect(importSqliteToPostgres({ source, manifest, target: owner })).rejects.toThrow("must be empty");
+    expect((await owner.query("SELECT count(*) AS count FROM staycrew.users")).rows[0].count).toBe(4);
+  });
+  it("rolls back earlier inserts when a later source row violates PostgreSQL constraints", async () => {
+    const invalid = createEvalFixture();
+    const badSource = join(directory, "bad-source.db");
+    try {
+      invalid.prepare("UPDATE reviews SET period = '2026-99' WHERE id = 1").run();
+      await invalid.backup(badSource);
+    } finally { invalid.close(); }
+    const backup = await createSqliteBackup({ source: badSource, output: join(directory, "bad-snapshot.db"), sourceLabel: "invalid-synthetic-fixture" });
+    await owner.query(`TRUNCATE ${IMPORT_TABLES.map((table) => `staycrew.${table.name}`).join(", ")} RESTART IDENTITY CASCADE`);
+    await expect(importSqliteToPostgres({ source: backup.output, manifest: backup.manifestPath, target: owner })).rejects.toMatchObject({ code: "23514" });
+    for (const table of IMPORT_TABLES) expect((await owner.query(`SELECT count(*) AS count FROM staycrew.${table.name}`)).rows[0].count).toBe(0);
+  });
+  it("imports an empty snapshot and initializes identity sequences at one", async () => {
+    const emptySource = join(directory, "empty-source.db");
+    const empty = createConnection(emptySource); empty.close();
+    const backup = await createSqliteBackup({ source: emptySource, output: join(directory, "empty-snapshot.db"), sourceLabel: "empty-fixture" });
+    await owner.query(`TRUNCATE ${IMPORT_TABLES.map((table) => `staycrew.${table.name}`).join(", ")} RESTART IDENTITY CASCADE`);
+    await importSqliteToPostgres({ source: backup.output, manifest: backup.manifestPath, target: owner });
+    expect((await repo.createCleaner("first", password)).user_id).toBe(1);
+    expect(await repo.getReviewsSummary()).toEqual({ period: null, total_reviews: 0, cleaners_reviewed: 0, average_stars: null });
+  });
+});
+
+describe("database access boundaries and constraints", () => {
+  it("denies Data API roles even when they can bypass RLS", async () => {
+    for (const role of ["anon", "authenticated", "service_role"]) {
+      await expect(owner.transaction(async (client) => {
+        await client.query(`SET LOCAL ROLE ${role}`);
+        await client.query("SELECT * FROM staycrew.users");
+      })).rejects.toMatchObject({ code: "42501" });
+    }
+  });
+  it("enables RLS on every table and gives non-backend readers no rows", async () => {
+    const tables = (await owner.query("SELECT relrowsecurity FROM pg_class WHERE relnamespace = 'staycrew'::regnamespace AND relkind = 'r'")).rows;
+    expect(tables).toHaveLength(6);
+    expect(tables.every((row) => row.relrowsecurity)).toBe(true);
+    await owner.transaction(async (client) => {
+      await client.query("GRANT USAGE ON SCHEMA staycrew TO staycrew_probe; GRANT SELECT ON staycrew.users TO staycrew_probe");
+      await client.query("SET LOCAL ROLE staycrew_probe");
+      expect((await client.query("SELECT * FROM staycrew.users")).rows).toEqual([]);
+    });
+  });
+  it("lets the backend read/write application data but denies DDL", async () => {
+    await expect(runtime.assertRuntimePrivileges()).resolves.toBeUndefined();
+    await expect(owner.assertRuntimePrivileges()).rejects.toThrow("non-owner runtime role");
+    expect((await repo.getLeaderboard()).length).toBe(3);
+    await expect(runtime.query("CREATE TABLE staycrew.not_allowed (id integer)")).rejects.toMatchObject({ code: "42501" });
+  });
+  it("enforces normalized property names, Slack uniqueness and slot bounds", async () => {
+    await expect(repo.createProperty(" unit 1 ", "other")).rejects.toMatchObject({ code: "23505" });
+    await expect(runtime.query("UPDATE staycrew.cleaners SET slack_user_id = 'UEVAL2' WHERE user_id = 3")).rejects.toMatchObject({ code: "23505" });
+    await expect(runtime.query("INSERT INTO staycrew.picks (cleaner_id, property_id, slot) VALUES (2, 4, 0)")).rejects.toMatchObject({ code: "23514" });
+  });
+  it("returns a reusable connection after a failed transaction", async () => {
+    await expect(runtime.transaction(async (client) => {
+      await client.query("INSERT INTO staycrew.properties (name, address) VALUES ('rollback-only', 'fixture')");
+      throw new Error("deliberate rollback");
+    })).rejects.toThrow("deliberate rollback");
+    expect((await repo.getProperties()).some((row) => row.name === "rollback-only")).toBe(false);
+  });
+});
+
+describe("multi-connection claim and capacity behavior", () => {
+  it("allows exactly one winner when different cleaners race for the same property", async () => {
+    const results = await Promise.all([repo.claimProperty(2, 4), second.claimProperty(3, 4)]);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.find((result) => !result.ok)).toEqual({ ok: false, reason: "already-claimed" });
+    expect((await owner.query("SELECT count(*) AS count FROM staycrew.picks WHERE property_id = 4")).rows[0].count).toBe(1);
+  });
+  it("serializes competing claims for one cleaner's last slot", async () => {
+    await repo.overrideRank(2, "awesome");
+    const extra = await repo.createProperty("Extra", "fixture");
+    expect((await repo.claimProperty(2, extra.id)).ok).toBe(true);
+    const results = await Promise.all([repo.claimProperty(2, 3), second.claimProperty(2, 4)]);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.find((result) => !result.ok)).toEqual({ ok: false, reason: "no-free-slot" });
+    expect((await repo.getMyStatus(2))?.picks).toHaveLength(3);
+  });
+  it("does not lose a slot when parallel claims fit within capacity", async () => {
+    const results = await Promise.all([repo.claimProperty(2, 3), second.claimProperty(2, 4)]);
+    expect(results.every((result) => result.ok)).toBe(true);
+    expect((await repo.getMyStatus(2))?.picks.map((pick) => pick.slot)).toEqual([1, 2, 3]);
+  });
+  it("enforces ownership on release and reuses the first available slot", async () => {
+    expect(await repo.releaseProperty(3, 1)).toEqual({ ok: false, reason: "forbidden" });
+    expect((await repo.releaseProperty(2, 1)).ok).toBe(true);
+    const claimed = await repo.claimProperty(2, 4);
+    expect(claimed.ok && claimed.pick.slot).toBe(1);
+  });
+  it("preserves earliest slots and the new cap when a claim races a demotion", async () => {
+    for (let i = 0; i < 3; i++) {
+      const property = await repo.createProperty(`Owned ${i}`, "fixture");
+      expect((await repo.claimProperty(2, property.id)).ok).toBe(true);
+    }
+    await Promise.all([repo.overrideRank(2, "awesome"), second.claimProperty(2, 4)]);
+    const status = await repo.getMyStatus(2);
+    expect(status?.rank).toBe("awesome");
+    expect(status?.picks.map((pick) => pick.slot)).toEqual([1, 2, 3]);
+    expect(status?.slots_remaining).toBe(0);
+  });
+  it("recomputes rankings using the shared scoring engine and trims normal picks", async () => {
+    await repo.applyReviewBatch([]);
+    expect((await repo.getMyStatus(4))?.rank).toBe("normal");
+    expect((await repo.getMyStatus(2))?.score).toBe(4.75);
+    expect((await repo.getMyStatus(3))?.rank).toBe("legend");
+  });
+});
+
+describe("PostgreSQL assistant integration", () => {
+  it("consumes one proposal before concurrent async confirmations can duplicate a review batch", async () => {
+    const ctx = { db: runtime, role: "admin" as const, userId: 1,
+      attachedFile: { name: "reviews.csv", content: "username,stars\nalice,5\n" } };
+    await runTool("propose_review_batch_from_file", ctx);
+    const before = (await owner.query("SELECT count(*) AS count FROM staycrew.reviews")).rows[0].count;
+    const results = await Promise.all([runTool("execute_pending_action", ctx), runTool("execute_pending_action", { ...ctx, db: peer })]);
+    expect(results.filter((result) => result === "Submitted 1 review(s).")).toHaveLength(1);
+    expect(results.filter((result) => result === "Nothing pending to confirm.")).toHaveLength(1);
+    expect((await owner.query("SELECT count(*) AS count FROM staycrew.reviews")).rows[0].count).toBe(before + 1);
+  });
+  it("passes all 28 golden-set messages against real PostgreSQL", async () => {
+    const report = await runEvals("replay", undefined, async () => {
+      await owner.query(`TRUNCATE ${IMPORT_TABLES.map((table) => `staycrew.${table.name}`).join(", ")} RESTART IDENTITY CASCADE`);
+      await importSqliteToPostgres({ source, manifest, target: owner });
+      return new PostgresDatabase(runtimeConnection);
+    });
+    mkdirSync("data/evals", { recursive: true });
+    writeFileSync("data/evals/postgres-replay.json", JSON.stringify(report, null, 2) + "\n");
+    expect(report.results.filter((row) => !row.passed)).toEqual([]);
+    expect(report.messages).toBe(28);
+  });
+  it("retains role scoping and proposal ownership with asynchronous database tools", async () => {
+    const ctx = { db: runtime, role: "cleaner" as const, userId: 2 };
+    await expect(runTool("get_reviews_summary", ctx)).rejects.toThrow("not available");
+    await runTool("propose_claim_property", ctx, { property_id: 4 });
+    expect(getProposal(2)?.type).toBe("claim_property");
+    expect((await repo.getProperties()).find((row) => row.id === 4)?.owner).toBeNull();
+    expect(await runTool("execute_pending_action", { ...ctx, userId: 3 })).toBe("Nothing pending to confirm.");
+    expect(await runTool("execute_pending_action", ctx)).toContain("Claimed Unit 4");
+    expect((await repo.getProperties()).find((row) => row.id === 4)?.owner).toBe("alice");
+  });
+  it("executes the real SDK tool loop and records usage only after async completion", async () => {
+    const replay = await startReplayServer();
+    const keys = ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ASSISTANT_TEST_STUB"];
+    const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+    const scenario = GOLDEN_SET.find((item) => item.id === "confirm-claim")!;
+    const ctx = { db: runtime, role: "cleaner" as const, userId: 2 };
+    process.env.ANTHROPIC_BASE_URL = replay.baseURL;
+    process.env.ANTHROPIC_AUTH_TOKEN = "local-replay-only";
+    delete process.env.ASSISTANT_TEST_STUB;
+    try {
+      const before = await repo.getUsageSummary();
+      for (const turn of scenario.turns) {
+        replay.begin(turn);
+        expect(await runAssistant(turn.message, ctx)).toContain("Unit 4");
+        replay.verify();
+      }
+      expect((await repo.getUsageSummary()).totalRequests).toBe(before.totalRequests + 2);
+      expect((await repo.getMyStatus(2))?.picks.some((pick) => pick.property_id === 4)).toBe(true);
+    } finally {
+      await replay.close();
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[key]; else process.env[key] = value;
+      }
+    }
+  });
+});

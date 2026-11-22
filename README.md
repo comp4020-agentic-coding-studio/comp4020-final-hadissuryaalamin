@@ -11,6 +11,11 @@ copy, because there is no stranger to market to.
 
 Live at <https://comp4020-final-hadissuryaalamin.fly.dev>.
 
+StayCrew v2 development now includes a PostgreSQL runtime and a verified SQLite
+importer. The published course deployment still uses Fly/SQLite. The current
+[migration status](docs/migration.md) and [PostgreSQL guide](docs/postgresql.md)
+separate local verification from the upcoming Vercel/Supabase deployment.
+
 ## For the marker
 
 Log in as Admin at the link above with:
@@ -182,8 +187,10 @@ pnpm install
 SEED_ADMIN_USERNAME=admin SEED_ADMIN_PASSWORD=... pnpm start
 ```
 
-The server listens on port 8080 and keeps its SQLite database in
-`data/app.db` (on Fly, the `/data` volume). The two `SEED_ADMIN_*` variables
+The server listens on port 8080. Set private `DATABASE_URL` to use PostgreSQL;
+without it, SQLite remains in `data/app.db` (on course Fly, the `/data` volume).
+PostgreSQL migrations, runtime-role setup, import and local checks are documented
+in [docs/postgresql.md](docs/postgresql.md). The two `SEED_ADMIN_*` variables
 create the first Admin on an empty database; after that the Admin creates
 everyone else. The assistant needs `ANTHROPIC_AUTH_TOKEN` (and
 `ANTHROPIC_BASE_URL` for the course proxy); Slack needs `SLACK_BOT_TOKEN`,
@@ -192,8 +199,11 @@ everyone else. The assistant needs `ANTHROPIC_AUTH_TOKEN` (and
 restart.
 
 `pnpm check` runs the typecheck, the unit tests, and `spec/` against a server
-already running on port 8080. Pushing to `main` runs the same checks in CI and
-deploys to Fly if they pass. `PROCESS.md` tells how the app was built.
+already running on port 8080, or at `APP_URL`. `pnpm check:postgres` provisions
+a temporary database and runs database checks plus those HTTP/WebSocket contracts
+against the PostgreSQL app. The retained course workflow skips private repos;
+independent CI/Vercel deployment is still a migration step. `PROCESS.md` records
+the original course development history.
 
 ## Setting up the assistant (LLM)
 
