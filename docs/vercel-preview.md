@@ -9,7 +9,11 @@ and the expected HTTP 401 for unauthenticated `/api/me`. The owner has also
 successfully signed in as Preview Admin: login, the home page, and authenticated
 property/leaderboard reads return HTTP 200. Deployed property creation and Cleaner
 claims are also confirmed in audit logs. Broader workflow acceptance remains
-pending; no production cutover has been performed.
+pending; no production cutover has been performed. A subsequent
+[hosted acceptance run](migrations/hosted-acceptance-2026-11-23.md) passed 55 HTTP
+requests, adding role boundaries, claim races, capacity/demotion, signed Slack
+processing, and manual job recovery with stubs. The owner-created temporary
+share link for that run was revoked and the login redirect verified.
 
 The owner also confirmed signing in with the newly created Cleaner account.
 Vercel's login audit records role `cleaner` and outcome `ok`. The owner then
@@ -270,9 +274,12 @@ CLI token or development OIDC token.
    `/api/me`, Admin login, the home page/scripts, and authenticated property and
    leaderboard reads across instances. Check `/readme/` and Admin/Cleaner write access
    boundaries, property claims, polling updates, and persistence across instances.
-4. Verify signed synthetic Slack acknowledgement, registered background work,
-   proposal confirmation, and authenticated recovery through the drain endpoint.
-   This does not send messages to a real Slack workspace or invoke a paid model.
+4. Completed with stubs: signed synthetic Slack acknowledgement, worker
+   completion without a drain call, duplicate delivery, and authenticated
+   checkpoint recovery through the hosted drain endpoint. Proposal consumption
+   across Supabase pools was verified with local tool execution. The deployed
+   live-model confirmation loop and recurring recovery remain open. No real
+   Slack message or paid model call was sent.
 5. Record the URL and aggregate results. Arrange real provider credentials and a
    suitable recovery schedule separately before production acceptance.
 
