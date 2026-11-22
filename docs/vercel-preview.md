@@ -33,7 +33,7 @@ capacity/exclusivity checks remain separate acceptance items.
 | Framework and runtime | Existing Fastify app, Node.js `24.x`, Fluid Compute |
 | Function region and duration | Sydney (`syd1`), 300 seconds |
 | Protection | Vercel Authentication enabled by the project default |
-| Source | Reviewed local files; Git auto-deployment is not connected yet |
+| Source | Manual deployment above; native Git integration connected to `hadissuryaalamin/StayCrewV2` on 23 November 2026 |
 
 ## Prepared files and checks
 
@@ -184,7 +184,7 @@ The restricted database credential lets the backend read and modify the eight
 application tables, but does not grant ownership, DDL, superuser, or bypass-RLS
 access. Production environment variables are outside this preview write.
 
-## Prepared pull-request checks and Git Preview deployment
+## Pull-request checks and Git Preview deployment
 
 `.github/workflows/preview-checks.yml` adds automated checks on pull requests and
 manual workflow dispatch, including private repositories. It uses the existing
@@ -202,27 +202,40 @@ The workflow passed `actionlint` in the official container, image digest
 `sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667`.
 The commands it invokes most recently passed locally: 299 unit tests, 35
 PostgreSQL tests, and 19 HTTP contracts. GitHub run results are available in the
-[draft pull request checks](https://github.com/hadissuryaalamin/StayCrewV2/pull/1/checks).
+[pull request checks](https://github.com/hadissuryaalamin/StayCrewV2/pull/1/checks).
 
-Preview deployment will use Vercel's native Git integration rather than a second
-deployment job. CI checks and native Preview builds run independently; CI is not
-yet a deployment gate. `vercel.json` now sets
+Preview deployment uses Vercel's native Git integration. CI checks and native
+Preview builds run independently; CI is not yet a deployment gate. `vercel.json` sets
 `git.deploymentEnabled.main` to `false`, preventing Git-triggered deployment from
-`main` once this configuration is published. Unspecified branches remain enabled,
+`main`. This configuration is present on the remote default branch. Unspecified
+branches remain enabled,
 as documented in [Vercel Git configuration](https://vercel.com/docs/project-configuration/git-configuration).
 
-The owner approved publication, and the reviewed changes are published on
-`preview/vercel-supabase` in [draft PR #1](https://github.com/hadissuryaalamin/StayCrewV2/pull/1).
-The branch retains the three preceding migration commits required by the current
-application. Repository `main` has not been changed. A separate existing local
-edit to `docs/postgresql.md` was excluded from the publication commit.
+The owner approved publication and merged [PR #1](https://github.com/hadissuryaalamin/StayCrewV2/pull/1)
+into `main` at `89bccabad3663fa5e929f37e17c932b69f370cae`. Its tree matches the
+head verified by the successful [GitHub check run](https://github.com/hadissuryaalamin/StayCrewV2/actions/runs/45073201300).
+The three preceding migration commits are retained. The separate PostgreSQL
+status documentation was subsequently committed at `92b44b2`, now on remote `main`.
 
-Next, connect the repository to the existing Vercel project with Production
-branch `main`. Avoid creating another project. Before connecting, ensure the disabled-main Git
-configuration is present on the repository's default branch. If the import UI
-requires an initial Production deploy, stop that import path and configure only
-the existing project's Git connection. Git auto-deployment is not active yet;
-the working Preview above remains the manually uploaded deployment.
+The repository is connected to the existing Vercel project listed above. The
+GitHub App installation was limited to `hadissuryaalamin/StayCrewV2`. No additional
+project was created. A dedicated branch, `preview/git-integration-check`, points
+to `56f629950e41fcddfbb2123681277d792aa1eb59`, an empty verification commit with
+the same source tree as `92b44b2`. Creating that branch triggered Vercel's native
+Git build automatically; no deployment API or separate deployment job was used.
+
+The Git Preview is **READY** at
+[StayCrewV2 Git Preview](https://staycrew-v2-mwde7bkvj-hadisssurya-1225.vercel.app),
+deployment `dpl_CYchuryxqt9UQJNLTshUdripK3B1`. Its metadata records `source: git`,
+the verification branch and commit above, and function region `syd1`. The native
+Git deployment API reports `target: null`; runtime logs explicitly identify the
+environment as `preview`. Only the branch alias was assigned to this deployment.
+
+The login page was opened through the owner's normal Vercel-authenticated
+browser session. Runtime logs confirm HTTP 200 for `/` and `/style.css`, and the
+expected HTTP 401 for unauthenticated `/api/me`. The rendered login form is
+visible. No temporary sharing link was created, and project authentication
+remains enabled. This smoke check did not repeat authenticated write workflows.
 
 See [Vercel's GitHub Actions guidance](https://vercel.com/kb/guide/how-can-i-use-github-actions-with-vercel)
 for the distinction between CI checks and native Git deployments.
@@ -235,7 +248,8 @@ before the app ran. A cancellation attempt found it already in ERROR. The first
 two builds rejected custom `functions` patterns before dependency installation.
 The successful native Fastify build omits those overrides and explicitly uses
 `staging`. No successful Production deployment or production alias cutover was
-performed. Git auto-deployment remains disconnected.
+performed. Git auto-deployment is now connected for enabled branches; `main`
+remains disabled in `vercel.json`.
 
 The successful build is protected by Vercel Authentication. The initial request
 for a temporary sharing link was rejected by automatic approval review. The
