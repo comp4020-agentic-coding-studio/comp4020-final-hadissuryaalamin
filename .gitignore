@@ -1,7 +1,16 @@
 node_modules/
+.pnpm-store/
 dist/
 *.log
 data/
+
+# Database exports may contain account hashes and Slack mappings.
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.manifest.json
 
 # editor and OS junk
 .DS_Store

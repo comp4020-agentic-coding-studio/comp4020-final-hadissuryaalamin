@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
+    "prepare": "node scripts/prepare.ts",
     "typecheck": "tsc --noEmit",
     "check": "pnpm typecheck && pnpm test:unit && pnpm test",
     "check:evidence": "node scripts/check-evidence.ts",
+    "eval": "node evals/run_evals.ts",
+    "db:backup": "node scripts/sqlite-backup.ts",
     "test": "vitest run",
     "test:unit": "vitest run --config vitest.unit.config.ts",
     "start": "node src/server.ts"
@@ -20,6 +22,7 @@
     "typescript": "^6.0.3",
     "vitest": "^5.0.1"
   },
+  "packageManager": "pnpm@11.9.0",
   "engines": {
     "pnpm": ">=11"
   },
