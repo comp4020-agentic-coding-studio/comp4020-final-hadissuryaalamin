@@ -2,6 +2,15 @@
 
 ## Objective and confirmed direction
 
+Latest status, 23 November 2026: the existing Vercel project is connected to the
+personal GitHub repository, CI passed, and the native Git Preview is READY.
+[Hosted synthetic acceptance](migrations/hosted-acceptance-2026-11-23.md) passed
+55 HTTP requests, including role boundaries, competing claims, rank demotion,
+signed Slack processing, and manual recovery. The verified source snapshot was
+restored independently again without data changes. Provider ownership, recurring
+recovery, a fresh final backup, import access, and Production cutover remain open.
+Follow [the owner-guided Production setup](production-cutover.md).
+
 Decision recorded on 22 November 2026: operate StayCrew as a personal project on **Vercel + Supabase**, retain the existing course data, and minimize recurring costs. This replaces the earlier tentative AWS/Lightsail-first hosting plan. AWS can be explored separately later.
 
 Status (22 November 2026): source preservation, the authoritative backup, and the local PostgreSQL milestone are verified. The private [StayCrewV2 repository](https://github.com/hadissuryaalamin/StayCrewV2) retains the original history and four tags. The [production snapshot](backups/fly-v1-2026-11-22.md) has been rehearsed into PostgreSQL with all 189 rows and fields preserved. The app supports PostgreSQL through `DATABASE_URL`; see [the implementation record](migrations/postgresql-2026-11-22.md) and [operating guide](postgresql.md). Checks include 291 unit tests, 23 PostgreSQL integration tests, 19 HTTP/WebSocket contracts on each backend, and 28/28 replay messages per backend. The [durable-state implementation](serverless-state.md) now persists proposals and Slack jobs, registers background work, and refreshes browsers across instances. Local checks pass: 297 unit tests, 35 PostgreSQL integration tests, and 19 contracts per backend. Hosted background execution and scheduled recovery still need preview verification. Live model evaluation, hosted Supabase/Vercel configuration, and cutover remain open. Production still uses course Fly/SQLite and the existing Slack webhook.
@@ -107,10 +116,10 @@ These state and background-processing assumptions need adaptation before Vercel 
 
 ## Acceptance
 
-- [ ] Personal source repository and deployment ownership established; history retained
+- [x] Personal source repository and deployment ownership established; history retained
 - [ ] Existing course data imported with IDs, relationships, accounts, reviews, ranks, picks, and Slack mappings verified
 - [ ] Existing login and role boundaries preserved; private admin credential in use
-- [x] Ranking and claim-race tests pass against PostgreSQL (local PostgreSQL 17; hosted target pending)
+- [x] Ranking and claim-race tests pass against PostgreSQL; hosted claim races, capacity, and rank demotion also pass
 - [ ] Proposals, Slack retries, background replies, and real-time updates work across instances
 - [ ] CI passes; preview verified; production URL and Slack webhook switched
 - [x] Independent backup/export and restore verified (authoritative snapshot, SQLite restore and local PostgreSQL rehearsal)

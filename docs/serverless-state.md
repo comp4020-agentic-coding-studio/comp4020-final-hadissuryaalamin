@@ -1,8 +1,10 @@
 # Durable application state
 
-Implemented and verified locally on 22 November 2026. Production still runs
-the previous Fly/SQLite deployment. Hosted Supabase, Vercel lifecycle, and the
-recovery schedule remain deployment acceptance work.
+Implemented locally on 22 November 2026. On 23 November, the
+[hosted Preview acceptance](migrations/hosted-acceptance-2026-11-23.md) verified
+signed webhook processing, deduplication, and manual recovery on Vercel/Supabase
+with AI/Slack stubs. Production still runs the previous Fly/SQLite deployment.
+Real providers and the recurring recovery schedule remain acceptance work.
 
 ## Confirmations
 

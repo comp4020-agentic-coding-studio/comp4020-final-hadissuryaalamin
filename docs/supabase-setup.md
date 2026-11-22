@@ -20,8 +20,11 @@ deployed login page, and Vercel logs show HTTP 200 for the page and stylesheet.
 Admin sign-in and authenticated property/leaderboard reads now also pass on
 Vercel, including repeated polling across instances. Deployed Cleaner login,
 property creation, claims, and persistence after refresh are now verified.
-Release persistence is also confirmed by a read-only database query. Broader
-workflow checks and owner import connectivity remain pending;
+Release persistence is also confirmed by a read-only database query. The
+[hosted acceptance suite](migrations/hosted-acceptance-2026-11-23.md) subsequently
+passed 55 HTTP requests covering role boundaries, races, rank demotion, signed
+Slack processing, and manual job recovery with stubs. Real providers, recurring
+recovery, and owner import connectivity remain pending;
 no production snapshot has been transferred. Local checks are recorded in
 [the PostgreSQL guide](postgresql.md) and [durable state](serverless-state.md).
 
@@ -103,7 +106,8 @@ SQL in [postgresql.md](postgresql.md) contains no password.
 The schema record is `data/supabase-setup/verification-2026-11-23.json`; the latest
 combined result is `data/supabase-setup/hosted-acceptance-ssl-2026-11-23.json`
 (both Git-ignored). SHA-256 checks confirm both hosted migration statements exactly
-match their repository files. All eight tables contain zero rows after the checks.
+match their repository files. All eight tables were empty after those original
+checks, before Preview bootstrap and owner-created test accounts/properties.
 
 - All eight tables have RLS and one `backend_only` policy targeting
   `staycrew_backend`; all are owned by `postgres`, not the runtime login.
@@ -156,7 +160,7 @@ an explicit requirement that this upstream transport is encrypted. The app-facin
 connection still verifies both the certificate chain and hostname against the CA.
 See [SSL enforcement](https://supabase.com/docs/guides/platform/ssl-enforcement),
 which covers both pooler connection legs. No certificate checks were disabled.
-The owner import connection and Vercel preview remain pending.
+The owner import connection remains pending; Vercel Preview is verified.
 
 ## Connection information
 
