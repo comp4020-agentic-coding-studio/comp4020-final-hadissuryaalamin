@@ -48,8 +48,10 @@ pnpm eval --mode live --output data/evals/v1-live.json
 These calls use the configured API and incur its normal usage charges. Live
 mode uses the actual model's tool choices and replies, sums recorded input
 and output tokens, and records per-turn latency. Missing credentials or an
-enabled app stub cause a clear failure before the run. No live score has been
-recorded yet.
+enabled app stub cause a clear failure before the run. The [23 November live comparison](../docs/baselines/live-comparison-2026-11-23.md)
+recorded 26/28 for original v1 and 25/28 for migrated PostgreSQL. See its manual
+review for false negatives and a genuine grounding issue; these are rubric pass
+rates, not independently judged accuracy figures.
 
 The reply rubric uses simple case-insensitive regular expressions, not an LLM
 judge. Inspect answers and failed patterns manually: wording can fail a correct
@@ -106,4 +108,56 @@ the temporary database uses tmpfs and is removed afterward.
 
 The current result is saved under ignored `data/evals/postgres-replay.json` and
 includes `database: "postgresql"`. SQLite replay remains available with `pnpm eval`.
-These remain scripted protocol checks; live model quality is still unmeasured.
+These remain scripted protocol checks. Live-model results are recorded separately
+in the comparison linked above.
+
+## Compare the original and migrated runtime
+
+The comparison runner extracts the historical baseline harness from commit
+`8bd9c2866b1c375d3ac318516e406996e292dbbe`, verifies every file against Git,
+and verifies that its `src/` and `public/` match `v1.0`. Both variants must
+use the frozen 22-scenario, 28-message golden set. It never changes the tag.
+
+```powershell
+# Free, Docker-free preparation: both runtime versions against isolated SQLite.
+node scripts/compare-baselines.ts --self-check
+node scripts/compare-baselines.ts --mode prepare
+
+# Free full parity check: original SQLite versus migrated PostgreSQL.
+# Start Docker Desktop first. The database is disposable, loopback-only tmpfs.
+node scripts/compare-baselines.ts --mode replay
+```
+
+Only after the owner approves the new paid scope and estimated budget:
+
+```powershell
+node scripts/compare-baselines.ts --mode live --approve-paid --budget-usd 2
+```
+
+Live mode runs **56 messages total**, once per variant, using `claude-sonnet-5`
+and the personal Anthropic token from ignored
+`data/production-setup/providers.env`. It clears inherited database, Slack,
+Anthropic gateway, and test settings. It imports only synthetic fixtures into
+a newly created local PostgreSQL server; it does not connect to hosted data or
+send Slack messages. The migrated variant uses a restricted backend role.
+
+The runner checkpoints each scenario in a new ignored `data/evals/comparison-*`
+directory. `comparison.json` includes category scores, replies, state-check
+failures, tokens, latency, source provenance, and completion status. Preserve
+partial runs and review them before authorizing any retry. A missing usage
+record, execution failure, or unexpected protected-row mutation stops the run.
+Ordinary rubric and claim/proposal failures remain recorded evaluation results.
+
+Cost estimates use Sonnet 5 standard pricing: US$2/million input tokens and
+US$10/million output tokens ([provider pricing](https://platform.claude.com/docs/en/about-claude/pricing)).
+The runner checks the remaining estimated budget **between scenarios**, with
+a US$0.50 reserve. This is not a provider-enforced billing cap: a scenario can
+finish above the reserve, and failed requests may have unrecorded charges.
+Check the provider's usage dashboard for the final charge. No automatic paid
+retry is launched by this comparison runner; the original SDK retains its
+historical retry behavior inside each request.
+
+`prepare` is not PostgreSQL parity or model-quality evidence. `replay` is not
+model-quality evidence. Live results require manual answer review because the
+frozen wording rubric can reject a correct paraphrase or accept an incomplete
+answer. Do not tune the frozen rubric to raise the score.

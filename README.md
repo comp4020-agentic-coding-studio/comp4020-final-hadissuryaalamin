@@ -22,6 +22,12 @@ browser polling across instances. See the [migration status](docs/migration.md),
 and [hosted acceptance](docs/migrations/hosted-acceptance-2026-11-23.md).
 Historical course instructions remain in the original v1.0 Git tag.
 
+The [live baseline comparison](docs/baselines/live-comparison-2026-11-23.md)
+records 26/28 frozen-rubric passes for original v1 and 25/28 for migrated
+PostgreSQL, with all exact state checks passing. Manual review separates
+refusal-wording false negatives from an unsupported inference about an unscored
+cleaner. The subsequent free protocol replay passed 28/28 per variant.
+
 ## Using StayCrew
 
 Accounts are private and created by an Admin. Ask the owner for your account
@@ -178,7 +184,7 @@ restart.
 already running on port 8080, or at `APP_URL`. `pnpm check:postgres` provisions
 a temporary database and runs database checks plus those HTTP/WebSocket contracts
 against the PostgreSQL app. The retained course workflow skips private repos;
-independent CI/Vercel deployment is still a migration step. `PROCESS.md` records
+independent CI and the Vercel release are recorded in the migration guides. `PROCESS.md` records
 the original course development history.
 
 ## Setting up the assistant (LLM)
