@@ -160,7 +160,10 @@ an explicit requirement that this upstream transport is encrypted. The app-facin
 connection still verifies both the certificate chain and hostname against the CA.
 See [SSL enforcement](https://supabase.com/docs/guides/platform/ssl-enforcement),
 which covers both pooler connection legs. No certificate checks were disabled.
-The owner import connection remains pending; Vercel Preview is verified.
+The owner Session pooler connection has since passed TLS, session persistence,
+target export/restore, and importer refusal checks. The separate Production
+runtime role also passed its hosted login and privilege checks. See the current
+[Production handoff](production-cutover.md).
 
 ## Connection information
 
@@ -169,7 +172,7 @@ pooler hostname. Keep two separate connections:
 
 | Private setting | Account and connection |
 |---|---|
-| `IMPORT_DATABASE_URL` | Owner login, direct connection for migrations/import |
+| `IMPORT_DATABASE_URL` | Owner login, verified Session pooler for migrations/import on this IPv4 network |
 | `DATABASE_URL` | Restricted runtime login through shared transaction pooling |
 | `DATABASE_POOL_MAX` | Start with the implemented default of 2 |
 | `DATABASE_CA_FILE` | Trusted project CA if required by the selected endpoint |

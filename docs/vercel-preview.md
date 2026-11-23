@@ -278,8 +278,11 @@ CLI token or development OIDC token.
    completion without a drain call, duplicate delivery, and authenticated
    checkpoint recovery through the hosted drain endpoint. Proposal consumption
    across Supabase pools was verified with local tool execution. The deployed
-   live-model confirmation loop and recurring recovery remain open. No real
-   Slack message or paid model call was sent.
+   live-model confirmation loop was subsequently verified in the separate staged
+   Production build, including two authorized real Slack messages; see
+   [Production provider acceptance](migrations/production-provider-acceptance-2026-11-23.md).
+   Recurring recovery remains open. This Preview suite itself made no paid model
+   request and sent no real Slack message.
 5. Record the URL and aggregate results. Arrange real provider credentials and a
    suitable recovery schedule separately before production acceptance.
 
@@ -287,8 +290,9 @@ No production snapshot has been transferred. Preview bootstrap/tests can add
 synthetic rows to the selected Supabase database. Before any later
 production import, stop preview writes and remove only the preview fixtures;
 the importer must still refuse a nonempty target. Keep preview secrets and stub
-flags separate from production. The direct owner/import connection and its
-IPv6 connectivity remain separate work.
+flags separate from production. Owner access has since been verified through
+the Session pooler on this IPv4 network; no paid IPv4 add-on is needed for that
+verified import/export path. Follow the current [cutover guide](production-cutover.md).
 
 Sources: [Fastify on Vercel](https://vercel.com/docs/frameworks/backend/fastify),
 [function configuration](https://vercel.com/docs/project-configuration/vercel-json#functions),

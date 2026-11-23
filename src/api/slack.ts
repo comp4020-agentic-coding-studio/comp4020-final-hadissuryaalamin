@@ -14,11 +14,11 @@
 
 import type { ApplicationDatabase } from "../db/postgres.ts";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { timingSafeEqual } from "node:crypto";
 import { BackgroundTasks } from "../background.ts";
 import { SlackJobs } from "../slack/jobs.ts";
 import { runSlackWorker, type SlackDeps } from "../slack/worker.ts";
 import { verifySlackSignature } from "../slack/verify.ts";
+import { authorizeRecovery } from "../slack/recovery-auth.ts";
 
 export type { SlackDeps } from "../slack/worker.ts";
 
@@ -64,9 +64,7 @@ export default async function slackRoutes(
   app.get("/api/internal/slack/drain", async (request, reply) => {
     const secret = process.env.CRON_SECRET;
     if (!secret) return reply.code(503).send({ error: "job runner is not configured" });
-    const expected = Buffer.from(`Bearer ${secret}`);
-    const actual = Buffer.from(request.headers.authorization ?? "");
-    if (actual.length !== expected.length || !timingSafeEqual(actual,expected)) return reply.code(401).send({ error: "unauthorized" });
+    if (!authorizeRecovery(request.headers,secret)) return reply.code(401).send({ error: "unauthorized" });
     return reply.send({ processed: await work() });
   });
 

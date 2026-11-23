@@ -61,9 +61,12 @@ authentication. No protection setting was weakened.
 
 ## Remaining production acceptance
 
-The hosted assistant returned the configured test stub. This does not certify
-live model accuracy or the deployed tool-use confirmation loop. The recovery
-test was invoked manually; a recurring production scheduler is not configured.
-Real provider configuration, fresh source backup, private admin credential,
-production import, export/restore, and traffic/webhook cutover remain open.
+The Preview assistant returned its configured test stub. A later, separate
+[staged Production acceptance](production-provider-acceptance-2026-11-23.md)
+passed the real model's confirmation/cancellation loop and two real Slack
+messages, using Production credentials. Both recovery checks were invoked
+manually; a recurring production scheduler is not configured. Source backup,
+owner access, and target export/restore rehearsal have since passed. A final
+write-paused snapshot, private Admin credential, production import and its
+export/restore, recurring recovery, and traffic/webhook cutover remain open.
 Follow [the production cutover guide](../production-cutover.md).
