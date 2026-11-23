@@ -1,0 +1,20 @@
+# Deploy only the application and its build inputs.
+/*
+!.vercelignore
+!README.md
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!vercel.json
+!src
+src/**/*.test.ts
+!public
+!scripts
+scripts/*
+!scripts/prepare.ts
+!config
+config/*
+!config/certs
+config/certs/*
+!config/certs/supabase-root-2021.crt
