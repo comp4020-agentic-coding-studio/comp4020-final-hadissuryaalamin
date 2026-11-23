@@ -6,68 +6,36 @@ those setup steps and continue independent implementation or verification.
 
 ## Current handoff
 
-- Documentation PR #2 merged at `4471206c572c1adfe45c9c6427080848ebde1524` after
-  [CI run 45079880505](https://github.com/hadissuryaalamin/StayCrewV2/actions/runs/45079880505) passed.
-- [Hosted Preview acceptance](migrations/hosted-acceptance-2026-11-23.md) passed
-  55 HTTP requests, with original rows preserved and fixtures cleaned.
-- A [fresh Fly snapshot and independent restore](backups/fly-v1-2026-11-23.md)
-  on 23 November preserved every field and all 189 source rows. Its checksum
-  matches the original backup. Existing private source credentials successfully
-  access the course organization; source access is resolved.
-- The owner Session pooler connection is verified with TLS and session semantics.
-  Target `pg_dump`/restore preserved every field, all eight RLS flags/policies,
-  and the importer refused the nonempty target without changing existing rows.
-- Vercel has 11 Production-only Secrets and preserves the 12 separate Preview
-  entries. Names, targets, and storage types were verified without reading values.
-- Personal provider credentials are saved privately and metadata authentication
-  passed: the Anthropic catalog includes the existing `claude-sonnet-5` model;
-  the Slack bot belongs to the selected workspace and is a member of the chosen
-  channel. Subsequent [live acceptance](migrations/production-provider-acceptance-2026-11-23.md)
-  passed six AI turns and two explicitly authorized Slack messages.
-- The owner created the separate `staycrew_production` role. Its actual hosted
-  login, verified TLS on both legs, runtime guard, all four DML privileges on
-  each of eight tables, and four DDL denials pass. It has no ownership, role/DB
-  creation, superuser, replication, or bypass-RLS privilege.
-- The Vercel CLI is authenticated and resolves the exact existing team/project.
-  A dry-run selects 55 files using `.vercelignore`; all 54 previously reviewed
-  application/build files are present, plus the ignore file itself. No private
-  file or test is selected, and the entrypoint, public assets, README, prepare
-  script, pnpm dependency-build approvals, and public CA are present. A native
-  Preview caught an initial omission of
-  `pnpm-workspace.yaml`; retaining it preserves the existing `allowBuilds` policy.
-- Production candidate `dpl_HdDkLMUEWMSdtqWwEnry4ez7DFAZ` is READY in `syd1`,
-  built from merged revision `8fcd9229fe8e01ff86d94edf757e740db03798ca` with
-  `--prod --skip-domain`. It has no aliases and has not received live traffic.
-  The owner supplied temporary share access. Fifteen HTTP checks passed:
-  login/static assets, Admin login/read/logout, and unauthenticated rejection of
-  user, assistant, Slack, and recovery endpoints. This made no inference call
-  and sent no Slack message.
-- The staged live test passed proposal creation, cancellation, later confirmation,
-  and duplicate-confirmation protection. Two real Slack messages and encrypted
-  checkpoint recovery passed. Estimated AI usage was US$0.04835 of the initial
-  US$1 budget. Fixtures were removed and all existing rows preserved. No error
-  or fatal runtime log group was returned in the scoped 15-minute window, and
-  Supabase security advisors returned no findings. The owner revoked temporary
-  share access; an anonymous request redirected to Vercel authentication and
-  the local share-link file was cleared.
-- A new private Admin password and bcrypt hash are prepared and verified. The
-  new password differs from the source demo password; no account has changed.
-- Recovery authentication now accepts a scoped HMAC-SHA256 signature valid for
-  60 seconds, while preserving existing direct bearer callers. Hosted pgcrypto
-  and Node signatures agree using a synthetic key. This change still needs a
-  new verified Production artifact; the provider-tested candidate above does
-  not contain the signed-recovery change.
-- The owner enabled `pg_cron` 1.6.4 and `pg_net` 0.20.4, with `pgcrypto` 1.3
-  and Vault 0.3.2 available. No jobs or HTTP requests were queued. The Production
-  role cannot use/read Vault; platform-managed queue access confirms why only
-  expiring signatures may be sent. Security advisors still return no findings.
-  Local verification passes typechecking, 305 unit tests, 35 PostgreSQL tests
-  including 28 replay messages, and 19 PostgreSQL HTTP contracts.
-- Vault's named signing secret matches the existing Production configuration,
-  proved through a signature without returning the secret. A publishable-key
-  Data API probe rejected the `net` schema with HTTP 406 / `PGRST106`.
-- Recurring scheduling, final import,
-  and Production release have not been completed. `main` auto-deploy is disabled.
+Production is operational at [staycrew-v2.vercel.app](https://staycrew-v2.vercel.app).
+The [final cutover record](migrations/production-cutover-2026-11-23.md) contains
+the deployment, final backup, import, restore and integration evidence.
+
+- The tested Production artifact is `dpl_CGuScPs6eKi5tLHfFrPSQ7Ywy4Gm`, revision
+  `7ed361387514913b11049d2bf54977851da6f50f`, Sydney. Its public alias mapping
+  is verified and the owner confirmed the page and private Admin login.
+- The final write-paused SQLite snapshot preserved all 189 source rows. The
+  reviewed 13 Preview rows were backed up, then replaced atomically together
+  with the private Admin password hash. Cleaner hashes and other fields remain.
+- Post-import PostgreSQL export/restore preserved every field and all eight
+  policies. Imported-data handler checks matched rankings, ownership, reviews,
+  usage and all five Cleaner profiles; access boundaries passed.
+- The old Preview role has NOLOGIN, no backend membership/application access,
+  and zero sessions. The restricted Production role remains separate.
+- Slack's new webhook was verified and saved. A real owner-initiated message,
+  live AI usage, and a completed threaded reply passed in one worker attempt;
+  private payload, response and lease were cleared.
+- Recovery job 1 is active each minute. Three scheduled HTTP probes returned
+  200 with an empty drain; the temporary probe was removed. Main-job runs
+  succeeded and the active definition matches the reviewed command hash.
+- All temporary share links were revoked. No error/fatal runtime log group
+  or Supabase security finding was returned in the final scoped checks.
+- The full automated public HTTP script was not executed because usage limits
+  prevented approval review. Owner browser access and real scheduler/Slack
+  delivery provide the public verification evidence instead.
+- Fly remains stopped and cordoned with its volume retained. Main auto-deploy
+  is disabled. Future hosted Preview work requires an isolated database.
+
+The sections below remain the owner-guided procedure for future setup and recovery.
 
 ## 1. Verify source Fly access
 
@@ -189,7 +157,7 @@ plan limits. Vercel's legacy Hobby Cron runs only daily; its newer Hobby
 Schedules allow every 15 minutes with 15-minute jitter. Neither should silently
 be treated as a one-minute retry schedule.
 
-A candidate using the existing database is Supabase Cron with `pg_net`, with
+The active recurring caller uses Supabase Cron with `pg_net`, with
 the signing secret in Vault. The owner enables the extensions through the
 prepared SQL, then creates `staycrew_production_cron_secret` in Vault using the
 existing Production `CRON_SECRET`. Do not generate a different value or expose
@@ -214,7 +182,9 @@ HTTP delivery against the released artifact with an empty queue; then enable
 the conditional job and verify retained response/run metadata. Manual recovery
 of a real checkpoint was already proven in provider acceptance.
 The reusable owner-run SQL is kept in `scripts/enable-slack-recovery.sql` and
-`scripts/prepare-slack-recovery.sql`. The latter refuses an existing job or a
+`scripts/prepare-slack-recovery.sql`. Delivery verification and activation use
+`scripts/probe-slack-recovery.sql` and `scripts/activate-slack-recovery.sql`.
+The preparation script refuses an existing job or a
 missing Vault secret and creates the new job inactive within one transaction.
 Review its configured Production URL before reuse. These operational scripts
 are excluded from the deployed application package.

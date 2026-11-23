@@ -1,16 +1,14 @@
 # PostgreSQL development and import
 
-The app runs against PostgreSQL when `DATABASE_URL` is set. Without it, the
-existing SQLite path remains available for v1 comparison. Production still uses
-course Fly/SQLite. The new Free-plan StayCrewV2 Supabase project in Sydney is
-provisioned with both migrations and a restricted runtime login. Hosted pooler
-tests and encrypted transport on both pooler connection legs are verified after
-SSL enforcement. The Vercel Preview is running, with basic Admin/Cleaner flows
-verified and GitHub Preview CI passing. Native Git deployment and owner import
-connectivity remain pending; see [the Preview setup](vercel-preview.md).
-See [the verified database milestone](migrations/postgresql-2026-11-22.md).
-The [hosted setup checklist](supabase-setup.md) records the project reference,
-hosted schema/access verification, and the remaining setup checks.
+Production now runs on Vercel with the independently owned Supabase PostgreSQL
+database in Sydney, through the restricted `staycrew_production` role. The
+[final cutover record](migrations/production-cutover-2026-11-23.md) documents the
+189-row import, private Admin password, source parity, export/restore and live
+integrations. Both pooler TLS legs are verified with SSL enforcement enabled.
+
+Without `DATABASE_URL`, SQLite remains available for v1 comparison. The original
+Fly machine and volume are retained, stopped and cordoned. The old hosted
+Preview database role is disabled; use an isolated database for development.
 
 ## Verify locally
 
@@ -79,7 +77,7 @@ Do not commit password-bearing SQL. Use this login for `DATABASE_URL`; app
 startup rejects owner credentials. Application Admin/Cleaner accounts are
 separate from this PostgreSQL login.
 
-Use transaction pooling for the hosted runtime and a direct owner connection
+Use transaction pooling for the hosted runtime and the verified owner Session pooler connection
 for schema migration/import. Configure values privately:
 
 | Setting | Purpose |
