@@ -47,8 +47,22 @@ those setup steps and continue independent implementation or verification.
   checkpoint recovery passed. Estimated AI usage was US$0.04835 of the initial
   US$1 budget. Fixtures were removed and all existing rows preserved. No error
   or fatal runtime log group was returned in the scoped 15-minute window, and
-  Supabase security advisors returned no findings. Temporary share revocation
-  is awaiting the owner.
+  Supabase security advisors returned no findings. The owner revoked temporary
+  share access; an anonymous request redirected to Vercel authentication and
+  the local share-link file was cleared.
+- A new private Admin password and bcrypt hash are prepared and verified. The
+  new password differs from the source demo password; no account has changed.
+- Recovery authentication now accepts a scoped HMAC-SHA256 signature valid for
+  60 seconds, while preserving existing direct bearer callers. Hosted pgcrypto
+  and Node signatures agree using a synthetic key. This change still needs a
+  new verified Production artifact; the provider-tested candidate above does
+  not contain the signed-recovery change.
+- The owner enabled `pg_cron` 1.6.4 and `pg_net` 0.20.4, with `pgcrypto` 1.3
+  and Vault 0.3.2 available. No jobs or HTTP requests were queued. The Production
+  role cannot use/read Vault; platform-managed queue access confirms why only
+  expiring signatures may be sent. Security advisors still return no findings.
+  Local verification passes typechecking, 305 unit tests, 35 PostgreSQL tests
+  including 28 replay messages, and 19 PostgreSQL HTTP contracts.
 - Recurring scheduling, final import,
   and Production release have not been completed. `main` auto-deploy is disabled.
 
@@ -173,9 +187,36 @@ Schedules allow every 15 minutes with 15-minute jitter. Neither should silently
 be treated as a one-minute retry schedule.
 
 A candidate using the existing database is Supabase Cron with `pg_net`, with
-the bearer secret in Vault. Verify the installed extensions, HTTP timeout,
-permissions, retention of request headers, and actual response before enabling
-a schedule. Do not put the bearer value in a URL or a committed SQL file.
+the signing secret in Vault. The owner enables the extensions through the
+prepared SQL, then creates `staycrew_production_cron_secret` in Vault using the
+existing Production `CRON_SECRET`. Do not generate a different value or expose
+the Vault view to runtime roles.
+
+`pg_net` queues request headers in tables that database login roles can read.
+Do not send the bearer secret through it, even when the value comes from Vault.
+Sign `staycrew:slack-drain:v1:<unix-seconds>` with HMAC-SHA256 and send only
+`x-staycrew-timestamp` and `x-staycrew-signature: v1=<hex>`. The receiver rejects
+wrong keys/scopes, malformed headers, and timestamps over 60 seconds away.
+Direct manual/Vercel bearer callers remain supported; the Supabase job uses
+only signatures. Captured signatures expire, and the shared secret stays in
+Vault. See [queued header visibility](https://supabase.com/kb/troubleshooting/database-roles-can-read-request-headers-queued-by-pg_net-ad6357)
+and [Supabase's signed-job guidance](https://supabase.com/kb/troubleshooting/how-to-stop-pg_cron-jobs-from-running-on-a-restored-project-or-branch).
+
+The prepared job starts inactive, runs each minute after deliberate activation,
+and calls the verified `staycrew-v2.vercel.app` Production domain only when a
+nonexpired job is due. A 280-second HTTP timeout accommodates the existing
+bounded two-job worker. Verify the actual installed signatures, Vault access,
+job definition and inactive state before activation. First prove recurring
+HTTP delivery against the released artifact with an empty queue; then enable
+the conditional job and verify retained response/run metadata. Manual recovery
+of a real checkpoint was already proven in provider acceptance.
+
+Keep `net` outside the Data API's exposed schemas. Supabase manages its grants;
+do not assume an owner-issued `REVOKE` can restrict those platform-owned tables.
+Application exports include only `staycrew`, excluding cron jobs and Vault.
+Before branching with data or restoring a physical copy, review copied jobs and
+rotate the Production signing secret on both the original Vault and receiver.
+Do not put the secret in a URL or a committed SQL file.
 Do not assume a successful SQL scheduling statement proves HTTP delivery.
 
 Keep Preview protection enabled. The owner configures the intended Production

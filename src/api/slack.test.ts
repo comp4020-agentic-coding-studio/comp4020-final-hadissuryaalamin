@@ -107,6 +107,18 @@ describe("durable webhook scheduling", () => {
     expect(response.statusCode).toBe(200);expect(response.json()).toEqual({ processed:0 });
     delete process.env.CRON_SECRET;await h.app.close();h.db.close();
   });
+  it("accepts a signed recovery request and rejects a correctly signed expired request",async () => {
+    const h=build(),secret="signed-recovery-fixture-only",timestamp=nowTs();
+    process.env.CRON_SECRET=secret;
+    const signature="v1="+createHmac("sha256",secret).update(`staycrew:slack-drain:v1:${timestamp}`).digest("hex");
+    const headers={"x-staycrew-timestamp":timestamp,"x-staycrew-signature":signature};
+    const response=await h.app.inject({method:"GET",url:"/api/internal/slack/drain",headers});
+    expect(response.statusCode).toBe(200);expect(response.json()).toEqual({processed:0});
+    const expired=String(Number(timestamp)-61);
+    const expiredSignature="v1="+createHmac("sha256",secret).update(`staycrew:slack-drain:v1:${expired}`).digest("hex");
+    expect((await h.app.inject({method:"GET",url:"/api/internal/slack/drain",headers:{"x-staycrew-timestamp":expired,"x-staycrew-signature":expiredSignature}})).statusCode).toBe(401);
+    delete process.env.CRON_SECRET;await h.app.close();h.db.close();
+  });
   it("does not acknowledge success when the event cannot be committed",async () => {
     const h=build();h.db.exec("DROP TABLE slack_jobs");
     expect((await send(h.app,messageBody())).statusCode).toBe(500);
