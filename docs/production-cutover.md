@@ -28,9 +28,12 @@ those setup steps and continue independent implementation or verification.
   each of eight tables, and four DDL denials pass. It has no ownership, role/DB
   creation, superuser, replication, or bypass-RLS privilege.
 - The Vercel CLI is authenticated and resolves the exact existing team/project.
-  A dry-run selects 54 application/build files using `.vercelignore`; no private
+  A dry-run selects 55 files using `.vercelignore`; all 54 previously reviewed
+  application/build files are present, plus the ignore file itself. No private
   file or test is selected, and the entrypoint, public assets, README, prepare
-  script, and public CA are present. No CLI upload has been performed yet.
+  script, pnpm dependency-build approvals, and public CA are present. No CLI
+  upload has been performed yet. A native Preview caught an initial omission of
+  `pnpm-workspace.yaml`; retaining it preserves the existing `allowBuilds` policy.
 - Live provider acceptance, scheduling, final import,
   and Production release have not been completed. `main` auto-deploy is disabled.
 
