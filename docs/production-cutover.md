@@ -10,19 +10,34 @@ those setup steps and continue independent implementation or verification.
   [CI run 45079880505](https://github.com/hadissuryaalamin/StayCrewV2/actions/runs/45079880505) passed.
 - [Hosted Preview acceptance](migrations/hosted-acceptance-2026-11-23.md) passed
   55 HTTP requests, with original rows preserved and fixtures cleaned.
-- The saved 22 November source snapshot still matches its checksum and all
-  189 rows. A fresh independent SQLite restore on 23 November preserved every
-  field, all five Cleaner profiles, query results, and role boundaries.
-- Fly CLI login completed, but the signed-in account lists no apps and cannot
-  access the recorded source app. Source ownership/access needs clarification
-  before a final snapshot can be taken.
+- A [fresh Fly snapshot and independent restore](backups/fly-v1-2026-11-23.md)
+  on 23 November preserved every field and all 189 source rows. Its checksum
+  matches the original backup. Existing private source credentials successfully
+  access the course organization; source access is resolved.
+- The owner Session pooler connection is verified with TLS and session semantics.
+  Target `pg_dump`/restore preserved every field, all eight RLS flags/policies,
+  and the importer refused the nonempty target without changing existing rows.
 - Vercel has 12 Preview-only settings and no Production environment settings.
-- Owner import access, real provider credentials, scheduling, final import,
+- Personal provider credentials are saved privately and metadata authentication
+  passed: the Anthropic catalog includes the existing `claude-sonnet-5` model;
+  the Slack bot belongs to the selected workspace and is a member of the chosen
+  channel. No inference call or Slack message has been sent with these keys.
+- A separate Production environment file and restricted-role SQL are prepared
+  privately. SCRAM login, application privileges, and DDL denial passed in local
+  disposable PostgreSQL; the hosted role has not been created yet.
+- Hosted Production configuration, live provider acceptance, scheduling, final import,
   and Production release have not been completed. `main` auto-deploy is disabled.
 
-## 1. Log in to the source Fly account
+## 1. Verify source Fly access
 
-In the repository's PowerShell terminal, run:
+The source belongs to `comp4020-agentic-coding-studio`. The approved credential
+already in ignored `mise.local.toml` successfully accesses the recorded app.
+Load it privately into the Fly process environment; never print it or pass it
+through a CLI token flag. A personal account's app listing may not include the
+course app. Prefer the recorded source credential before requesting another login.
+
+If a replacement interactive login is actually required, use the repository's
+PowerShell terminal:
 
 ```powershell
 $env:FLY_CONFIG_DIR = Join-Path (Get-Location) 'data/tooling/fly-config'
@@ -37,19 +52,22 @@ read-only. Login does not pause writes or change traffic.
 ## 2. Establish private owner/import access
 
 Open [Supabase Connect](https://supabase.com/dashboard/project/mjjpzokvfntkzamlcenk?showConnect=true).
-Copy the **Direct** owner connection into an ignored owner environment file as
-`IMPORT_DATABASE_URL`, replacing the password privately and URL-encoding reserved
-characters. Use the downloaded project CA via `DATABASE_CA_FILE`; retain hostname
-and certificate verification.
+The configured owner connection is saved only in ignored
+`data/supabase-setup/import.env` as `IMPORT_DATABASE_URL`. A hidden local prompt
+URL-encodes the password. The project CA is configured through
+`DATABASE_CA_FILE`; hostname and certificate verification remain enabled.
 
-The direct endpoint previously had IPv6 only and was unreachable locally.
-Resolve that network path before importing or using `pg_dump`; do not replace
-it with transaction pooling. Do not purchase an IPv4 add-on automatically.
+The direct IPv6 endpoint is unreachable locally. The owner supplied the
+Session pooler endpoint `aws-1-ap-southeast-2.pooler.supabase.com:5432`, username
+`postgres.mjjpzokvfntkzamlcenk`, database `postgres`. TLS, owner privileges,
+session persistence, `pg_dump`, and independent restore now pass through it.
+This is an explicitly verified IPv4 fallback; do not use transaction pooling
+for import/export or purchase an IPv4 add-on automatically.
 If the password is unavailable, the owner performs any reset and records the
 new value privately. The application runtime uses a different database role.
 
-The agent must prove the connected project, owner privileges, encrypted
-transport, importer behavior, and backup/export path before data transfer.
+These gates are recorded in [the backup and owner verification](backups/fly-v1-2026-11-23.md).
+Keep owner credentials out of the application's runtime configuration.
 See [Supabase's connection guidance](https://supabase.com/docs/guides/database/connecting-to-postgres).
 
 ## 3. Configure independently owned providers
@@ -89,7 +107,17 @@ never values, in verification reports.
 | `SEED_ADMIN_*` | Do not rely on these to reset an imported account |
 
 Provision the separate non-owner Production database login with the same backend
-group and startup privilege checks. Before importing into the currently shared
+group and startup privilege checks. The private prepared SQL file is
+`data/production-setup/create-runtime.sql`; the matching private environment is
+`data/production-setup/production.env`. The owner runs the SQL in this exact
+project's SQL Editor. It creates `staycrew_production` and grants only the existing
+backend group; it does not alter Preview credentials or application data. The
+password stays in the ignored environment file; SQL contains its SCRAM verifier.
+Verify the actual hosted login and startup privilege predicate after execution.
+
+The environment file has 11 keys, distinct Production session/recovery secrets,
+and no owner connection, seed credentials, or test stub flags. It is not yet
+uploaded to Vercel. Before importing into the currently shared
 Preview database, remove the Preview role's backend membership and login access
 and terminate its remaining sessions. Merely deleting Preview environment
 variables does not invalidate credentials embedded in old deployments. Verify
