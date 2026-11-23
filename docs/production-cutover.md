@@ -22,7 +22,8 @@ those setup steps and continue independent implementation or verification.
 - Personal provider credentials are saved privately and metadata authentication
   passed: the Anthropic catalog includes the existing `claude-sonnet-5` model;
   the Slack bot belongs to the selected workspace and is a member of the chosen
-  channel. No inference call or Slack message has been sent with these keys.
+  channel. Subsequent [live acceptance](migrations/production-provider-acceptance-2026-11-23.md)
+  passed six AI turns and two explicitly authorized Slack messages.
 - The owner created the separate `staycrew_production` role. Its actual hosted
   login, verified TLS on both legs, runtime guard, all four DML privileges on
   each of eight tables, and four DDL denials pass. It has no ownership, role/DB
@@ -31,10 +32,24 @@ those setup steps and continue independent implementation or verification.
   A dry-run selects 55 files using `.vercelignore`; all 54 previously reviewed
   application/build files are present, plus the ignore file itself. No private
   file or test is selected, and the entrypoint, public assets, README, prepare
-  script, pnpm dependency-build approvals, and public CA are present. No CLI
-  upload has been performed yet. A native Preview caught an initial omission of
+  script, pnpm dependency-build approvals, and public CA are present. A native
+  Preview caught an initial omission of
   `pnpm-workspace.yaml`; retaining it preserves the existing `allowBuilds` policy.
-- Live provider acceptance, scheduling, final import,
+- Production candidate `dpl_HdDkLMUEWMSdtqWwEnry4ez7DFAZ` is READY in `syd1`,
+  built from merged revision `8fcd9229fe8e01ff86d94edf757e740db03798ca` with
+  `--prod --skip-domain`. It has no aliases and has not received live traffic.
+  The owner supplied temporary share access. Fifteen HTTP checks passed:
+  login/static assets, Admin login/read/logout, and unauthenticated rejection of
+  user, assistant, Slack, and recovery endpoints. This made no inference call
+  and sent no Slack message.
+- The staged live test passed proposal creation, cancellation, later confirmation,
+  and duplicate-confirmation protection. Two real Slack messages and encrypted
+  checkpoint recovery passed. Estimated AI usage was US$0.04835 of the initial
+  US$1 budget. Fixtures were removed and all existing rows preserved. No error
+  or fatal runtime log group was returned in the scoped 15-minute window, and
+  Supabase security advisors returned no findings. Temporary share revocation
+  is awaiting the owner.
+- Recurring scheduling, final import,
   and Production release have not been completed. `main` auto-deploy is disabled.
 
 ## 1. Verify source Fly access
@@ -143,6 +158,11 @@ Replace the imported public demo Admin credential privately before exposing the
 new application. Seeding an existing database will not change that hash. Verify
 the private credential against the imported account and invalidate old sessions
 with the separate Production session secret. Preserve Cleaner passwords/hashes.
+The private `configure-admin.ps1` prompt prepares a new Admin password and a
+verified bcrypt hash without touching a database. It rejects mismatched input,
+passwords shorter than 12 characters, and values beyond bcrypt's 72-byte limit.
+Apply the prepared hash within the final import transaction, then verify login
+without displaying or committing the credential.
 
 ## 5. Configure recovery and access
 

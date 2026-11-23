@@ -7,8 +7,12 @@ personal GitHub repository, CI passed, and the native Git Preview is READY.
 [Hosted synthetic acceptance](migrations/hosted-acceptance-2026-11-23.md) passed
 55 HTTP requests, including role boundaries, competing claims, rank demotion,
 signed Slack processing, and manual recovery. The verified source snapshot was
-restored independently again without data changes. Provider ownership, recurring
-recovery, a fresh final backup, import access, and Production cutover remain open.
+restored independently again without data changes. Owner import access and target
+export/restore passed. A separate Production candidate is staged without live
+aliases; [real provider acceptance](migrations/production-provider-acceptance-2026-11-23.md)
+passed six AI turns and two authorized Slack messages. Recurring recovery, the
+private imported Admin credential, a final write-paused backup, final import and
+export/restore, and Production cutover remain open.
 Follow [the owner-guided Production setup](production-cutover.md).
 
 Decision recorded on 22 November 2026: operate StayCrew as a personal project on **Vercel + Supabase**, retain the existing course data, and minimize recurring costs. This replaces the earlier tentative AWS/Lightsail-first hosting plan. AWS can be explored separately later.
