@@ -17,15 +17,21 @@ those setup steps and continue independent implementation or verification.
 - The owner Session pooler connection is verified with TLS and session semantics.
   Target `pg_dump`/restore preserved every field, all eight RLS flags/policies,
   and the importer refused the nonempty target without changing existing rows.
-- Vercel has 12 Preview-only settings and no Production environment settings.
+- Vercel has 11 Production-only Secrets and preserves the 12 separate Preview
+  entries. Names, targets, and storage types were verified without reading values.
 - Personal provider credentials are saved privately and metadata authentication
   passed: the Anthropic catalog includes the existing `claude-sonnet-5` model;
   the Slack bot belongs to the selected workspace and is a member of the chosen
   channel. No inference call or Slack message has been sent with these keys.
-- A separate Production environment file and restricted-role SQL are prepared
-  privately. SCRAM login, application privileges, and DDL denial passed in local
-  disposable PostgreSQL; the hosted role has not been created yet.
-- Hosted Production configuration, live provider acceptance, scheduling, final import,
+- The owner created the separate `staycrew_production` role. Its actual hosted
+  login, verified TLS on both legs, runtime guard, all four DML privileges on
+  each of eight tables, and four DDL denials pass. It has no ownership, role/DB
+  creation, superuser, replication, or bypass-RLS privilege.
+- The Vercel CLI is authenticated and resolves the exact existing team/project.
+  A dry-run selects 54 application/build files using `.vercelignore`; no private
+  file or test is selected, and the entrypoint, public assets, README, prepare
+  script, and public CA are present. No CLI upload has been performed yet.
+- Live provider acceptance, scheduling, final import,
   and Production release have not been completed. `main` auto-deploy is disabled.
 
 ## 1. Verify source Fly access
@@ -92,6 +98,11 @@ Use the existing Vercel project. Set **Production** explicitly in Environment
 Variables and keep Preview settings separate. Record key names and targets,
 never values, in verification reports.
 
+The current Vercel UI uses **Secret** and **Config** types; Secret replaced the
+older Sensitive toggle. The 11 Production variables may all be stored as Secret
+for a single batch import. Select only Production for that batch and preserve
+the existing Preview entries. Do not include the owner/import environment file.
+
 | Setting | Required treatment |
 |---|---|
 | `DATABASE_URL` | Separate restricted Production login, pooler endpoint, exact target project |
@@ -113,11 +124,13 @@ group and startup privilege checks. The private prepared SQL file is
 project's SQL Editor. It creates `staycrew_production` and grants only the existing
 backend group; it does not alter Preview credentials or application data. The
 password stays in the ignored environment file; SQL contains its SCRAM verifier.
-Verify the actual hosted login and startup privilege predicate after execution.
+The actual hosted login and startup privilege predicate were verified after
+execution; aggregate evidence is `data/production-setup/runtime-verification.json`.
 
 The environment file has 11 keys, distinct Production session/recovery secrets,
-and no owner connection, seed credentials, or test stub flags. It is not yet
-uploaded to Vercel. Before importing into the currently shared
+and no owner connection, seed credentials, or test stub flags. The owner imported
+it to Vercel targeting only Production, storing every value as Secret. The
+application uses the restricted Production login. Before importing into the currently shared
 Preview database, remove the Preview role's backend membership and login access
 and terminate its remaining sessions. Merely deleting Preview environment
 variables does not invalidate credentials embedded in old deployments. Verify

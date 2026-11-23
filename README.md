@@ -9,59 +9,33 @@ properties they want to keep cleaning. Nobody outside that business will ever
 have an account. There is no sign-up flow, no onboarding tour, no marketing
 copy, because there is no stranger to market to.
 
-Live at <https://comp4020-final-hadissuryaalamin.fly.dev>.
+StayCrewV2 is being prepared for independently owned Vercel + Supabase hosting.
+The [verified Preview](https://staycrew-v2-mwde7bkvj-hadisssurya-1225.vercel.app)
+requires Vercel access. Production cutover remains in progress; see the
+[setup and release guide](docs/production-cutover.md). The original Fly/SQLite
+deployment remains the source until the final write pause and data transfer.
 
-StayCrew v2 development now includes a PostgreSQL runtime and a verified SQLite
-importer. The published course deployment still uses Fly/SQLite. See the
-[migration status](docs/migration.md) and [PostgreSQL guide](docs/postgresql.md)
-for database work. The [durable-state guide](docs/serverless-state.md) covers
-confirmations, Slack recovery, and browser refresh. Hosted Vercel/Supabase
-deployment and acceptance remain pending.
+The app now supports PostgreSQL, durable confirmations and Slack jobs, and
+browser polling across instances. See the [migration status](docs/migration.md),
+[PostgreSQL guide](docs/postgresql.md), [durable-state guide](docs/serverless-state.md),
+and [hosted acceptance](docs/migrations/hosted-acceptance-2026-11-23.md).
+Historical course instructions remain in the original v1.0 Git tag.
 
-## For the marker
+## Using StayCrew
 
-Log in as Admin at the link above with:
+Accounts are private and created by an Admin. Ask the owner for your account
+and current application URL; credentials and workspace invitations are shared
+privately. There is no public sign-up or shared demo password.
 
-- **Username:** `admin`
-- **Password:** `admin12345`
+A new Cleaner starts normal with no preferred-property slots. The Admin can
+set a rank to legend (5 slots) or awesome (3 slots), or submit monthly reviews
+to apply the ranking rules. Cleaners can claim free properties and release
+their own claims. Competing claims have exactly one winner.
 
-From the Admin account, open the Cleaners page and add one or two Cleaner
-accounts (any username/password you like) — that takes a few seconds. A new
-Cleaner starts normal with no free slots, so they can't claim anything yet:
-on the same page, use **Override a rank** to set the new account to legend
-(5 slots) or awesome (3 slots) before trying to claim a property. Then, in a
-second Chrome profile (or incognito window), log in as one of those Cleaners
-alongside the Admin session: claiming/releasing a property as the Cleaner and
-running a review batch as the Admin both broadcast to every open page within
-about a second, which is the multi-user and real-time behaviour to look for.
-Two Cleaner accounts (both overridden to legend/awesome) in two separate
-profiles also show the claim race (only one wins, the other gets "Property
-already claimed").
-No install step or command is needed; everything else below is background
-reading, not a prerequisite for marking.
-
-### Trying the Slack entry point
-
-The same claim/release actions are also reachable from a linked Cleaner's
-Slack messages, in plain words. To try it:
-
-1. Join the workspace: <https://join.slack.com/share/enQtMTI1Mzk4MDEwMzAyMTItYjE2M2M5ZTU4YjVlN2VlMWEzMTE2MWRiMDdlYTg2MjUyMTQ4Y2IxZmVhN2E5ZjViZmY0OTYzZDQwZTk3NGIxOA>
-   and open the channel the bot is in.
-2. In Slack, click your profile picture → **...** → **Copy member ID**.
-3. As Admin, open the Cleaners page, edit one of the Cleaner accounts you
-   made above, and paste that Slack ID into its Slack field.
-4. Message the bot in the channel in plain words, e.g. "claim property 3". It
-   proposes the action and waits for a "yes" before anything is written —
-   nothing executes on the first message.
-
-An unlinked Cleaner's messages just get a "Slack account isn't linked — ask
-an Admin" reply, so step 3 is required before step 4 does anything.
-
-## Want to try it?
-
-There's no public sign-up — every account besides the one above is created by
-hand by the Admin. If you'd like a Cleaner credential of your own instead of
-using the Admin login above, email <hadisssurya@gmail.com>.
+For Slack, use the owner-managed workspace and channel. An Admin links each
+Cleaner account to its Slack member ID. The bot proposes a change and waits
+for a later confirmation before writing it. Unlinked members receive a request
+to ask an Admin for account linking.
 
 ## What each person can do
 
@@ -108,9 +82,8 @@ in plain words. All three call the same functions on the server under the
 caller's own account, so the rules above hold whichever one is used. The
 assistant proposes a change and waits for a "yes" before anything is written.
 
-Every page updates live: when someone claims or releases a property, or a
-review batch moves the ranks, every open page refreshes its data within about
-a second.
+Visible pages poll authenticated data every ten seconds. A changed snapshot
+refreshes the page; returning to a hidden tab also refreshes immediately.
 
 When two cleaners claim the same property at once, the database decides: the
 first insert wins and the other cleaner is told "Property already claimed".
