@@ -2,11 +2,13 @@
 
 **Primary objective:** make StayCrew an independently owned and operated personal project. Migrate the repository, hosting, database, AI credentials, Slack integration, secrets, deployment pipeline, and public URL out of the course setup. Complete and verify that migration before adding the v2 features below. See [the migration plan](migration.md) for the inventory, cutover sequence, and acceptance checks.
 
-**Confirmed direction (22 November 2026):** move the frontend and Fastify backend to **Vercel**, migrate the existing course data from SQLite to **Supabase PostgreSQL**, and minimize recurring costs using suitable free plans. Keep the existing TypeScript app, plain frontend, Admin/Cleaner login, and business rules. Adapt state, Slack background work, and real-time updates for serverless execution. AWS/Lightsail is deferred. Baseline implementation has started; no new infrastructure has been provisioned. See [migration.md](migration.md) for costs, implementation stages, and acceptance checks.
+**Confirmed direction (22 November 2026):** move the frontend and Fastify backend to **Vercel**, migrate the existing course data from SQLite to **Supabase PostgreSQL**, and minimize recurring costs using suitable free plans. Keep the existing TypeScript app, plain frontend, Admin/Cleaner login, and business rules. Adapt state, Slack background work, and real-time updates for serverless execution. AWS/Lightsail is deferred. See [migration.md](migration.md) for costs, implementation stages, and acceptance checks.
+
+**Current status (23 November 2026):** the independent Vercel/Supabase deployment is operational with the imported course data, owner-managed AI credentials, verified Admin login, Slack webhook and reply, and active queue recovery. The old Fly machine is stopped and retained for a separate retirement decision. See the [completed cutover record](migrations/production-cutover-2026-11-23.md). **Section 0 is complete**, including the [full live comparison](baselines/live-comparison-2026-11-23.md). Section 1, property documents and RAG, is next. Later product features remain unimplemented.
 
 Take StayCrew from a live course assignment to a small production system: it answers questions from real documents (RAG), runs on an agent framework, is measured and traced, deploys itself through CI/CD, and covers more of the short-stay operation than cleaning.
 
-**Starting point (verified against this repository):** Node.js 24 + TypeScript + Fastify, SQLite through `better-sqlite3`, plain HTML/CSS/JavaScript, and WebSocket updates. The web assistant and signed Slack webhook call a shared Anthropic SDK tool loop. Existing tools read cleaner status, rankings, reviews, and property claims; writes use a proposal/confirmation flow. There is no bookings table, cleaning-job status model, PostgreSQL connection, or RAG implementation yet. Docker and GitHub Actions already exist, with deployment configured for the course Fly.io app. The fact-bank references (F141, F142, F186, F187, F191, F200) are historical context and must not override the code's actual capabilities. The next product goal remains covering more of the short-stay operation (F189).
+**Original v1 starting point:** Node.js 24 + TypeScript + Fastify, SQLite through `better-sqlite3`, plain HTML/CSS/JavaScript, and WebSocket updates. The web assistant and signed Slack webhook called a shared Anthropic SDK tool loop. Existing tools read cleaner status, rankings, reviews, and property claims; writes used a proposal/confirmation flow. There was no bookings table, cleaning-job status model, PostgreSQL connection, or RAG implementation. Docker and GitHub Actions already existed, with deployment configured for the course Fly.io app. PostgreSQL and independent hosting are now implemented as recorded above; bookings, cleaning-job status, and RAG are still future work. The fact-bank references (F141, F142, F186, F187, F191, F200) are historical context and must not override the code's actual capabilities. The next product goal remains covering more of the short-stay operation (F189).
 
 **Gaps it closes:** RAG and vector databases (F156, F211), LLM frameworks / agent SDKs (F161, F213), MLOps / production deployment, deploying to a cloud service (F162).
 **Time:** the original v2 estimate was about 3 weeks of evenings (weeks 2–4 of the learning plan). Scope the Vercel/Supabase migration, database conversion, and serverless adaptations separately from the later v2 features.
@@ -17,18 +19,28 @@ Take StayCrew from a live course assignment to a small production system: it ans
 
 ## 0. Baseline first (evening 1)
 
-Progress on 22 November 2026: local `v1.0` tag, existing application checks,
+Progress through 23 November 2026: the `v1.0` tag, existing application checks,
 22 synthetic assistant scenarios (28 messages), a replay/live eval runner,
 and WAL-aware SQLite backup tooling are in place. The private personal repository
 now retains the existing history and tags. The [authoritative Fly backup](backups/fly-v1-2026-11-22.md)
 has been captured, downloaded with explicit destination approval, verified,
 and restored into an isolated copy. The [baseline record](baselines/v1.md)
-distinguishes the verified replay from the still-pending live model evaluation.
+distinguishes the initial protocol replay from the later live model evaluation.
 The [PostgreSQL implementation](migrations/postgresql-2026-11-22.md) now includes
 the schema, importer, async runtime, production-data rehearsal, and real
 concurrency checks. [Durable proposals, Slack jobs, and browser polling](serverless-state.md)
-are implemented and verified locally. Hosted lifecycle, scheduling, and preview verification are next;
-migration acceptance is not yet complete.
+are implemented and verified locally. Hosted lifecycle, scheduling, Preview acceptance,
+and Production cutover are complete; see the cutover record above.
+
+The full **live** comparison is complete: original v1 SQLite scored **26/28**
+and migrated PostgreSQL **25/28**, using the same synthetic messages and model.
+All exact state checks passed. The [reviewed report](baselines/live-comparison-2026-11-23.md)
+records four refusal-wording false negatives and an unsupported inference about
+an unscored cleaner. The frozen rubric and application code were not changed to
+raise the scores. Combined estimated API cost was **US$0.485972**, within the
+owner-approved estimated US$2 budget. A subsequent free PostgreSQL protocol
+replay passed **28/28 per variant**. Section 0 records a measured baseline, not
+a claim of perfect answer quality; the next product stage is Section 1.
 
 - Tag the current version `v1.0` in git so you can always compare.
 - Write a small **golden set** of 20–30 Slack messages with the expected outcome:
@@ -92,14 +104,14 @@ README sections: what StayCrew does, current architecture and ownership, v1 vs v
 
 ## Done when
 
-- [ ] Personal repository and deployment no longer depend on course-owned accounts, credentials, or infrastructure
-- [ ] Independent deployment verified with the existing course data imported and checked
-- [ ] `v1.0` tag and v1 eval numbers saved
+- [x] Personal repository and deployment no longer depend on course-owned accounts, credentials, or infrastructure
+- [x] Independent deployment verified with the existing course data imported and checked
+- [x] `v1.0` tag and v1 eval numbers saved
 - [ ] pgvector RAG over property documents, answers cite their source
 - [ ] LangGraph agent with typed tools; v1 vs v2 comparison table
 - [ ] Langfuse traces and an eval script that runs in CI
 - [ ] One new short-stay feature (turnover tasks or guest-ready check) working end to end in Slack
-- [ ] Running on personally owned Vercel + Supabase projects, private runtime secrets configured, quotas and costs documented
+- [x] Running on personally owned Vercel + Supabase projects, private runtime secrets configured, quotas and costs documented
 - [ ] README with diagram, eval table, cost
 
 ## For your applications
