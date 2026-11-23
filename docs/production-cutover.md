@@ -63,6 +63,9 @@ those setup steps and continue independent implementation or verification.
   expiring signatures may be sent. Security advisors still return no findings.
   Local verification passes typechecking, 305 unit tests, 35 PostgreSQL tests
   including 28 replay messages, and 19 PostgreSQL HTTP contracts.
+- Vault's named signing secret matches the existing Production configuration,
+  proved through a signature without returning the secret. A publishable-key
+  Data API probe rejected the `net` schema with HTTP 406 / `PGRST106`.
 - Recurring scheduling, final import,
   and Production release have not been completed. `main` auto-deploy is disabled.
 
@@ -210,6 +213,11 @@ job definition and inactive state before activation. First prove recurring
 HTTP delivery against the released artifact with an empty queue; then enable
 the conditional job and verify retained response/run metadata. Manual recovery
 of a real checkpoint was already proven in provider acceptance.
+The reusable owner-run SQL is kept in `scripts/enable-slack-recovery.sql` and
+`scripts/prepare-slack-recovery.sql`. The latter refuses an existing job or a
+missing Vault secret and creates the new job inactive within one transaction.
+Review its configured Production URL before reuse. These operational scripts
+are excluded from the deployed application package.
 
 Keep `net` outside the Data API's exposed schemas. Supabase manages its grants;
 do not assume an owner-issued `REVOKE` can restrict those platform-owned tables.

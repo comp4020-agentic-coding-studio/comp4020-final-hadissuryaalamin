@@ -9,11 +9,12 @@ properties they want to keep cleaning. Nobody outside that business will ever
 have an account. There is no sign-up flow, no onboarding tour, no marketing
 copy, because there is no stranger to market to.
 
-StayCrewV2 is being prepared for independently owned Vercel + Supabase hosting.
-The [verified Preview](https://staycrew-v2-mwde7bkvj-hadisssurya-1225.vercel.app)
-requires Vercel access. Production cutover remains in progress; see the
-[setup and release guide](docs/production-cutover.md). The original Fly/SQLite
-deployment remains the source until the final write pause and data transfer.
+StayCrewV2 targets independently owned Vercel + Supabase hosting. Its application
+address is [staycrew-v2.vercel.app](https://staycrew-v2.vercel.app); accounts are
+private. The [setup and release record](docs/production-cutover.md) documents
+which deployment and data transfer have been verified, and how to recover or
+roll back. The original course Fly/SQLite baseline is retained as the migration
+source and recovery reference.
 
 The app now supports PostgreSQL, durable confirmations and Slack jobs, and
 browser polling across instances. See the [migration status](docs/migration.md),
