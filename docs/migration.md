@@ -2,18 +2,14 @@
 
 ## Objective and confirmed direction
 
-Latest status, 23 November 2026: the existing Vercel project is connected to the
-personal GitHub repository, CI passed, and the native Git Preview is READY.
-[Hosted synthetic acceptance](migrations/hosted-acceptance-2026-11-23.md) passed
-55 HTTP requests, including role boundaries, competing claims, rank demotion,
-signed Slack processing, and manual recovery. The verified source snapshot was
-restored independently again without data changes. Owner import access and target
-export/restore passed. A separate Production candidate is staged without live
-aliases; [real provider acceptance](migrations/production-provider-acceptance-2026-11-23.md)
-passed six AI turns and two authorized Slack messages. Recurring recovery, the
-private imported Admin credential, a final write-paused backup, final import and
-export/restore, and Production cutover remain open.
-Follow [the owner-guided Production setup](production-cutover.md).
+Latest status, 23 November 2026: Production is operational at
+[staycrew-v2.vercel.app](https://staycrew-v2.vercel.app). All 189 source rows
+were imported from a fresh write-paused backup, the private Admin password is
+in use, PostgreSQL export/restore and source parity passed, and Slack events,
+live AI replies and recurring recovery are verified. Preview acceptance remains
+historical evidence; its database role is now blocked to protect Production.
+See the [final release record](migrations/production-cutover-2026-11-23.md)
+and [owner-guided operating procedure](production-cutover.md).
 
 Decision recorded on 22 November 2026: operate StayCrew as a personal project on **Vercel + Supabase**, retain the existing course data, and minimize recurring costs. This replaces the earlier tentative AWS/Lightsail-first hosting plan. AWS can be explored separately later.
 
@@ -121,10 +117,10 @@ These state and background-processing assumptions need adaptation before Vercel 
 ## Acceptance
 
 - [x] Personal source repository and deployment ownership established; history retained
-- [ ] Existing course data imported with IDs, relationships, accounts, reviews, ranks, picks, and Slack mappings verified
-- [ ] Existing login and role boundaries preserved; private admin credential in use
+- [x] Existing course data imported with IDs, relationships, accounts, reviews, ranks, picks, and Slack mappings verified
+- [x] Existing login and role boundaries preserved; private admin credential in use
 - [x] Ranking and claim-race tests pass against PostgreSQL; hosted claim races, capacity, and rank demotion also pass
-- [ ] Proposals, Slack retries, background replies, and real-time updates work across instances
-- [ ] CI passes; preview verified; production URL and Slack webhook switched
+- [x] Proposals, Slack retries, background replies, and real-time updates work across instances
+- [x] CI passes; preview verified; production URL and Slack webhook switched
 - [x] Independent backup/export and restore verified (authoritative snapshot, SQLite restore and local PostgreSQL rehearsal)
-- [ ] Free-plan limits, AI usage costs, deployment, rollback, and shutdown documented
+- [x] Free-plan limits, AI usage costs, deployment, rollback, and shutdown documented

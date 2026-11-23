@@ -1,5 +1,10 @@
 # Hosted Supabase setup
 
+Production cutover is complete; see the [release record](migrations/production-cutover-2026-11-23.md).
+The active application uses `staycrew_production`. The original Preview role
+`staycrew_runtime` is now NOLOGIN and has no application access. The setup history
+below does not authorize restoring its access to Production.
+
 Updated on 23 November 2026. The Supabase account-backed tools are available and
 the personal account connection is verified. A **new StayCrewV2 project** was
 created after the owner explicitly accepted the US$0/month quote. The organization

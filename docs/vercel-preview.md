@@ -1,5 +1,10 @@
 # Vercel preview setup
 
+This is the historical Preview setup and verification record. Production is
+now operational; see the [final cutover](migrations/production-cutover-2026-11-23.md).
+The old Preview role was disabled before data import. Keep it blocked and
+provision an isolated Preview database before future hosted development.
+
 Updated on 23 November 2026. The owner approved the Vercel connection,
 confirmed **Hobby**, and explicitly approved the transfer of the restricted
 Supabase credential and preview application secrets to this Vercel project.
