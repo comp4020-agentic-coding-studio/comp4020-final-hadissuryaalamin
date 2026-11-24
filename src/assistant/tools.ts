@@ -27,6 +27,7 @@ import { capForRank } from "../ranking/index.ts";
 import type { CleanerRow, PickRow, PropertyRow } from "../db/types.ts";
 import { actorLabel, audit, type Outcome } from "../audit.ts";
 import { propertyLabel } from "../api/cleaner.ts";
+import { searchManuals } from "../rag/search.ts";
 
 /** The `{ name, description, input_schema }` shape the Anthropic SDK's `tools` param expects. */
 export interface ToolSchema {
@@ -36,10 +37,24 @@ export interface ToolSchema {
     type: "object";
     properties: Record<string, unknown>;
     required?: string[];
+    additionalProperties?: boolean;
   };
 }
 
 const EMPTY_INPUT_SCHEMA = { type: "object" as const, properties: {} };
+
+export const SEARCH_MANUALS: ToolSchema = {
+  name: "search_manuals",
+  description: "Search shared cleaner SOPs using query only. Every signed-in Cleaner/Admin can read them, even without property claims. Do not ask which property: property names are context, not search filters. Documents do not establish live cleaning completion.",
+  input_schema: {
+    type: "object",
+    properties: {
+      query: { type: "string", description: "The specific manual question, up to 500 characters." },
+    },
+    required: ["query"],
+    additionalProperties: false,
+  },
+};
 
 export const GET_MY_STATUS: ToolSchema = {
   name: "get_my_status",
@@ -169,6 +184,7 @@ export const TOOLS_FOR_ROLE: Record<"cleaner" | "admin", ToolSchema[]> = {
     GET_MY_STATUS,
     GET_LEADERBOARD,
     GET_PROPERTIES,
+    SEARCH_MANUALS,
     PROPOSE_CLAIM_PROPERTY,
     PROPOSE_RELEASE_PROPERTY,
     EXECUTE_PENDING_ACTION,
@@ -178,6 +194,7 @@ export const TOOLS_FOR_ROLE: Record<"cleaner" | "admin", ToolSchema[]> = {
     GET_LEADERBOARD,
     GET_PROPERTIES,
     GET_REVIEWS_SUMMARY,
+    SEARCH_MANUALS,
     PROPOSE_REVIEW_BATCH_FROM_FILE,
     PROPOSE_CREATE_CLEANERS_FROM_FILE,
     PROPOSE_CREATE_PROPERTIES_FROM_FILE,
@@ -200,6 +217,13 @@ export interface RunToolContext {
    * tools read this directly -- never model-supplied input -- so a crafted
    * tool-call argument can never substitute its own CSV content. */
   attachedFile?: { name: string; content: string };
+}
+
+/** Score absence is not review absence. Keep public HTTP response shapes stable. */
+async function activeReviewCount(db: ApplicationDatabase, cleanerId: number): Promise<number> {
+  const row = await db.prepare(`SELECT count(*) AS count FROM reviews WHERE cleaner_id = ?
+    AND period = (SELECT max(period) FROM reviews WHERE cleaner_id = ?)`).get(cleanerId, cleanerId) as { count: number };
+  return row.count;
 }
 
 /**
@@ -612,9 +636,25 @@ export async function runTool(
 
   switch (name) {
     case "get_my_status":
-      return getMyStatus(ctx.db, ctx.userId);
+      {
+        const status = await getMyStatus(ctx.db, ctx.userId);
+        return status ? { ...status, active_review_count: await activeReviewCount(ctx.db, ctx.userId) } : undefined;
+      }
     case "get_leaderboard":
-      return getLeaderboard(ctx.db);
+      {
+        const rows = await getLeaderboard(ctx.db);
+        const counts = await ctx.db.prepare(`SELECT cleaner_id, count(*) AS count FROM reviews r
+          WHERE period = (SELECT max(period) FROM reviews latest WHERE latest.cleaner_id = r.cleaner_id)
+          GROUP BY cleaner_id`).all() as { cleaner_id: number; count: number }[];
+        const byCleaner = new Map(counts.map((row) => [row.cleaner_id, row.count]));
+        return rows.map((row) => ({ ...row, active_review_count: byCleaner.get(row.cleaner_id) ?? 0 }));
+      }
+    case "search_manuals":
+      if (Object.keys(input ?? {}).some((key) => key !== "query") ||
+          typeof input?.query !== "string" || !input.query.trim() || input.query.trim().length > 500) {
+        return { status: "invalid_input", message: "Search shared cleaner SOPs with a query of 1-500 characters only.", chunks: [] };
+      }
+      return searchManuals(ctx, { query: input.query });
     case "get_properties":
       return getPropertiesList(ctx.db);
     case "get_reviews_summary":

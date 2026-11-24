@@ -1,5 +1,12 @@
 # Assistant baseline
 
+Stage 1 document retrieval and answer-contract cases live separately in
+[`evals/stage1/`](stage1/README.md). Run `pnpm check:postgres` for actual CPU
+embedding/pgvector retrieval and `pnpm test:unit` for answer/source contracts.
+Those contract/retrieval checks do not measure live answer quality. The separately
+approved [Stage 1 live review](stage1/live-review-2026-11-25.md) records the
+25 November run and its limits. None of these changes this frozen baseline.
+
 The golden set has **28 messages in 22 scenarios**: database answers, property
 claims, unsupported manual/job questions, and authorization. It uses synthetic
 Admin/Alice/Bob/Carol accounts and four example units in a new in-memory

@@ -20,7 +20,7 @@ pnpm install --frozen-lockfile
 pnpm check:postgres
 ```
 
-This provisions the pinned PostgreSQL 17 image, applies migrations to a new
+This provisions the pinned pgvector 0.8.2 / PostgreSQL 17 image, applies migrations to a new
 database, and runs migration, security, concurrency, assistant, and full
 HTTP/WebSocket contracts. Fixtures are synthetic. The database lives in tmpfs,
 binds only to loopback, and is removed afterward. Temporary credentials and
@@ -34,6 +34,17 @@ existing running-server contracts. See `evals/README.md` for disposable SQLite
 server settings. On Windows, use `pnpm.cmd` if PowerShell blocks `pnpm.ps1`.
 
 ## Apply versioned migrations
+
+Stage 1 adds `20261123182404_property_documents.sql`: pgvector in `extensions`
+and private `staycrew.doc_chunks`, with backend SELECT only.
+`20261124054817_general_cleaner_sops.sql` adds general SOPs through nullable
+property IDs and a partial unique source/chunk index. Existing property rows
+are not converted to general content. Apply these through an
+owner connection after review. Both migrations were applied to Production on
+25 November with 31 general chunks; see the [release record](migrations/stage1-production-2026-11-25.md).
+Ingestion uses explicit `RAG_DATABASE_URL`, separate
+from the restricted app `DATABASE_URL`. See [property documents](property-documents.md)
+for content mappings, scope, CPU model cache, evaluation and release gates.
 
 The initial migration is
 `supabase/migrations/20261122101111_staycrew_initial.sql`. Supabase CLI **3.2.0**

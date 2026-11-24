@@ -9,6 +9,9 @@
     "check:evidence": "node scripts/check-evidence.ts",
     "check:postgres": "node scripts/test-postgres.ts",
     "eval": "node evals/run_evals.ts",
+    "docs:ingest": "node scripts/ingest-documents.ts",
+    "dev:rag": "node scripts/dev-rag.ts",
+    "dev:rag:stop": "node scripts/dev-rag.ts --stop",
     "db:backup": "node scripts/sqlite-backup.ts",
     "db:verify": "node scripts/verify-sqlite-backup.ts",
     "db:restore-check": "node scripts/restore-sqlite-backup.ts",
@@ -36,6 +39,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",
     "@fastify/static": "^10.1.5",
+    "@huggingface/transformers": "3.8.1",
     "@vercel/functions": "3.11.3",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.0.3",

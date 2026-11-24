@@ -4,11 +4,17 @@
 
 **Confirmed direction (22 November 2026):** move the frontend and Fastify backend to **Vercel**, migrate the existing course data from SQLite to **Supabase PostgreSQL**, and minimize recurring costs using suitable free plans. Keep the existing TypeScript app, plain frontend, Admin/Cleaner login, and business rules. Adapt state, Slack background work, and real-time updates for serverless execution. AWS/Lightsail is deferred. See [migration.md](migration.md) for costs, implementation stages, and acceptance checks.
 
-**Current status (23 November 2026):** the independent Vercel/Supabase deployment is operational with the imported course data, owner-managed AI credentials, verified Admin login, Slack webhook and reply, and active queue recovery. The old Fly machine is stopped and retained for a separate retirement decision. See the [completed cutover record](migrations/production-cutover-2026-11-23.md). **Section 0 is complete**, including the [full live comparison](baselines/live-comparison-2026-11-23.md). Section 1, property documents and RAG, is next. Later product features remain unimplemented.
+**Current status (25 November 2026):** the independent Vercel/Supabase deployment is operational with imported course data, owner-managed credentials, Admin/Cleaner login, Slack integration and recovery. The old Fly machine remains stopped. **Section 0 is complete**, including the [live comparison](baselines/live-comparison-2026-11-23.md). **Section 1 is live in Production**, with pgvector, 31 shared chunks from six fictional SOPs, source-aware assistant integration and native CPU retrieval on Vercel. Fourteen public HTTP/auth/retrieval checks passed with existing business data and recovery configuration unchanged. The initial 12-case live Claude review remains 9 passes, 1 safe incomplete refusal and 2 citation failures; citation fixes have free regression coverage, while their paid recheck and the waiting-limit retrieval miss remain open quality items. See [property documents](property-documents.md) and [Stage 1 evidence](../evals/stage1/README.md). Later product stages remain unimplemented.
 
 Take StayCrew from a live course assignment to a small production system: it answers questions from real documents (RAG), runs on an agent framework, is measured and traced, deploys itself through CI/CD, and covers more of the short-stay operation than cleaning.
 
-**Original v1 starting point:** Node.js 24 + TypeScript + Fastify, SQLite through `better-sqlite3`, plain HTML/CSS/JavaScript, and WebSocket updates. The web assistant and signed Slack webhook called a shared Anthropic SDK tool loop. Existing tools read cleaner status, rankings, reviews, and property claims; writes used a proposal/confirmation flow. There was no bookings table, cleaning-job status model, PostgreSQL connection, or RAG implementation. Docker and GitHub Actions already existed, with deployment configured for the course Fly.io app. PostgreSQL and independent hosting are now implemented as recorded above; bookings, cleaning-job status, and RAG are still future work. The fact-bank references (F141, F142, F186, F187, F191, F200) are historical context and must not override the code's actual capabilities. The next product goal remains covering more of the short-stay operation (F189).
+Subsequent owner evidence: a [manual waiting-limit paraphrase](../evals/stage1/manual-waiting-limit-2026-11-25.md)
+now returns the correct Delayed Access source and explains Admin-confirmed limits
+without inventing minutes. The earlier miss is not present in this observed reply.
+The exact original paid case and other paraphrases have not been re-evaluated;
+the original 9 pass / 1 partial / 2 fail report remains unchanged.
+
+**Original v1 starting point:** Node.js 24 + TypeScript + Fastify, SQLite through `better-sqlite3`, plain HTML/CSS/JavaScript, and WebSocket updates. The web assistant and signed Slack webhook called a shared Anthropic SDK tool loop. Existing tools read cleaner status, rankings, reviews, and property claims; writes used a proposal/confirmation flow. There was no bookings table, cleaning-job status model, PostgreSQL connection, or RAG implementation. Docker and GitHub Actions already existed, with deployment configured for the course Fly.io app. PostgreSQL and independent hosting are operational; scoped RAG is implemented locally. Bookings and cleaning-job status remain future work. The fact-bank references (F141, F142, F186, F187, F191, F200) are historical context and must not override the code's actual capabilities. The next product goal remains covering more of the short-stay operation (F189).
 
 **Gaps it closes:** RAG and vector databases (F156, F211), LLM frameworks / agent SDKs (F161, F213), MLOps / production deployment, deploying to a cloud service (F162).
 **Time:** the original v2 estimate was about 3 weeks of evenings (weeks 2–4 of the learning plan). Scope the Vercel/Supabase migration, database conversion, and serverless adaptations separately from the later v2 features.
@@ -53,15 +59,145 @@ a claim of perfect answer quality; the next product stage is Section 1.
 
 ## 1. Documents and RAG with pgvector (week 1)
 
-- **Content:** house manuals, cleaning checklists, linen/key locations, house rules, check-in instructions. Use real ones if you have permission from the property owner; otherwise write realistic sample documents and say so in the README.
+**Implementation evidence, 24 November 2026:** [ADR 0006](decisions/0006-property-document-retrieval.md)
+records the choice before implementation. The initial four fictional property
+documents were replaced at the owner's request by six English cleaner SOP
+drafts: regular cleaning, lost and found, damage, delayed access, preferred
+properties and invoicing. The current corpus has 31 general SOP chunks,
+stored once without a property mapping, using pinned CPU multilingual E5 embeddings, following the
+owner-approved switch in [ADR 0007](decisions/0007-multilingual-embeddings.md).
+The owner approved general SOP access for every signed-in Cleaner/Admin in
+[ADR 0009](decisions/0009-general-cleaner-sop-access.md), including Cleaners
+without claims. Ingestion now requires an explicit general/property scope.
+The shipped SOP manifest is general; property-specific documents retain their
+claim-based restrictions. Heading-aware chunks
+respect a conservative 224-token maximum, including E5's passage prefix.
+The shared retrieval backend filters by the current account's requested general/property scope
+and model before exact cosine ranking (top four, minimum similarity 0.75), then
+checks candidates with a local multilingual cross-encoder (raw logit >= -3;
+[ADR 0008](decisions/0008-multilingual-relevance-check.md)). General queries
+need no property ID. Admin can read all property-specific documents; Cleaner
+only current claims. Answers require retrieved
+citations and fictional labels; unavailable evidence yields an explicit unknown.
+The unscored-cleaner fix supplies active-period review counts and prompt rules.
+
+TypeScript, 314 unit tests, 41 PostgreSQL tests and 19 PostgreSQL HTTP/WebSocket
+contracts passed after the multilingual switch, as did Docker build and offline
+native Linux CPU inference for both models. The earlier SQLite HTTP run passed
+19/19. New bilingual retrieval cases scored 14/14 positive hits and 26/26 including controls;
+the original property-corpus reports are preserved as history. Both runtimes' free frozen replay passed
+28/28. Local migration/advisor checks passed. These are retrieval and scripted
+answer contracts, not live answer accuracy. The frozen baseline was not edited.
+For the subsequent general-access change, TypeScript, 318 unit tests, 43 real
+PostgreSQL tests and 19 contracts per SQLite/PostgreSQL HTTP/WebSocket run
+passed. General SOP retrieval scored 15/15 positive hits and 29/29 including
+controls, using one shared corpus of 31 chunks. Supabase CLI applied all four
+migrations to a fresh local database; repeated push was idempotent and local
+advisors returned no findings. The new report is separate from earlier reports.
+The [interactive local sandbox](local-rag.md) provisions a disposable Docker
+database, ingests the general SOPs and starts the existing UI with real Claude
+configuration. Startup retrieval and HTTP login checks use no paid API calls;
+manual chat sends use the owner's configured provider account.
+An owner-reported manual wallet-answer rejection led to a language-independent
+fictional label and validated Indonesian citation normalization. TypeScript and
+321 unit tests passed, with 43 PostgreSQL and 19 HTTP/WebSocket regression tests
+also green. The original raw model reply was not retained; local-only diagnostics
+are now enabled for the next manual check. No paid automated retest was run.
+On 25 November, the owner's next manual wallet question passed qualitative
+source review against its retained real-Claude trace: all stated facts and
+three citations matched retrieved general SOP chunks. This single live example
+does not measure overall answer quality; discovery-record and storage sections
+were outside its retrieved evidence. No additional automated paid call was made.
+The subsequent [approved 12-case live run](../evals/stage1/live-review-2026-11-25.md)
+completed for estimated US$0.152464, using 23 generation requests and no retries.
+Manual review found 9 full passes, 1 safe incomplete refusal and 2 citation
+failures. All 12 protected-state and private-canary checks passed. The frozen
+baseline and original measured Stage 1 report remain intact. After measurement,
+the assistant evidence now hides section ordinals and supplies exact citation
+strings; the guard validates/expands grouped IDs. The waiting-limit retrieval
+miss remains open, and these citation changes have no new paid measurement.
+Post-change TypeScript, 325 unit tests, 43 PostgreSQL tests and 19 PostgreSQL
+HTTP/WebSocket contracts passed; the existing retrieval set stayed 29/29.
+The owner then requested a hosted rollout. Read-only hosted inspection and a
+61-file deployment-source review are complete. The owner clarified that the
+existing Production web/database are the intended destination. A fresh
+Production backup/restore passed, as did 331 unit tests, 43 PostgreSQL tests,
+19 HTTP/WebSocket contracts and a CPU-only Vercel build-only Preview. After
+concrete owner approval, the two migrations and 31 general SOP chunks were
+applied to Production. Fourteen public login/auth/retrieval checks passed,
+including native CPU E5/relevance inference: a cold query took 23,366 ms and
+its repeat 529 ms. Another request took 22,867 ms, so cache warmth is not
+guaranteed across instances. Existing business rows, cron configuration and
+the disabled Preview role were preserved. No paid inference or Slack message
+was initiated during rollout. See the [rollout record](migrations/stage1-rollout-2026-11-25.md).
+See [Stage 1 evaluation](../evals/stage1/README.md) and the
+[ingestion/rollout runbook](property-documents.md). The six Production sources
+retain fictional labels and require owner approval before becoming real operating
+policies. Outstanding answer/retrieval issues remain documented. Any
+further paid measurement needs a new approved scope and budget.
+
+Post-release follow-up: the owner reported an unnecessary property clarification
+for a general wallet procedure. Read-only inspection confirmed King01 exists but
+has no private manual. A [routing/history regression](../evals/stage1/property-context-2026-11-25.md)
+now clarifies general-procedure intent and rejects historical citations without
+current-turn retrieval. At the owner's request, the assistant search tool is
+general-only (`query` without property filters), and property-specific search
+instructions have been removed. Backend/source-API property authorization stays
+restricted. The owner explicitly requested deployment; release
+`dpl_FJPt6ssU5nMTJihwpDfu43HrU6cK` is READY and serves the Production domain.
+All 61 deployed source hashes match the reviewed package. TypeScript, 336 unit,
+43 PostgreSQL and 19 HTTP/WebSocket tests passed. No database changes or paid
+model calls were made; live answer behavior has not been re-evaluated.
+
+The owner's next refinement adds exact original chunk text alongside each
+validated manual reference, once per cited chunk, and asks the model to omit
+closing commentary about property scope. No schema or re-ingestion is needed.
+TypeScript, 337 unit tests, 43 PostgreSQL tests and 19 HTTP/WebSocket contracts
+passed. Follow-up release `dpl_2JZqJU2egGK7nsu7qqjFmVH28TDk` is READY and serves
+the Production domain; all 61 deployed source hashes match the reviewed package.
+No new paid model call was made. The scope-commentary instruction has not had
+a live Claude answer-quality retest.
+
+The owner found inline raw excerpts too noisy. Web answers now return validated
+source metadata separately and show the excerpts in a closed `View sources`
+disclosure, excluding them from conversation history. Plain-text callers keep
+compact citations. Dedicated-SOP/minimal-citation guidance replaces indiscriminate
+source listing; live citation selection still needs qualitative measurement.
+TypeScript, 339 unit tests (including actual-page DOM/source disclosure and XSS
+checks), 43 PostgreSQL tests and 19 HTTP/WebSocket contracts passed.
+Release `dpl_7vV7F2WfFVxeJdU9ETWiaWLfZMRu` is READY and serves the Production
+domain; all 61 deployed source hashes match. No schema/ingestion changes or paid
+model calls were made. No full-browser visual or new live Claude test was run.
+
+After accepting the source disclosure, the owner requested removal of the
+`Fictional example (draft SOP)` heading. Web answers no longer add it; known
+English heading variants are removed after source validation. Draft status stays
+in the source panel and document metadata. Plain-text callers retain the label.
+TypeScript, 340 unit tests, 43 PostgreSQL tests and 19 HTTP/WebSocket contracts
+passed. Release `dpl_EUfc4Ugsz333PbuwrTmoe7vY9Tgo` is READY and serves the
+Production domain; all 61 deployed source hashes match the reviewed package.
+No database, ingestion, protection changes or paid model calls were made.
+
+The owner then simplified visible source headings to the manual title alone.
+Chunk IDs and fictional status remain in metadata. TypeScript and 18 focused
+source/UI/assistant tests passed. Release `dpl_GtkJ2FrEJTapYPLe82mChSMSNPay` is
+READY and serves Production; all 61 deployed source hashes match the reviewed
+package. No database/ingestion changes or paid calls were made.
+
+- **Content (owner revision):** general cleaner SOPs for regular cleaning, lost and found, damage reporting, delayed access, preferred-property selection and invoice preparation. Business-specific policies remain owner-review items; do not invent locations, contacts, prices or deadlines. The old Unit 1/Unit 2 source documents have been removed.
 - **Store:** after the hosting migration has moved the app to Supabase PostgreSQL and verified the existing data and claim-race behavior, enable `pgvector`. Table `doc_chunks(id, property_id, source, chunk_text, embedding vector)`.
-- **Ingestion script:** load files → split into chunks (try ~300–500 tokens, small overlap) → embed → insert. Keep `property_id` and `source` on every chunk.
-- **Embeddings:** start with a Hugging Face sentence-transformer (e.g. a small `all-MiniLM`-type model, runs on CPU) so it ties in with your HF practice; note it can be swapped for an API embedding later.
-- **Retrieval:** filter by `property_id` first, then vector similarity, top-k = 3–5. Return the chunk text **and its source**.
+- **Ingestion script:** load files → split by heading into at most 224 model tokens with overlap for long sections → embed → insert. Keep source and explicit scope on every chunk; general chunks have a null property ID.
+- **Embeddings:** use the owner-selected multilingual E5 sentence transformer on CPU with distinct query/passage prefixes. Rebuild all chunks when changing model or protocol; the initial MiniLM reports remain historical evidence.
+- **Retrieval:** filter by permitted general/property scope and model first, then vector similarity and relevance, returning up to four chunks **and their sources**.
 - **Answer rule:** the bot quotes the source ("From: Unit 4 house manual") and says "I don't know" when nothing relevant is found.
-- **Measure:** add the manual questions to the golden set; report retrieval hit rate (did the right chunk come back?) and answer correctness.
+- **Measure:** keep document questions separate from the frozen v1 golden set; report retrieval hit rate (did the right chunk come back?) and answer correctness.
 
 ## 2. Agent on LangGraph (week 2, first half)
+
+Before starting this stage, the owner requested the
+[Stage 1 Git checkpoint](checkpoints/stage1-rag-2026-11-25.md), identified by
+annotated tag `stage1-rag-2026-11-25`. The checkpoint records the shipped RAG
+implementation, evaluation limits and verification without changing Production.
 
 - Rebuild the agent loop as a **LangGraph** graph:
   - tools: preserve the existing role-scoped read tools, `propose_*`, `execute_pending_action`, and `cancel_pending_action`; add `search_manuals` for RAG. Add job-status and turnover tools only after their data model exists in step 4.
@@ -107,7 +243,7 @@ README sections: what StayCrew does, current architecture and ownership, v1 vs v
 - [x] Personal repository and deployment no longer depend on course-owned accounts, credentials, or infrastructure
 - [x] Independent deployment verified with the existing course data imported and checked
 - [x] `v1.0` tag and v1 eval numbers saved
-- [ ] pgvector RAG over property documents, answers cite their source
+- [x] pgvector RAG with source citations and an initial live review, deployed and verified on Production; remaining answer/retrieval quality issues are documented
 - [ ] LangGraph agent with typed tools; v1 vs v2 comparison table
 - [ ] Langfuse traces and an eval script that runs in CI
 - [ ] One new short-stay feature (turnover tasks or guest-ready check) working end to end in Slack

@@ -25,6 +25,7 @@ const { runAssistant } = await import("./client.ts");
 const { createConnection } = await import("../db/connection.ts");
 const { setProposal, clearProposal } = await import("./proposals.ts");
 const { getUsageSummary } = await import("./usage.ts");
+const { createEvalFixture } = await import("../../evals/fixtures.ts");
 
 function insertUser(db: Database.Database, username: string, role: "cleaner" | "admin"): number {
   const result = db
@@ -123,6 +124,7 @@ describe("runAssistant — plain text, no tool use", () => {
       "get_my_status",
       "get_leaderboard",
       "get_properties",
+      "search_manuals",
       "propose_claim_property",
       "propose_release_property",
       "execute_pending_action",
@@ -134,6 +136,19 @@ describe("runAssistant — plain text, no tool use", () => {
 });
 
 describe("runAssistant — one tool-use round trip", () => {
+  it("grounds the unscored Carol regression with actual review count and explicit prompt rules", async () => {
+    const db = createEvalFixture();
+    try {
+      createMock.mockResolvedValueOnce(toolUseResponse("carol-status", "get_my_status"))
+        .mockResolvedValueOnce(textResponse("Carol is normal with three active-period reviews; five are needed for a score."));
+      await runAssistant("Why do I have no score?", { db, role: "cleaner", userId: 4 });
+      const call = createMock.mock.calls[1][0];
+      const result = JSON.parse(call.messages.at(-1).content[0].content);
+      expect(result).toMatchObject({ active_review_count: 3, score: null, rank: "normal", picks: [], slots_remaining: 0 });
+      expect(call.system).toContain("A null score does not mean no reviews");
+      expect(call.system).toContain("do not invent review history or claims to release");
+    } finally { db.close(); }
+  });
   it("runs the tool and returns the post-tool-result text", async () => {
     createMock
       .mockResolvedValueOnce(toolUseResponse("toolu_1", "get_my_status"))

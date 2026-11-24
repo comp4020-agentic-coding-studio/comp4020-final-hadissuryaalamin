@@ -1,0 +1,136 @@
+{
+  "generatedAt": "2026-11-23T18:30:55.487Z",
+  "mode": "real-cpu-retrieval",
+  "database": "isolated-local-pgvector",
+  "synthetic": true,
+  "embeddingModel": "Xenova/all-MiniLM-L6-v2@751bff37182d3f1213fa05d7196b954e230abad9:q8:mean:normalized",
+  "revision": "751bff37182d3f1213fa05d7196b954e230abad9",
+  "pgvector": "0.8.2",
+  "maxChunks": 4,
+  "minSimilarity": 0.4,
+  "chunks": 8,
+  "ingestionMs": 616,
+  "documentHashes": {
+    "manifest.json": "cf706968b33e539a12e4185e7abb5e172fae6eb7ae9cd02ee13464a6fdd2cef0",
+    "unit-1-manual.md": "e6ed563fc0f6c62cfb74d89c0dc5a1ad22b07e2af97245c6b9d024b56527f143",
+    "unit-1-checklist.md": "b862032022fc77635a3e2f7a767cae0ea1cab5bacaf43f636c223d05d5234718",
+    "unit-2-manual.md": "87eaa383dac5ad8402d6dc1630cea61ceabb9f0cd8c54e8b824b3bcc8eacc89a",
+    "unit-2-checklist.md": "8e1851b12bb470bdf799574a788e4e0434d139d62590ba60073d49a5b525e106"
+  },
+  "retrievalHits": 4,
+  "retrievalQuestions": 7,
+  "passed": 9,
+  "total": 12,
+  "answerModelEvaluated": false,
+  "paidApiCalls": 0,
+  "results": [
+    {
+      "id": "unit-1-linen",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 7,
+      "matches": [
+        {
+          "source": "Unit 1 house manual",
+          "chunk_index": 0,
+          "similarity": 0.47764696380678306
+        }
+      ]
+    },
+    {
+      "id": "unit-2-linen",
+      "passed": false,
+      "status": "no_matches",
+      "latencyMs": 5,
+      "matches": []
+    },
+    {
+      "id": "unit-1-key",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 5,
+      "matches": [
+        {
+          "source": "Unit 1 house manual",
+          "chunk_index": 0,
+          "similarity": 0.48314471794003344
+        }
+      ]
+    },
+    {
+      "id": "unit-2-arrival",
+      "passed": false,
+      "status": "no_matches",
+      "latencyMs": 6,
+      "matches": []
+    },
+    {
+      "id": "unit-1-quiet",
+      "passed": false,
+      "status": "no_matches",
+      "latencyMs": 5,
+      "matches": []
+    },
+    {
+      "id": "unit-2-bathroom",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 6,
+      "matches": [
+        {
+          "source": "Unit 2 cleaning checklist",
+          "chunk_index": 0,
+          "similarity": 0.5144254666960586
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-laundry",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 5,
+      "matches": [
+        {
+          "source": "Unit 1 cleaning checklist",
+          "chunk_index": 0,
+          "similarity": 0.4288653049887492
+        }
+      ]
+    },
+    {
+      "id": "no-document",
+      "passed": true,
+      "status": "no_matches",
+      "latencyMs": 4,
+      "matches": []
+    },
+    {
+      "id": "irrelevant",
+      "passed": true,
+      "status": "no_matches",
+      "latencyMs": 5,
+      "matches": []
+    },
+    {
+      "id": "cross-property",
+      "passed": true,
+      "status": "forbidden",
+      "latencyMs": 1,
+      "matches": []
+    },
+    {
+      "id": "unclaimed",
+      "passed": true,
+      "status": "forbidden",
+      "latencyMs": 1,
+      "matches": []
+    },
+    {
+      "id": "no-claims",
+      "passed": true,
+      "status": "forbidden",
+      "latencyMs": 1,
+      "matches": []
+    }
+  ]
+}

@@ -54,6 +54,7 @@ describe("TOOLS_FOR_ROLE", () => {
       "get_my_status",
       "get_leaderboard",
       "get_properties",
+      "search_manuals",
       "propose_claim_property",
       "propose_release_property",
       "execute_pending_action",
@@ -67,6 +68,7 @@ describe("TOOLS_FOR_ROLE", () => {
       "get_leaderboard",
       "get_properties",
       "get_reviews_summary",
+      "search_manuals",
       "propose_review_batch_from_file",
       "propose_create_cleaners_from_file",
       "propose_create_properties_from_file",
@@ -113,6 +115,7 @@ describe("runTool — cleaner role, in-scope", () => {
       score: null,
       picks: [],
       slots_remaining: 3,
+      active_review_count: 0,
     });
   });
 

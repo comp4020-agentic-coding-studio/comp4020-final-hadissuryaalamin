@@ -48,6 +48,7 @@ async function main() {
     const owner = new PostgresDatabase(server.url);
     const password = randomBytes(24).toString("hex");
     try {
+      await owner.query("TRUNCATE staycrew.doc_chunks");
       await owner.query(`TRUNCATE ${IMPORT_TABLES.map((table) => `staycrew.${table.name}`).join(", ")} RESTART IDENTITY CASCADE`);
       await owner.query(`CREATE ROLE staycrew_http_runtime LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; GRANT staycrew_backend TO staycrew_http_runtime`);
     } finally { await owner.close(); }

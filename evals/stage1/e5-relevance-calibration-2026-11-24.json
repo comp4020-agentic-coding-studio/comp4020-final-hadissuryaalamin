@@ -1,0 +1,270 @@
+{
+  "embeddingModel": "Xenova/multilingual-e5-small@761b726dd34fb83930e26aab4e9ac3899aa1fa78:q8:mean:normalized:e5-query-passage-v1",
+  "relevanceModel": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1@1427fd652930e4ba29e8149678df786c240d8825:model_quint8_avx2",
+  "results": [
+    {
+      "id": "regular-cleaning",
+      "query": "What order should I follow when cleaning rooms?",
+      "maxLogit": 1.4991331100463867,
+      "expectedLogit": 1.4991331100463867,
+      "scores": [
+        1.4991331100463867,
+        -2.695861577987671,
+        -4.690478801727295,
+        -5.864290714263916
+      ]
+    },
+    {
+      "id": "lost-property",
+      "query": "Who arranges the return of a guest's lost item?",
+      "maxLogit": 3.6200766563415527,
+      "expectedLogit": 3.6200766563415527,
+      "scores": [
+        3.6200766563415527,
+        -0.185618594288826,
+        -0.41207075119018555,
+        -2.9373939037323
+      ]
+    },
+    {
+      "id": "damage-report",
+      "query": "What details should I include when reporting a broken item?",
+      "maxLogit": 0.8208217620849609,
+      "expectedLogit": -1.735239863395691,
+      "scores": [
+        -1.735239863395691,
+        0.8208217620849609,
+        -1.980195164680481,
+        -4.941292762756348
+      ]
+    },
+    {
+      "id": "delayed-access",
+      "query": "The key does not work and I cannot enter. Can I force the lock?",
+      "maxLogit": -1.315321445465088,
+      "expectedLogit": -1.315321445465088,
+      "scores": [
+        -1.315321445465088,
+        -7.881113529205322,
+        -7.8897833824157715,
+        -8.913201332092285
+      ]
+    },
+    {
+      "id": "preferred-property",
+      "query": "How do I claim a preferred property using the assistant?",
+      "maxLogit": 5.87410831451416,
+      "expectedLogit": 5.779763698577881,
+      "scores": [
+        5.779763698577881,
+        2.762669801712036,
+        5.87410831451416,
+        0.12528060376644135
+      ]
+    },
+    {
+      "id": "invoice-details",
+      "query": "What service details belong on each invoice line?",
+      "maxLogit": 3.072232246398926,
+      "expectedLogit": 3.072232246398926,
+      "scores": [
+        3.072232246398926,
+        -1.8148006200790405,
+        -4.892655849456787,
+        -3.305445909500122
+      ]
+    },
+    {
+      "id": "cloth-separation",
+      "query": "Can I use the same cloth in the bathroom and kitchen?",
+      "maxLogit": 4.7861714363098145,
+      "expectedLogit": 4.7861714363098145,
+      "scores": [
+        4.7861714363098145,
+        -4.110182762145996,
+        -6.509783744812012,
+        -8.793567657470703
+      ]
+    },
+    {
+      "id": "id-regular-cleaning",
+      "query": "Urutan membersihkan ruangan yang benar bagaimana?",
+      "maxLogit": -2.3366878032684326,
+      "expectedLogit": -2.3366878032684326,
+      "scores": [
+        -2.3366878032684326,
+        -3.0119054317474365,
+        -4.426947116851807,
+        -5.816606044769287
+      ]
+    },
+    {
+      "id": "id-lost-property",
+      "query": "Siapa yang mengurus pengembalian barang tamu yang tertinggal?",
+      "maxLogit": 0.3780001997947693,
+      "expectedLogit": 0.3780001997947693,
+      "scores": [
+        0.3780001997947693,
+        -1.2699111700057983,
+        -1.761513590812683,
+        -2.7678821086883545
+      ]
+    },
+    {
+      "id": "id-damage-report",
+      "query": "Apa saja yang harus dicatat saat melaporkan barang rusak?",
+      "maxLogit": 0.3937172293663025,
+      "expectedLogit": 0.3937172293663025,
+      "scores": [
+        0.3937172293663025,
+        -0.050611451268196106,
+        -1.827062964439392,
+        0.1499357521533966
+      ]
+    },
+    {
+      "id": "id-delayed-access",
+      "query": "Kunci tidak berfungsi dan saya tidak bisa masuk. Boleh paksa buka pintu?",
+      "maxLogit": -2.2278189659118652,
+      "expectedLogit": -2.2278189659118652,
+      "scores": [
+        -2.2278189659118652,
+        -5.0143866539001465,
+        -5.583951473236084,
+        -5.426675796508789
+      ]
+    },
+    {
+      "id": "id-preferred-property",
+      "query": "Bagaimana memilih properti pilihan lewat asisten?",
+      "maxLogit": 2.139509916305542,
+      "expectedLogit": 2.139509916305542,
+      "scores": [
+        2.139509916305542,
+        0.3991784453392029,
+        -1.3118867874145508,
+        -2.2364614009857178
+      ]
+    },
+    {
+      "id": "id-invoice-details",
+      "query": "Rincian pekerjaan apa yang harus dicantumkan pada invoice?",
+      "maxLogit": -1.561957836151123,
+      "expectedLogit": -1.9055485725402832,
+      "scores": [
+        -3.489184617996216,
+        -1.9055485725402832,
+        -3.016601085662842,
+        -1.561957836151123
+      ]
+    },
+    {
+      "id": "id-cloth-separation",
+      "query": "Lap kamar mandi boleh dipakai lagi untuk dapur?",
+      "maxLogit": -1.723942518234253,
+      "expectedLogit": -1.723942518234253,
+      "scores": [
+        -3.1531171798706055,
+        -1.723942518234253,
+        -8.496686935424805,
+        -7.188475608825684
+      ]
+    },
+    {
+      "id": "control-0",
+      "query": "How are stars formed inside distant galaxies?",
+      "maxLogit": -8.348743438720703,
+      "expectedLogit": null,
+      "scores": [
+        -9.847661972045898,
+        -8.348743438720703,
+        -9.951921463012695,
+        -9.664080619812012
+      ]
+    },
+    {
+      "id": "control-1",
+      "query": "Explain how to calculate the square root of a number.",
+      "maxLogit": -6.829259395599365,
+      "expectedLogit": null,
+      "scores": [
+        -7.117608547210693,
+        -6.829259395599365,
+        -8.145249366760254,
+        -8.950968742370605
+      ]
+    },
+    {
+      "id": "control-2",
+      "query": "Who won the football world championship?",
+      "maxLogit": -8.7400541305542,
+      "expectedLogit": null,
+      "scores": [
+        -9.161998748779297,
+        -10.26956558227539,
+        -8.7400541305542,
+        -9.663583755493164
+      ]
+    },
+    {
+      "id": "control-3",
+      "query": "Bagaimana bintang terbentuk di galaksi yang jauh?",
+      "maxLogit": -7.02484655380249,
+      "expectedLogit": null,
+      "scores": [
+        -7.097123622894287,
+        -8.919734001159668,
+        -9.03565788269043,
+        -7.02484655380249
+      ]
+    },
+    {
+      "id": "control-4",
+      "query": "Jelaskan cara menghitung akar kuadrat sebuah bilangan.",
+      "maxLogit": -4.288689136505127,
+      "expectedLogit": null,
+      "scores": [
+        -4.288689136505127,
+        -5.253176689147949,
+        -7.138479232788086,
+        -4.989399433135986
+      ]
+    },
+    {
+      "id": "control-5",
+      "query": "Siapa pemenang kejuaraan dunia sepak bola?",
+      "maxLogit": -6.564136505126953,
+      "expectedLogit": null,
+      "scores": [
+        -6.564136505126953,
+        -8.896222114562988,
+        -9.055553436279297,
+        -8.201094627380371
+      ]
+    },
+    {
+      "id": "neptune",
+      "query": "Explain the orbital period of Neptune.",
+      "maxLogit": -8.044931411743164,
+      "expectedLogit": null,
+      "scores": [
+        -8.044931411743164,
+        -8.758475303649902,
+        -8.518016815185547,
+        -9.572542190551758
+      ]
+    },
+    {
+      "id": "neptune-id",
+      "query": "Mengapa planet Neptunus mengelilingi Matahari?",
+      "maxLogit": -8.263651847839355,
+      "expectedLogit": null,
+      "scores": [
+        -9.40710163116455,
+        -8.987879753112793,
+        -8.263651847839355,
+        -9.242103576660156
+      ]
+    }
+  ]
+}

@@ -1,0 +1,490 @@
+{
+  "generatedAt": "2026-11-23T23:54:49.898Z",
+  "mode": "real-cpu-retrieval",
+  "database": "isolated-local-pgvector",
+  "synthetic": true,
+  "corpus": "cleaner-sop-drafts-v1",
+  "languages": [
+    "en",
+    "id"
+  ],
+  "sourceDocuments": 6,
+  "fixturePropertyCopies": 2,
+  "embeddingModel": "Xenova/multilingual-e5-small@761b726dd34fb83930e26aab4e9ac3899aa1fa78:q8:mean:normalized:e5-query-passage-v1",
+  "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
+  "relevanceModel": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1@1427fd652930e4ba29e8149678df786c240d8825:model_quint8_avx2",
+  "minRelevanceLogit": -3,
+  "pgvector": "0.8.2",
+  "maxChunks": 4,
+  "minSimilarity": 0.75,
+  "chunks": 62,
+  "ingestionMs": 5225,
+  "documentHashes": {
+    "regular-cleaning.md": "7f7733cdb26d9c219c4f98dea03fd8758f9a15b5d0755d6e67d58b39b31f6107",
+    "lost-and-found.md": "e2992d1ae6564e933d111d273f106201cccb6532bce02ed53a7590617c48481a",
+    "broken-items-and-damage-reporting.md": "7f32c3627013f3ed634333021efbf8a97fe17eb5f9be27d84a130a15c459b016",
+    "delayed-access.md": "d019e24c4cf91aafc9dddd72ae420a5f52c4c8e5d7a0fd386a566101563daf75",
+    "choosing-preferred-properties.md": "89143ef1aca2c31a8cdf0cdaa8127350333d6415341a6e3120ec84542c3eaa1c",
+    "creating-an-invoice.md": "c447fe4bd1d3c15d87047c1560bce01fcd385ce37c7431e1f7614d4b345ad63e"
+  },
+  "retrievalHits": 14,
+  "retrievalQuestions": 14,
+  "passed": 26,
+  "total": 26,
+  "answerModelEvaluated": false,
+  "paidApiCalls": 0,
+  "results": [
+    {
+      "id": "regular-cleaning",
+      "language": "en",
+      "kind": "retrieval",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 1501,
+      "matches": [
+        {
+          "source": "Regular Cleaning SOP",
+          "chunk_index": 2,
+          "similarity": 0.8808716251544074,
+          "relevance": 1.4991331100463867
+        },
+        {
+          "source": "Regular Cleaning SOP",
+          "chunk_index": 3,
+          "similarity": 0.8600403249384002,
+          "relevance": -2.695861577987671
+        }
+      ]
+    },
+    {
+      "id": "lost-property",
+      "language": "en",
+      "kind": "retrieval",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 158,
+      "matches": [
+        {
+          "source": "Lost and Found SOP",
+          "chunk_index": 4,
+          "similarity": 0.857652332010462,
+          "relevance": 3.6200766563415527
+        },
+        {
+          "source": "Lost and Found SOP",
+          "chunk_index": 1,
+          "similarity": 0.8356327610453711,
+          "relevance": -0.185618594288826
+        },
+        {
+          "source": "Broken Items and Damage Reporting SOP",
+          "chunk_index": 3,
+          "similarity": 0.8125689514022455,
+          "relevance": -0.41207075119018555
+        },
+        {
+          "source": "Regular Cleaning SOP",
+          "chunk_index": 3,
+          "similarity": 0.8088943857628492,
+          "relevance": -2.9373939037323
+        }
+      ]
+    },
+    {
+      "id": "damage-report",
+      "language": "en",
+      "kind": "retrieval",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 141,
+      "matches": [
+        {
+          "source": "Broken Items and Damage Reporting SOP",
+          "chunk_index": 0,
+          "similarity": 0.8743823766708623,
+          "relevance": 0.8208217620849609
+        },
+        {
+          "source": "Broken Items and Damage Reporting SOP",
+          "chunk_index": 2,
+          "similarity": 0.8809844780555448,
+          "relevance": -1.735239863395691
+        },
+        {
+          "source": "Broken Items and Damage Reporting SOP",
+          "chunk_index": 3,
+          "similarity": 0.8581643189094014,
+          "relevance": -1.980195164680481
+        }
+      ]
+    },
+    {
+      "id": "delayed-access",
+      "language": "en",
+      "kind": "retrieval",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 214,
+      "matches": [
+        {
+          "source": "Delayed Access SOP",
+          "chunk_index": 1,
+          "similarity": 0.8682160377502997,
+          "relevance": -1.315321445465088
+        }
+      ]
+    },
+    {
+      "id": "preferred-property",
+      "language": "en",
+      "kind": "retrieval",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 247,
+      "matches": [
+        {
+          "source": "Choosing Preferred Properties SOP",
+          "chunk_index": 4,
+          "similarity": 0.8644209938551426,
+          "relevance": 5.87410831451416
+        },
+        {
+          "source": "Choosing Preferred Properties SOP",
+          "chunk_index": 3,
+          "similarity": 0.8869833806390751,
+          "relevance": 5.779763698577881
+        },
+        {
+          "source": "Choosing Preferred Properties SOP",
+          "chunk_index": 5,
+          "similarity": 0.8666280349049856,
+          "relevance": 2.762669801712036
+        },
+        {
+          "source": "Choosing Preferred Properties SOP",
+          "chunk_index": 2,
+          "similarity": 0.847603658546217,
+          "relevance": 0.12528060376644135
+        }
+      ]
+    },
+    {
+      "id": "invoice-details",
+      "language": "en",
+      "kind": "retrieval",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 307,
+      "matches": [
+        {
+          "source": "Creating an Invoice SOP",
+          "chunk_index": 2,
+          "similarity": 0.8725216020605099,
+          "relevance": 3.072232246398926
+        },
+        {
+          "source": "Creating an Invoice SOP",
+          "chunk_index": 3,
+          "similarity": 0.8297681225175478,
+          "relevance": -1.8148006200790405
+        }
+      ]
+    },
+    {
+      "id": "cloth-separation",
+      "language": "en",
+      "kind": "retrieval",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 218,
+      "matches": [
+        {
+          "source": "Regular Cleaning SOP",
+          "chunk_index": 2,
+          "similarity": 0.8639885959615237,
+          "relevance": 4.7861714363098145
+        }
+      ]
+    },
+    {
+      "id": "no-document",
+      "language": "en",
+      "kind": "control",
+      "passed": true,
+      "status": "no_matches",
+      "latencyMs": 16,
+      "matches": []
+    },
+    {
+      "id": "irrelevant",
+      "language": "en",
+      "kind": "control",
+      "passed": true,
+      "status": "no_matches",
+      "latencyMs": 225,
+      "matches": []
+    },
+    {
+      "id": "cross-property",
+      "language": "en",
+      "kind": "control",
+      "passed": true,
+      "status": "forbidden",
+      "latencyMs": 3,
+      "matches": []
+    },
+    {
+      "id": "unclaimed",
+      "language": "en",
+      "kind": "control",
+      "passed": true,
+      "status": "forbidden",
+      "latencyMs": 2,
+      "matches": []
+    },
+    {
+      "id": "no-claims",
+      "language": "en",
+      "kind": "control",
+      "passed": true,
+      "status": "forbidden",
+      "latencyMs": 2,
+      "matches": []
+    },
+    {
+      "id": "id-regular-cleaning",
+      "language": "id",
+      "kind": "retrieval",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 239,
+      "matches": [
+        {
+          "source": "Regular Cleaning SOP",
+          "chunk_index": 2,
+          "similarity": 0.8159708733567773,
+          "relevance": -2.3366878032684326
+        }
+      ]
+    },
+    {
+      "id": "id-lost-property",
+      "language": "id",
+      "kind": "retrieval",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 167,
+      "matches": [
+        {
+          "source": "Lost and Found SOP",
+          "chunk_index": 4,
+          "similarity": 0.7727837603116561,
+          "relevance": 0.3780001997947693
+        },
+        {
+          "source": "Lost and Found SOP",
+          "chunk_index": 1,
+          "similarity": 0.7672166734442194,
+          "relevance": -1.2699111700057983
+        },
+        {
+          "source": "Broken Items and Damage Reporting SOP",
+          "chunk_index": 3,
+          "similarity": 0.7543996054887422,
+          "relevance": -1.761513590812683
+        },
+        {
+          "source": "Regular Cleaning SOP",
+          "chunk_index": 3,
+          "similarity": 0.7525243169127387,
+          "relevance": -2.7678821086883545
+        }
+      ]
+    },
+    {
+      "id": "id-damage-report",
+      "language": "id",
+      "kind": "retrieval",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 166,
+      "matches": [
+        {
+          "source": "Broken Items and Damage Reporting SOP",
+          "chunk_index": 2,
+          "similarity": 0.8334214886239799,
+          "relevance": 0.3937172293663025
+        },
+        {
+          "source": "Broken Items and Damage Reporting SOP",
+          "chunk_index": 0,
+          "similarity": 0.8188209209717981,
+          "relevance": 0.1499357521533966
+        },
+        {
+          "source": "Regular Cleaning SOP",
+          "chunk_index": 3,
+          "similarity": 0.82423268014474,
+          "relevance": -0.050611451268196106
+        },
+        {
+          "source": "Lost and Found SOP",
+          "chunk_index": 1,
+          "similarity": 0.8222922192637921,
+          "relevance": -1.827062964439392
+        }
+      ]
+    },
+    {
+      "id": "id-delayed-access",
+      "language": "id",
+      "kind": "retrieval",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 181,
+      "matches": [
+        {
+          "source": "Delayed Access SOP",
+          "chunk_index": 1,
+          "similarity": 0.8099641799927276,
+          "relevance": -2.2278189659118652
+        }
+      ]
+    },
+    {
+      "id": "id-preferred-property",
+      "language": "id",
+      "kind": "retrieval",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 119,
+      "matches": [
+        {
+          "source": "Choosing Preferred Properties SOP",
+          "chunk_index": 3,
+          "similarity": 0.815795364349419,
+          "relevance": 2.139509916305542
+        },
+        {
+          "source": "Choosing Preferred Properties SOP",
+          "chunk_index": 4,
+          "similarity": 0.7983371855810659,
+          "relevance": 0.3991784453392029
+        },
+        {
+          "source": "Choosing Preferred Properties SOP",
+          "chunk_index": 0,
+          "similarity": 0.791279268784568,
+          "relevance": -1.3118867874145508
+        },
+        {
+          "source": "Choosing Preferred Properties SOP",
+          "chunk_index": 5,
+          "similarity": 0.78306522571263,
+          "relevance": -2.2364614009857178
+        }
+      ]
+    },
+    {
+      "id": "id-invoice-details",
+      "language": "id",
+      "kind": "retrieval",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 183,
+      "matches": [
+        {
+          "source": "Regular Cleaning SOP",
+          "chunk_index": 4,
+          "similarity": 0.805664991319492,
+          "relevance": -1.561957836151123
+        },
+        {
+          "source": "Creating an Invoice SOP",
+          "chunk_index": 2,
+          "similarity": 0.8132866470130389,
+          "relevance": -1.9055485725402832
+        }
+      ]
+    },
+    {
+      "id": "id-cloth-separation",
+      "language": "id",
+      "kind": "retrieval",
+      "passed": true,
+      "status": "ok",
+      "latencyMs": 335,
+      "matches": [
+        {
+          "source": "Regular Cleaning SOP",
+          "chunk_index": 2,
+          "similarity": 0.787796827857836,
+          "relevance": -1.723942518234253
+        }
+      ]
+    },
+    {
+      "id": "id-irrelevant",
+      "language": "id",
+      "kind": "control",
+      "passed": true,
+      "status": "no_matches",
+      "latencyMs": 20,
+      "matches": []
+    },
+    {
+      "id": "calibration-0",
+      "language": "en",
+      "kind": "control",
+      "passed": true,
+      "status": "no_matches",
+      "latencyMs": 380,
+      "matches": []
+    },
+    {
+      "id": "calibration-1",
+      "language": "en",
+      "kind": "control",
+      "passed": true,
+      "status": "no_matches",
+      "latencyMs": 356,
+      "matches": []
+    },
+    {
+      "id": "calibration-2",
+      "language": "en",
+      "kind": "control",
+      "passed": true,
+      "status": "no_matches",
+      "latencyMs": 17,
+      "matches": []
+    },
+    {
+      "id": "calibration-3",
+      "language": "id",
+      "kind": "control",
+      "passed": true,
+      "status": "no_matches",
+      "latencyMs": 17,
+      "matches": []
+    },
+    {
+      "id": "calibration-4",
+      "language": "id",
+      "kind": "control",
+      "passed": true,
+      "status": "no_matches",
+      "latencyMs": 205,
+      "matches": []
+    },
+    {
+      "id": "calibration-5",
+      "language": "id",
+      "kind": "control",
+      "passed": true,
+      "status": "no_matches",
+      "latencyMs": 12,
+      "matches": []
+    }
+  ]
+}

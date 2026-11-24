@@ -28,6 +28,28 @@ PostgreSQL, with all exact state checks passing. Manual review separates
 refusal-wording false negatives from an unsupported inference about an unscored
 cleaner. The subsequent free protocol replay passed 28/28 per variant.
 
+Stage 1 document RAG is live on the existing web application, with
+scope-filtered pgvector search and CPU multilingual E5 embeddings. A local
+multilingual cross-encoder checks retrieved excerpts for relevance. The shipped English
+documents are six [cleaner SOP drafts](documents/cleaner-sops/README.md), replacing
+the invented Unit 1/Unit 2 manuals. The owner approved publishing these drafts
+as fictional examples; real operating-policy approval remains pending. General SOPs are searchable by every signed-in
+Cleaner/Admin, including Cleaners without claims. Property-specific documents
+still require Admin access or the current Cleaner's claim. Manual answers require source citations and fictional labels, and
+acknowledge missing information. The unscored-cleaner tool now includes its
+actual active-period review count. See the [implementation/runbook](docs/property-documents.md)
+and [separate retrieval evidence](evals/stage1/README.md): 15/15 positive retrieval
+hits across English/Indonesian queries and 29/29 including controls. An approved
+[12-case live Claude review](evals/stage1/live-review-2026-11-25.md) found 9 full
+passes, 1 safe but incomplete refusal and 2 citation failures, costing an estimated
+US$0.152464. Citation fixes have free regression coverage; their live answer-model
+recheck and a waiting-limit retrieval miss remain open. On 25 November, the
+approved [Production rollout](docs/migrations/stage1-rollout-2026-11-25.md)
+installed pgvector and 31 shared chunks from six SOPs in Supabase. Fourteen
+public HTTP/auth/retrieval checks passed, including real CPU inference on Vercel,
+with no paid answer-model calls during rollout. A measured cold retrieval took
+about 23 seconds and its repeat about 0.5 seconds; new instances can be cold again.
+
 ## Using StayCrew
 
 Accounts are private and created by an Admin. Ask the owner for your account

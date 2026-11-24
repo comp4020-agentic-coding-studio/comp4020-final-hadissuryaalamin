@@ -1,10 +1,13 @@
 # Durable application state
 
-Implemented locally on 22 November 2026. On 23 November, the
-[hosted Preview acceptance](migrations/hosted-acceptance-2026-11-23.md) verified
-signed webhook processing, deduplication, and manual recovery on Vercel/Supabase
-with AI/Slack stubs. Production still runs the previous Fly/SQLite deployment.
-Real providers and the recurring recovery schedule remain acceptance work.
+Implemented locally on 22 November 2026. Hosted Preview acceptance and the
+[Production cutover](migrations/production-cutover-2026-11-23.md) completed on
+23 November: Vercel/Supabase serves Production, real Slack replies work and
+recurring recovery is active. Fly remains stopped. The verification counts
+below describe the original local durable-state implementation; the cutover
+record is authoritative for hosted status. Stage 1's Production RAG adds no new job
+queue or confirmation path; its native model/cache acceptance is tracked in
+[property documents](property-documents.md).
 
 ## Confirmations
 
@@ -82,7 +85,7 @@ Vercel startup rejects a missing secret. Rotating it invalidates sessions and
 prevents old state payloads from being decrypted. Drain jobs first or handle
 them explicitly before rotation; do not silently rotate during a deployment.
 
-Apply both versioned migrations before starting the app. They keep state in
+Apply the versioned migrations for the intended application revision before starting it. They keep state in
 the private `staycrew` schema, enable RLS, grant only the backend group access,
 and deny Data API roles. See [the PostgreSQL guide](postgresql.md).
 

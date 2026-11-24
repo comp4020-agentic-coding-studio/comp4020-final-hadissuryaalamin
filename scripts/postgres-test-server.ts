@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { PostgresDatabase } from "../src/db/postgres.ts";
 
-export const POSTGRES_TEST_IMAGE = "postgres:17@sha256:223efeb196329b55b3b9a13db144956411dbc18e727e59f681c3e0aede6475cf";
+export const POSTGRES_TEST_IMAGE = "pgvector/pgvector:0.8.2-pg17-trixie@sha256:5c97c57367a485a8e99389548db67d441ab1a878f5492c3df04989f34ecf3c75";
 
 /** Real PostgreSQL, loopback only, tmpfs storage, no persistent Docker volume. */
 export async function startPostgresTestServer() {

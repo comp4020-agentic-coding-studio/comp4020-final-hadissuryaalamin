@@ -24,6 +24,14 @@ import { runAssistant } from "../../src/assistant/client.ts";
 import { startReplayServer } from "../../evals/replay.ts";
 import { GOLDEN_SET } from "../../evals/golden.ts";
 import { runEvals } from "../../evals/run_evals.ts";
+import { ingestManifest } from "../../scripts/ingest-documents.ts";
+import { ingestDocument } from "../../src/rag/documents.ts";
+import { chunkDocument, embed, EMBEDDING_ID, EMBEDDING_REVISION } from "../../src/rag/embeddings.ts";
+import { MAX_CHUNKS, MIN_SIMILARITY, searchManuals } from "../../src/rag/search.ts";
+import { RETRIEVAL_CASES, SOP_DOCUMENTS } from "../../evals/stage1/cases.ts";
+import { CALIBRATION_CONTROLS, INDONESIAN_RETRIEVAL_CASES } from "../../evals/stage1/multilingual.ts";
+import { MIN_RELEVANCE_LOGIT, RELEVANCE_ID } from "../../src/rag/relevance.ts";
+import { createHash, randomUUID } from "node:crypto";
 
 let owner: PostgresDatabase;
 let runtime: PostgresDatabase;
@@ -75,7 +83,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   for (const id of [1, 2, 3, 4]) await clearProposal(runtime, id);
-  await owner.query("TRUNCATE staycrew.slack_jobs");
+  await owner.query("TRUNCATE staycrew.slack_jobs, staycrew.doc_chunks");
   await owner.query(`TRUNCATE ${IMPORT_TABLES.map((table) => `staycrew.${table.name}`).join(", ")} RESTART IDENTITY CASCADE`);
   await importSqliteToPostgres({ source, manifest, target: owner });
 });
@@ -157,6 +165,185 @@ describe("PostgreSQL migration and read parity", () => {
   });
 });
 
+describe("Stage 1 property documents (real CPU embeddings and pgvector)", () => {
+  it("grounds an unscored cleaner in three active-period reviews", async () => {
+    const status = await runTool("get_my_status", { db: runtime, userId: 4, role: "cleaner" });
+    expect(status).toMatchObject({ score: null, active_review_count: 3, rank: "normal", picks: [], slots_remaining: 0 });
+    const board = await runTool("get_leaderboard", { db: runtime, userId: 1, role: "admin" }) as { username: string; active_review_count: number }[];
+    expect(board.find((row) => row.username === "alice")?.active_review_count).toBe(5);
+    expect(board.find((row) => row.username === "carol")?.active_review_count).toBe(3);
+  });
+
+  it("measures retrieval hits and denials on the separate Stage 1 set", async () => {
+    const started = performance.now();
+    const ingested = await ingestManifest(owner, resolve("documents/cleaner-sops/manifest.json"));
+    const ingestionMs = Math.round(performance.now() - started);
+    expect(ingested).toBeGreaterThan(4);
+    const results = [];
+    const cases = [
+      ...RETRIEVAL_CASES.map((test) => ({ ...test, language: "en" })),
+      ...INDONESIAN_RETRIEVAL_CASES.map((test) => ({ ...test, language: "id" })),
+      ...CALIBRATION_CONTROLS.map((query, index) => ({ id: `calibration-${index}`, userId: 2,
+        role: "cleaner" as const, query, status: "no_matches", language: index < 3 ? "en" : "id" })),
+    ];
+    for (const test of cases) {
+      const before = performance.now();
+      const result = await searchManuals({ db: runtime, userId: test.userId, role: test.role },
+        { query: test.query, ...("propertyId" in test ? { property_id: test.propertyId } : {}) });
+      const passed = "source" in test
+        ? result.status === "ok" && result.chunks.some((chunk) => chunk.source === test.source && chunk.chunk_text.includes(test.fact))
+        : result.status === test.status && result.chunks.length === 0;
+      results.push({ id: test.id, language: test.language, kind: "source" in test ? "retrieval" : "control", passed, status: result.status,
+        latencyMs: Math.round(performance.now() - before),
+        matches: result.chunks.map((chunk) => ({ source: chunk.source, chunk_index: chunk.chunk_index, similarity: chunk.similarity, relevance: chunk.relevance })) });
+      expect(result.chunks.every((chunk) => chunk.property_id === ("propertyId" in test ? test.propertyId : null)
+        && chunk.scope === ("propertyId" in test ? "property" : "general") && chunk.fictional)).toBe(true);
+      expect(result.chunks.length).toBeLessThanOrEqual(MAX_CHUNKS);
+    }
+    const documents = SOP_DOCUMENTS.map((document) => document.file);
+    const report = {
+      generatedAt: new Date().toISOString(), mode: "real-cpu-retrieval", database: "isolated-local-pgvector", synthetic: true,
+      corpus: "general-cleaner-sop-drafts-v1", scope: "general", languages: ["en", "id"], sourceDocuments: documents.length,
+      embeddingModel: EMBEDDING_ID, revision: EMBEDDING_REVISION,
+      relevanceModel: RELEVANCE_ID, minRelevanceLogit: MIN_RELEVANCE_LOGIT,
+      pgvector: (await owner.query("SELECT extversion FROM pg_extension WHERE extname = 'vector'")).rows[0].extversion,
+      maxChunks: MAX_CHUNKS, minSimilarity: MIN_SIMILARITY, chunks: ingested, ingestionMs,
+      documentHashes: Object.fromEntries(documents.map((file) => [file, createHash("sha256").update(readFileSync(resolve("documents/cleaner-sops", file))).digest("hex")])),
+      retrievalHits: results.filter((row) => row.kind === "retrieval" && row.passed).length,
+      retrievalQuestions: results.filter((row) => row.kind === "retrieval").length,
+      passed: results.filter((row) => row.passed).length, total: results.length,
+      answerModelEvaluated: false, paidApiCalls: 0, results,
+    };
+    mkdirSync("data/evals", { recursive: true });
+    const reportPath = resolve(`data/evals/stage1-retrieval-${randomUUID()}.json`);
+    writeFileSync(reportPath, JSON.stringify(report, null, 2) + "\n");
+    // Keep one local learning artifact with the rebuilt vectors; never export Production data.
+    const rebuilt = (await owner.query(`SELECT source, fictional, document_hash, chunk_index,
+      chunk_text, embedding_model, embedding::text FROM staycrew.doc_chunks WHERE property_id IS NULL ORDER BY id`)).rows;
+    const artifactPath = resolve(`data/evals/sop-embeddings-${randomUUID()}.json`);
+    writeFileSync(artifactPath, JSON.stringify({ model: EMBEDDING_ID, scope: "general", synthetic: true,
+      chunks: rebuilt.map((row) => ({ ...row, embedding: JSON.parse(row.embedding) })) }, null, 2) + "\n");
+    console.log(`Rebuilt SOP embeddings: ${artifactPath}`);
+    console.log(`Stage 1 retrieval report: ${reportPath}`);
+    expect(results.filter((row) => !row.passed)).toEqual([]);
+  }, 120_000);
+
+  it("atomically replaces a source, retains provenance, and denies runtime document writes", async () => {
+    const document = { scope: "property" as const, propertyId: 1, source: "Replacement fixture", fictional: true, text: "Fictional example. The spare linen is in a silver box." };
+    await ingestDocument(owner, document);
+    await ingestDocument(owner, document);
+    const rows = (await owner.query("SELECT * FROM staycrew.doc_chunks WHERE property_id = 1")).rows;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ source: document.source, fictional: true, chunk_index: 0, embedding_model: EMBEDDING_ID, document_hash: createHash("sha256").update(document.text).digest("hex") });
+    await expect(ingestDocument(runtime, document)).rejects.toMatchObject({ code: "42501" });
+    await expect(runtime.query("DELETE FROM staycrew.doc_chunks")).rejects.toMatchObject({ code: "42501" });
+    // Force an insertion failure after DELETE to verify the old source survives rollback.
+    await owner.query(`ALTER TABLE staycrew.doc_chunks ADD CONSTRAINT fixture_reject CHECK (chunk_text NOT LIKE '%REJECT%')`);
+    try {
+      await expect(ingestDocument(owner, { ...document, text: "Fictional example REJECT." })).rejects.toMatchObject({ code: "23514" });
+      expect((await owner.query("SELECT chunk_text FROM staycrew.doc_chunks")).rows).toEqual([{ chunk_text: document.text }]);
+    } finally { await owner.query("ALTER TABLE staycrew.doc_chunks DROP CONSTRAINT fixture_reject"); }
+  }, 30_000);
+
+  it("revokes access on release and ignores a forged model role", async () => {
+    await ingestDocument(owner, { scope: "general", source: "General scope fixture", fictional: true,
+      text: "Fictional example. Use separate cloths for bathrooms and kitchens." });
+    await ingestDocument(owner, { scope: "property" as const, propertyId: 1, source: "Scope fixture", fictional: true, text: "Fictional example. Spare linen is in the blue cupboard." });
+    const question = { property_id: 1, query: "Where is the spare linen?", role: "admin" };
+    expect((await searchManuals({ db: runtime, userId: 2, role: "cleaner" }, question)).status).toBe("ok");
+    await repo.releaseProperty(2, 1);
+    expect((await searchManuals({ db: runtime, userId: 2, role: "cleaner" }, question)).status).toBe("forbidden");
+    expect((await searchManuals({ db: runtime, userId: 2, role: "admin" }, question)).status).toBe("forbidden");
+    expect((await searchManuals({ db: runtime, userId: 999, role: "admin" }, question)).status).toBe("forbidden");
+    expect((await searchManuals({ db: runtime, userId: 1, role: "admin" }, { property_id: 1.5, query: "linen" })).status).toBe("invalid_input");
+    const general = await searchManuals({ db: runtime, userId: 2, role: "cleaner" }, { query: "Can I use the same cloth in the bathroom and kitchen?" });
+    expect(general.status).toBe("ok");
+    expect(general.chunks.every((chunk) => chunk.property_id === null && chunk.scope === "general")).toBe(true);
+  }, 30_000);
+
+  it("separates general and private sources with the same label and permits zero-claim staff", async () => {
+    const common = { source: "Shared source label", fictional: true };
+    await ingestDocument(owner, { ...common, scope: "general", text: "Fictional example. Spare linen is in the general training cupboard." });
+    await ingestDocument(owner, { ...common, scope: "property", propertyId: 1, text: "Fictional example. Spare linen is in the private silver box." });
+    const query = "Where is the spare linen?";
+    for (const actor of [{ userId: 1, role: "admin" as const }, { userId: 4, role: "cleaner" as const }]) {
+      const result = await runTool("search_manuals", { db: runtime, ...actor }, { query });
+      expect(result).toMatchObject({ status: "ok", chunks: [expect.objectContaining({ property_id: null, scope: "general" })] });
+      expect(JSON.stringify(result)).not.toContain("silver box");
+    }
+    const privateResult = await searchManuals({ db: runtime, userId: 2, role: "cleaner" }, { property_id: 1, query });
+    expect(privateResult.status).toBe("ok");
+    expect(privateResult.chunks.every((chunk) => chunk.scope === "property" && chunk.property_id === 1)).toBe(true);
+    expect(JSON.stringify(privateResult)).not.toContain("general training cupboard");
+    const denied = await searchManuals({ db: runtime, userId: 4, role: "admin" }, { property_id: 1, scope: "general", query });
+    expect(denied.status).toBe("forbidden"); expect(denied.chunks).toEqual([]);
+  }, 30_000);
+
+  it("serializes general-source replacement, rejects NULL duplicates and rolls back failures", async () => {
+    const document = { scope: "general" as const, source: "General replacement fixture", fictional: true,
+      text: "Fictional example. Report lost items to the Admin." };
+    const otherOwner = new PostgresDatabase(process.env.POSTGRES_TEST_URL!);
+    try { await Promise.all([ingestDocument(owner, document), ingestDocument(otherOwner, document)]); }
+    finally { await otherOwner.close(); }
+    const before = (await owner.query("SELECT chunk_text FROM staycrew.doc_chunks WHERE property_id IS NULL")).rows;
+    expect(before).toEqual([{ chunk_text: document.text }]);
+    await expect(owner.query(`INSERT INTO staycrew.doc_chunks
+      (property_id, source, fictional, document_hash, chunk_index, chunk_text, embedding_model, embedding)
+      SELECT property_id, source, fictional, document_hash, chunk_index, chunk_text, embedding_model, embedding
+      FROM staycrew.doc_chunks WHERE property_id IS NULL LIMIT 1`)).rejects.toMatchObject({ code: "23505" });
+    await expect(ingestDocument(runtime, document)).rejects.toMatchObject({ code: "42501" });
+    await owner.query("ALTER TABLE staycrew.doc_chunks ADD CONSTRAINT general_reject CHECK (chunk_text NOT LIKE '%REJECT%')");
+    try {
+      await expect(ingestDocument(owner, { ...document, text: "Fictional example REJECT." })).rejects.toMatchObject({ code: "23514" });
+      expect((await owner.query("SELECT chunk_text FROM staycrew.doc_chunks WHERE property_id IS NULL")).rows).toEqual(before);
+    } finally { await owner.query("ALTER TABLE staycrew.doc_chunks DROP CONSTRAINT general_reject"); }
+  }, 30_000);
+
+  it("denies API readers, enforces model identity and validates manifest mappings", async () => {
+    await ingestManifest(owner, resolve("documents/cleaner-sops/manifest.json"));
+    const entry = { scope: "property", propertyId: 1, propertyName: "Unit 1", source: "Manifest validation", fictional: true, file: resolve("documents/cleaner-sops/regular-cleaning.md") };
+    const invalidManifest = join(directory, "invalid-document-manifest.json");
+    writeFileSync(invalidManifest, JSON.stringify([entry, entry]));
+    await expect(ingestManifest(owner, invalidManifest)).rejects.toThrow("Duplicate document scope/source");
+    writeFileSync(invalidManifest, JSON.stringify([{ ...entry, source: " " }]));
+    await expect(ingestManifest(owner, invalidManifest)).rejects.toThrow("Invalid document manifest");
+    for (const invalid of [{ ...entry, scope: "general" }, { ...entry, scope: undefined }]) {
+      writeFileSync(invalidManifest, JSON.stringify([invalid]));
+      await expect(ingestManifest(owner, invalidManifest)).rejects.toThrow("Invalid document manifest");
+    }
+    expect((await owner.query("SELECT count(*) AS count FROM staycrew.doc_chunks WHERE source = $1", [entry.source])).rows[0].count).toBe(0);
+    for (const role of ["anon", "authenticated", "service_role"]) {
+      await expect(owner.transaction(async (client) => {
+        await client.query(`SET LOCAL ROLE ${role}`);
+        await client.query("SELECT * FROM staycrew.doc_chunks");
+      })).rejects.toMatchObject({ code: "42501" });
+    }
+    await owner.query("UPDATE staycrew.doc_chunks SET embedding_model = 'different-model'");
+    expect((await searchManuals({ db: runtime, userId: 2, role: "cleaner" }, { query: "How should I report damage?" })).status).toBe("no_matches");
+    await owner.query("UPDATE staycrew.properties SET name = 'Different property' WHERE id = 1");
+    writeFileSync(invalidManifest, JSON.stringify([entry]));
+    await expect(ingestManifest(owner, invalidManifest)).rejects.toThrow("ID/name");
+    await expect(ingestDocument(owner, { scope: "property" as const, propertyId: 999, source: "missing", fictional: true, text: "Fictional example." })).rejects.toThrow("does not exist");
+    await expect(ingestDocument(owner, { scope: "property" as const, propertyId: 1, source: "empty", fictional: true, text: " " })).rejects.toThrow("Invalid");
+    // A partial rollout or a failed model/database lookup must fail closed.
+    await owner.query("ALTER TABLE staycrew.doc_chunks RENAME TO unavailable_fixture");
+    try {
+      expect((await searchManuals({ db: runtime, userId: 1, role: "admin" }, { property_id: 1, query: "Where is the linen?" })).status).toBe("unavailable");
+    } finally { await owner.query("ALTER TABLE staycrew.unavailable_fixture RENAME TO doc_chunks"); }
+  }, 30_000);
+
+  it("chunks by actual model tokens and produces repeatable normalized embeddings", async () => {
+    const text = "Fictional example. Spare linen is beside the laundry sink. ".repeat(70);
+    const chunks = await chunkDocument(text);
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const chunk of chunks) expect((await embed(chunk, "passage")).length).toBe(384);
+    const first = await embed("Where is the linen?", "query");
+    const second = await embed("Where is the linen?", "query");
+    expect(first).toEqual(second);
+    expect(Math.hypot(...first)).toBeCloseTo(1, 5);
+  }, 30_000);
+});
+
 describe("database access boundaries and constraints", () => {
   it("denies Data API roles even when they can bypass RLS", async () => {
     for (const role of ["anon", "authenticated", "service_role"]) {
@@ -168,7 +355,7 @@ describe("database access boundaries and constraints", () => {
   });
   it("enables RLS on every table and gives non-backend readers no rows", async () => {
     const tables = (await owner.query("SELECT relrowsecurity FROM pg_class WHERE relnamespace = 'staycrew'::regnamespace AND relkind = 'r'")).rows;
-    expect(tables).toHaveLength(8);
+    expect(tables).toHaveLength(9);
     expect(tables.every((row) => row.relrowsecurity)).toBe(true);
     await owner.transaction(async (client) => {
       await client.query("GRANT USAGE ON SCHEMA staycrew TO staycrew_probe; GRANT SELECT ON staycrew.users TO staycrew_probe");

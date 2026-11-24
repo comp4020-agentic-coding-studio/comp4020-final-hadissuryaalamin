@@ -1,0 +1,116 @@
+{
+  "model": "Xenova/multilingual-e5-small@761b726dd34fb83930e26aab4e9ac3899aa1fa78:q8:mean:normalized:e5-query-passage-v1",
+  "chunks": 31,
+  "positives": [
+    {
+      "id": "regular-cleaning",
+      "expectedScore": 0.8808713784403297,
+      "rank": 1,
+      "topScore": 0.8808713784403297
+    },
+    {
+      "id": "lost-property",
+      "expectedScore": 0.8576524424378931,
+      "rank": 1,
+      "topScore": 0.8576524424378931
+    },
+    {
+      "id": "damage-report",
+      "expectedScore": 0.880984424635719,
+      "rank": 1,
+      "topScore": 0.880984424635719
+    },
+    {
+      "id": "delayed-access",
+      "expectedScore": 0.8682160623722266,
+      "rank": 1,
+      "topScore": 0.8682160623722266
+    },
+    {
+      "id": "preferred-property",
+      "expectedScore": 0.8869830239167357,
+      "rank": 1,
+      "topScore": 0.8869830239167357
+    },
+    {
+      "id": "invoice-details",
+      "expectedScore": 0.8725217092806677,
+      "rank": 1,
+      "topScore": 0.8725217092806677
+    },
+    {
+      "id": "cloth-separation",
+      "expectedScore": 0.8639885947529332,
+      "rank": 1,
+      "topScore": 0.8639885947529332
+    },
+    {
+      "id": "id-regular-cleaning",
+      "expectedScore": 0.8159709567822797,
+      "rank": 1,
+      "topScore": 0.8159709567822797
+    },
+    {
+      "id": "id-lost-property",
+      "expectedScore": 0.7727838690194697,
+      "rank": 1,
+      "topScore": 0.7727838690194697
+    },
+    {
+      "id": "id-damage-report",
+      "expectedScore": 0.8334212799853535,
+      "rank": 1,
+      "topScore": 0.8334212799853535
+    },
+    {
+      "id": "id-delayed-access",
+      "expectedScore": 0.8099642206089236,
+      "rank": 1,
+      "topScore": 0.8099642206089236
+    },
+    {
+      "id": "id-preferred-property",
+      "expectedScore": 0.8157952502494152,
+      "rank": 1,
+      "topScore": 0.8157952502494152
+    },
+    {
+      "id": "id-invoice-details",
+      "expectedScore": 0.8132868700031597,
+      "rank": 2,
+      "topScore": 0.8147125208540498
+    },
+    {
+      "id": "id-cloth-separation",
+      "expectedScore": 0.7877965735588366,
+      "rank": 2,
+      "topScore": 0.7979987635669361
+    }
+  ],
+  "controls": [
+    {
+      "query": "How are stars formed inside distant galaxies?",
+      "maxSimilarity": 0.7743315587913485
+    },
+    {
+      "query": "Explain how to calculate the square root of a number.",
+      "maxSimilarity": 0.8283325615455336
+    },
+    {
+      "query": "Who won the football world championship?",
+      "maxSimilarity": 0.72036269071729
+    },
+    {
+      "query": "Bagaimana bintang terbentuk di galaksi yang jauh?",
+      "maxSimilarity": 0.69702867366578
+    },
+    {
+      "query": "Jelaskan cara menghitung akar kuadrat sebuah bilangan.",
+      "maxSimilarity": 0.7974836549443434
+    },
+    {
+      "query": "Siapa pemenang kejuaraan dunia sepak bola?",
+      "maxSimilarity": 0.699669581547814
+    }
+  ]
+}

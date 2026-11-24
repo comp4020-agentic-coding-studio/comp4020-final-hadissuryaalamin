@@ -1,0 +1,8 @@
+[
+  { "scope": "general", "source": "Regular Cleaning SOP", "fictional": true, "file": "regular-cleaning.md" },
+  { "scope": "general", "source": "Lost and Found SOP", "fictional": true, "file": "lost-and-found.md" },
+  { "scope": "general", "source": "Broken Items and Damage Reporting SOP", "fictional": true, "file": "broken-items-and-damage-reporting.md" },
+  { "scope": "general", "source": "Delayed Access SOP", "fictional": true, "file": "delayed-access.md" },
+  { "scope": "general", "source": "Choosing Preferred Properties SOP", "fictional": true, "file": "choosing-preferred-properties.md" },
+  { "scope": "general", "source": "Creating an Invoice SOP", "fictional": true, "file": "creating-an-invoice.md" }
+]

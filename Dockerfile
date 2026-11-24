@@ -17,9 +17,11 @@
 # nothing: the source *is* what runs, same as `pnpm check` already proves
 # locally. So the runtime stage copies `src/` straight in and runs it with
 # plain `node`.
-FROM node:24-alpine AS deps
-RUN apk add --no-cache python3 make g++
+FROM node:24-bookworm-slim AS deps
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
+ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
 # pnpm-workspace.yaml's `allowBuilds` (better-sqlite3, esbuild) is what lets
 # this install run its native build step non-interactively — no
 # `pnpm approve-builds` needed, it's already declared in the committed config.
@@ -29,7 +31,9 @@ COPY scripts/prepare.ts ./scripts/prepare.ts
 RUN corepack enable \
     && pnpm install --prod --frozen-lockfile
 
-FROM node:24-alpine AS runtime
+FROM node:24-bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production
 # The only writable, persistent storage is the /data Fly volume (fly.toml's
@@ -37,6 +41,7 @@ ENV NODE_ENV=production
 # app.db, so this is what lands the SQLite file on the volume instead of an
 # ephemeral path.
 ENV DATA_DIR=/data
+ENV RAG_MODEL_CACHE=/data/models
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY src ./src

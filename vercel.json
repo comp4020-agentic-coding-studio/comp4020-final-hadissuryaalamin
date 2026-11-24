@@ -3,6 +3,7 @@
   "framework": "fastify",
   "fluid": true,
   "regions": ["syd1"],
+  "installCommand": "ONNXRUNTIME_NODE_INSTALL_CUDA=skip pnpm install --frozen-lockfile",
   "git": {
     "deploymentEnabled": {
       "main": false

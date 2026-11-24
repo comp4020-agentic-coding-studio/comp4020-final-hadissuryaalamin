@@ -39,6 +39,10 @@
       .msg.assistant.error .text { color: var(--danger); background: var(--danger-soft); border-color: var(--danger-border); }
       .msg.pending .text { color: var(--text-muted); font-style: italic; }
       .text { font-size: 0.95rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-body); }
+      .manual-sources { margin-top: 0.75rem; padding-top: 0.6rem; border-top: 1px solid var(--border); white-space: normal; font-size: 0.85rem; }
+      .manual-sources summary { cursor: pointer; color: var(--green-800); font-weight: 600; }
+      .manual-reference { margin: 0.75rem 0 0.3rem; font-weight: 600; }
+      .manual-sources blockquote { margin: 0 0 0.75rem; padding-left: 0.75rem; border-left: 2px solid var(--border); white-space: pre-wrap; color: var(--text-muted); }
 
       .chat-empty { margin: auto 0; text-align: center; padding: 2rem 0; display: grid; justify-items: center; gap: 0.5rem; }
       .chat-empty .bot { width: 3.5rem; height: 3.5rem; border-radius: 1rem; background: var(--green-50); color: var(--green-800); }
@@ -236,13 +240,29 @@
 
       let myName = "you";
 
-      function addMessage(text, kind) {
+      function addMessage(text, kind, sources = []) {
         chatEmpty.remove();
         const row = document.createElement("div");
         row.className = "msg " + kind;
         const body = document.createElement("div");
         body.className = "text";
         body.textContent = text;
+        if (kind === "assistant" && sources.length) {
+          const details = document.createElement("details");
+          details.className = "manual-sources";
+          const summary = document.createElement("summary");
+          summary.textContent = `View sources (${sources.length})`;
+          details.append(summary);
+          for (const source of sources) {
+            const reference = document.createElement("p");
+            reference.className = "manual-reference";
+            reference.textContent = source.source;
+            const excerpt = document.createElement("blockquote");
+            excerpt.textContent = source.chunk_text.replace(/^#{1,6}\s+/, "");
+            details.append(reference, excerpt);
+          }
+          body.append(details);
+        }
         if (kind.startsWith("user")) {
           row.append(body);
           row.insertAdjacentHTML("beforeend", avatar(myName, { me: true }));
@@ -324,7 +344,7 @@
             return;
           }
           const body = await res.json();
-          addMessage(body.reply ?? "", "assistant");
+          addMessage(body.reply ?? "", "assistant", body.sources ?? []);
           const sentText = file ? `${message}\n[attached ${file.name}]` : message;
           history.push({ role: "user", text: sentText.slice(0, 4000) }, { role: "assistant", text: (body.reply ?? "").slice(0, 4000) });
           if (file) clearAttachment();

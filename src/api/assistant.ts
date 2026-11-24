@@ -9,6 +9,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { requireAuth } from "../auth/index.ts";
 import { runAssistant, type HistoryTurn } from "../assistant/client.ts";
 import type { CleanerRow } from "../db/types.ts";
+import { searchManuals } from "../rag/search.ts";
+import type { ManualAnswerSource } from "../rag/answers.ts";
 
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_FILE_CONTENT_LENGTH = 262144;
@@ -35,6 +37,14 @@ export default async function assistantRoutes(
 ): Promise<void> {
   const { db } = opts;
   const authed = { preHandler: requireAuth };
+
+  // Source inspection uses the same authenticated scope, without a paid answer-model call.
+  app.post("/api/assistant/sources", authed, async (request, reply) => {
+    const result = await searchManuals({ db, userId: request.session!.user_id, role: request.session!.role },
+      request.body as Record<string, unknown> | undefined);
+    const status = result.status === "forbidden" ? 403 : result.status === "invalid_input" ? 400 : result.status === "unavailable" ? 503 : 200;
+    return reply.code(status).send(result);
+  });
 
   app.post(
     "/api/assistant",
@@ -76,10 +86,10 @@ export default async function assistantRoutes(
       const role = cleaner ? "cleaner" : "admin";
 
       try {
-        const text = history
-          ? await runAssistant(message, { db, role, userId, attachedFile }, history)
-          : await runAssistant(message, { db, role, userId, attachedFile });
-        return reply.send({ reply: text });
+        let sources: ManualAnswerSource[] = [];
+        const text = await runAssistant(message, { db, role, userId, attachedFile }, history,
+          (cited) => { sources = cited; });
+        return reply.send(sources.length ? { reply: text, sources } : { reply: text });
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);
         return reply.code(502).send({ error: errorMessage });

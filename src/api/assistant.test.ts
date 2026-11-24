@@ -135,7 +135,7 @@ describe("POST /api/assistant", () => {
       db,
       role: "cleaner",
       userId: cleanerId,
-    });
+    }, undefined, expect.any(Function));
   });
 
   it("200s with { reply } on success, scoped to role admin (no cleaner row)", async () => {
@@ -156,7 +156,7 @@ describe("POST /api/assistant", () => {
       db,
       role: "admin",
       userId: adminId,
-    });
+    }, undefined, expect.any(Function));
   });
 
   it("passes a valid file field through to runAssistant as ctx.attachedFile", async () => {
@@ -180,7 +180,7 @@ describe("POST /api/assistant", () => {
       role: "admin",
       userId: adminId,
       attachedFile: { name: "cleaners.csv", content: "username,password\nalice,pw1\n" },
-    });
+    }, undefined, expect.any(Function));
   });
 
   it("400s a file with non-string name or content", async () => {
@@ -231,7 +231,7 @@ describe("POST /api/assistant", () => {
       db,
       role: "cleaner",
       userId: cleanerId,
-    });
+    }, undefined, expect.any(Function));
     const ctxArg = vi.mocked(runAssistant).mock.calls[0][1];
     expect(ctxArg.attachedFile).toBeUndefined();
   });
@@ -251,6 +251,22 @@ describe("POST /api/assistant", () => {
     expect(res.statusCode).toBe(502);
     expect(res.json()).toEqual({ error: "Could not reach the assistant right now." });
   });
+});
+
+it("returns cited source metadata separately from the web reply", async () => {
+  const db = createConnection(":memory:");
+  const app = buildApp(db);
+  const userId = insertCleaner(db, "source-reader");
+  const sources = [{ id: 7, source: "Lost and Found SOP", fictional: true, chunk_text: "Notify the Admin promptly." }];
+  vi.mocked(runAssistant).mockImplementationOnce(async (_message, _ctx, _history, onSources) => {
+    onSources?.(sources);
+    return "Notify the Admin.";
+  });
+  try {
+    const res = await app.inject({ method: "POST", url: "/api/assistant", headers: { cookie: cookieHeader(userId, "cleaner") }, payload: { message: "I found a wallet." } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ reply: "Notify the Admin.", sources });
+  } finally { await app.close(); db.close(); }
 });
 
 describe("POST /api/assistant — history", () => {
