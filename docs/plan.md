@@ -194,6 +194,21 @@ package. No database/ingestion changes or paid calls were made.
 
 ## 2. Agent on LangGraph (week 2, first half)
 
+**Dependency checkpoint, 25 November 2026:** [ADR 0010](decisions/0010-langgraph-orchestration.md)
+records pinned LangGraph/Core/Zod dependencies and the request-scoped graph
+design. TypeScript, 342 unit tests, 19 isolated SQLite HTTP/WebSocket contracts,
+native Node ESM graph invocation and an offline frozen install pass. The
+application still uses the Stage 1 loop; graph integration, feature-flag
+selection and old/new behavior comparison remain unimplemented.
+
+**State/model-node checkpoint, 25 November 2026:** `src/assistant/graph.ts` now
+defines request-scoped state and a `call_model` node using the existing
+Anthropic SDK protocol. Six scripted node tests, TypeScript, 346 unit tests,
+19 isolated SQLite HTTP/WebSocket contracts and native Node/SDK loopback replay
+pass. The node captures tool requests without executing them. The application
+still uses Stage 1; tool/finalization nodes, bounded routing, usage/error
+integration, the feature flag and full behavior comparison remain pending.
+
 Before starting this stage, the owner requested the
 [Stage 1 Git checkpoint](checkpoints/stage1-rag-2026-11-25.md), identified by
 annotated tag `stage1-rag-2026-11-25`. The checkpoint records the shipped RAG
