@@ -153,6 +153,52 @@ full old/new comparisons remain future checkpoints. PostgreSQL and hosted
 acceptance were not rerun. No paid evaluation, Slack delivery, push, deployment
 or Production change was made.
 
+## Tool-node checkpoint
+
+Implemented locally on 25 November 2026:
+
+- `AssistantState.manualSearches` retains raw retrieval results for later
+  citation/source validation. `createRunToolsNode` runs existing `runTool`
+  calls, appends native Anthropic `tool_result` blocks in request order, and
+  clears consumed tool calls. Empty tool lists leave messages unchanged.
+- The factory requires the backend's proposal ID captured at request start
+  (`string | null`) and copies the trusted context before graph execution.
+  Missing IDs fail closed to null at runtime. It never derives identity, role,
+  attached file or proposal version from graph messages, evidence or tool input,
+  and never refreshes the proposal snapshot between tool rounds. A new user
+  message must receive a newly captured context from the future wrapper.
+- Calls retain Stage 1's `Promise.all` execution and per-tool error results.
+  Results remain ordered even when one call is forbidden or unknown. Existing
+  business-tool role/input validation and proposal storage are reused unchanged.
+- Search results retain exact source/chunk/fictional metadata in state. The
+  model-facing result omits section ordinals and supplies exact citation strings,
+  matching Stage 1. Denied, unavailable, invalid and empty searches retain their
+  status and empty evidence. The existing query-only tool rejects property
+  filters before retrieval. This node does not validate final answers or return
+  source-panel metadata; that remains the next checkpoint.
+
+Nine new tool-node tests use a fresh synthetic in-memory SQLite fixture per
+case and mock only retrieval. They verify captured caller isolation, role
+denial with independent tool results, SOP evidence formatting/accumulation,
+denied/empty/unavailable retrieval, property-filter rejection, no-op execution,
+same-request proposal refusal, later confirmation with a fresh proposal ID,
+and rejection of replacement proposal IDs supplied in model data.
+
+TypeScript, all **355 unit tests**, and all **19 HTTP/WebSocket contracts** pass.
+A native Node check also runs the real Anthropic SDK against the loopback
+scripted replay server: first model response, real `get_my_status` fixture tool,
+second model response. The status remains Alice's, picks remain unchanged and
+the model-call count is two. All local replay/HTTP servers are stopped afterward.
+No paid provider call or real Slack delivery is made.
+
+These tests verify server-side execution/version guards, not a live model's
+interpretation of explicit confirmation or resistance to document instructions.
+Real PostgreSQL retrieval/transactions and hosted acceptance were not rerun.
+The application still uses Stage 1; finalization, bounded conditional routing,
+usage/error integration, feature-flag selection and full old/new comparisons
+remain pending. No database schema or existing runtime was changed, and no
+push, deployment or Production mutation was made.
+
 ## References
 
 Checked on 25 November 2026:

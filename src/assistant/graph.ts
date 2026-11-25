@@ -1,8 +1,9 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import type { MessageParam, ToolUseBlock } from "@anthropic-ai/sdk/resources/messages";
+import type { MessageParam, ToolResultBlockParam, ToolUseBlock } from "@anthropic-ai/sdk/resources/messages";
 import { StateSchema, type GraphNode } from "@langchain/langgraph";
 import * as z from "zod";
-import type { ToolSchema } from "./tools.ts";
+import { runTool, type RunToolContext, type ToolSchema } from "./tools.ts";
+import type { ManualSearchResult } from "../rag/search.ts";
 
 // SDK values are internal; z.custom supplies types, not a replacement input validator.
 export const AssistantState = new StateSchema({
@@ -10,6 +11,7 @@ export const AssistantState = new StateSchema({
   modelCalls: z.number().default(0),
   lastText: z.string().default(""),
   toolCalls: z.array(z.custom<ToolUseBlock>()).default(() => []),
+  manualSearches: z.array(z.custom<ManualSearchResult>()).default(() => []),
   totalInputTokens: z.number().default(0),
   totalOutputTokens: z.number().default(0),
 });
@@ -42,6 +44,43 @@ export function createCallModelNode(
       toolCalls,
       // Stage 1 appends assistant content only when a tool-result turn must follow.
       ...(toolCalls.length ? { messages: [...state.messages, { role: "assistant" as const, content: response.content }] } : {}),
+    };
+  };
+}
+
+/** Bind the authenticated context and proposal snapshot before any model/tool node runs. */
+export function createRunToolsNode(
+  ctx: RunToolContext & { pendingProposalId: string | null },
+): GraphNode<typeof AssistantState> {
+  const toolContext = { ...ctx, pendingProposalId: ctx.pendingProposalId ?? null };
+  return async (state) => {
+    if (!state.toolCalls.length) return {};
+    const manualSearches: ManualSearchResult[] = [];
+    const results = await Promise.all(state.toolCalls.map(async (block): Promise<ToolResultBlockParam> => {
+      try {
+        const result = await runTool(block.name, toolContext, block.input as Record<string, unknown> | undefined);
+        let evidence = result;
+        if (block.name === "search_manuals") {
+          const search = result as ManualSearchResult;
+          manualSearches.push(search);
+          // Match Stage 1: expose exact citation IDs while retaining raw chunks for final validation.
+          evidence = { ...search, chunks: search.chunks.map(({ chunk_index: _index, ...chunk }) => ({
+            ...chunk, citation: `From: ${chunk.source} [chunk ${chunk.id}]`,
+          })) };
+        }
+        return { type: "tool_result", tool_use_id: block.id, content: JSON.stringify(evidence) };
+      } catch (error) {
+        return {
+          type: "tool_result", tool_use_id: block.id, is_error: true,
+          content: error instanceof Error ? error.message : String(error),
+        };
+      }
+    }));
+
+    return {
+      messages: [...state.messages, { role: "user" as const, content: results }],
+      manualSearches: [...state.manualSearches, ...manualSearches],
+      toolCalls: [],
     };
   };
 }

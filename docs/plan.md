@@ -209,6 +209,15 @@ pass. The node captures tool requests without executing them. The application
 still uses Stage 1; tool/finalization nodes, bounded routing, usage/error
 integration, the feature flag and full behavior comparison remain pending.
 
+**Tool-node checkpoint, 25 November 2026:** `createRunToolsNode` now delegates to
+the existing role-scoped dispatcher with a captured backend context/proposal
+version. It appends ordered tool results and raw SOP evidence while retaining
+Stage 1 citation formatting. Nine new synthetic tests, TypeScript, 355 unit
+tests, 19 isolated SQLite HTTP/WebSocket contracts and a native SDK/model/tool
+loopback replay pass. Finalization, bounded routing, usage/error integration,
+feature-flag selection and full comparison remain pending; web/Slack still use
+Stage 1. PostgreSQL/hosted behavior was not remeasured.
+
 Before starting this stage, the owner requested the
 [Stage 1 Git checkpoint](checkpoints/stage1-rag-2026-11-25.md), identified by
 annotated tag `stage1-rag-2026-11-25`. The checkpoint records the shipped RAG
