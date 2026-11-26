@@ -1,7 +1,9 @@
 # Stage 2 orchestration comparison — 26 November 2026
 
-Stage 2 is implemented and verified locally, with the Stage 1 loop as the
-default. Both implementations enter through `runAssistant` and share prompt
+This records Stage 2's local acceptance before the subsequent
+[Production release](../../docs/migrations/stage2-production-2026-11-26.md).
+The Stage 1 loop remains the checked-in default; Production explicitly selects
+LangGraph. Both implementations enter through `runAssistant` and share prompt
 assembly, SDK settings, proposal capture, business tools, retrieval, answer/source
 validation, usage persistence and local development diagnostics. Web and Slack
 interfaces are unchanged. See [ADR 0010](../../docs/decisions/0010-langgraph-orchestration.md).
@@ -89,3 +91,8 @@ does not prove every generated claim. Stage 1's original live report remains
 No hosted deployment or database mutation, old Fly restart, Preview permission
 change, Langfuse integration or paid evaluation was performed. A paid comparison
 requires a new approved scope and budget.
+
+The subsequent Production release uses the same assistant implementation, with
+390 unit tests per selector after the local-sandbox regression test was added.
+Its separate release record above documents activation and verification limits;
+it does not replace or overwrite these comparison reports.

@@ -1,6 +1,6 @@
 # 0010: Request-scoped LangGraph orchestration in TypeScript
 
-**Status:** implemented and verified locally; legacy remains the default; not deployed
+**Status:** implemented; LangGraph enabled in Production on 26 November 2026; legacy remains the checked-in default
 **Date:** 25 November 2026
 
 ## Context
@@ -336,6 +336,18 @@ observations are preserved. Langfuse, bookings and turnover features remain late
 stages. The old Fly machine and disabled Preview role were not touched.
 
 References for integration: [LangGraph internal state streaming](https://docs.langchain.com/oss/javascript/langgraph/streaming).
+
+## Production release — 26 November 2026
+
+After local acceptance, the owner explicitly requested the live release.
+Production now selects LangGraph through its backend environment and serves
+READY deployment `dpl_A7PHZPHKpV7aCpAHYhEDNPppd15Q`. The release includes
+emitted-JavaScript model/tool/finalization checks and 390 unit tests per selector.
+All 63 remote source hashes and the public alias mapping were verified. The
+[release record](../migrations/stage2-production-2026-11-26.md) identifies the
+source commit, rollback artifact and limits: no paid model re-evaluation,
+deployed-page fetch, real Slack delivery or database change was performed.
+Earlier checkpoint sections above describe their state at implementation time.
 
 ## References
 
