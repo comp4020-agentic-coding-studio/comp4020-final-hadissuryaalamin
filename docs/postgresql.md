@@ -27,8 +27,8 @@ binds only to loopback, and is removed afterward. Temporary credentials and
 JSON reports live under ignored `data/postgres-tests/`; credentials are never
 passed on process arguments.
 
-The suite runs all 28 golden-set messages on PostgreSQL and saves
-`data/evals/postgres-replay.json`. Replay uses scripted tool choices, not live
+The suite runs all 28 golden-set messages on PostgreSQL and saves a new
+`data/evals/postgres-replay-<implementation>-<uuid>.json`. Replay uses scripted tool choices, not live
 model accuracy. `pnpm check` still checks TypeScript, all unit tests, and the
 existing running-server contracts. See `evals/README.md` for disposable SQLite
 server settings. On Windows, use `pnpm.cmd` if PowerShell blocks `pnpm.ps1`.

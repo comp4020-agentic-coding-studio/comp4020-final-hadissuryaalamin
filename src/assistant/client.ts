@@ -124,6 +124,11 @@ export async function runAssistant(
     return "stubbed reply for tests";
   }
 
+  const orchestration = process.env.ASSISTANT_ORCHESTRATION ?? "legacy";
+  if (orchestration !== "legacy" && orchestration !== "langgraph") {
+    throw new Error("Invalid assistant orchestration configuration.");
+  }
+
   const client = new Anthropic({
     baseURL: process.env.ANTHROPIC_BASE_URL,
     apiKey: process.env.ANTHROPIC_AUTH_TOKEN,
@@ -157,9 +162,8 @@ export async function runAssistant(
   let lastText = "";
   let totalInputTokens = 0;
   let totalOutputTokens = 0;
-  const manualSearches: ManualSearchResult[] = [];
-  const finish = (text: string) => {
-    const reply = finishManualAnswer(text, manualSearches, onSources);
+  let manualSearches: ManualSearchResult[] = [];
+  const traceReply = (text: string, reply: string) => {
     if (process.env.RAG_LOCAL_DEBUG === "1" && process.env.NODE_ENV === "development") {
       try {
         appendFileSync("data/local-rag/assistant-trace.jsonl", JSON.stringify({
@@ -170,8 +174,27 @@ export async function runAssistant(
     }
     return reply;
   };
+  const finish = (text: string) => traceReply(text, finishManualAnswer(text, manualSearches, onSources));
 
   try {
+    if (orchestration === "langgraph") {
+      // Read completed state updates so a later failure still records prior model usage.
+      const { createAssistantGraph } = await import("./graph.ts");
+      const graph = createAssistantGraph(client, { model, system, tools },
+        { ...ctx, pendingProposalId: ctx.pendingProposalId ?? null }, onSources);
+      let reply = "";
+      let roundLimitReached = false;
+      for await (const state of await graph.stream({ messages }, { streamMode: "values" })) {
+        totalInputTokens = state.totalInputTokens;
+        totalOutputTokens = state.totalOutputTokens;
+        manualSearches = state.manualSearches;
+        lastText = state.lastText;
+        reply = state.reply;
+        roundLimitReached = state.roundLimitReached;
+      }
+      return traceReply(lastText || (roundLimitReached ? TOO_SLOW_TEXT : ""), reply);
+    }
+
     for (let round = 0; round < MAX_ROUND_TRIPS; round++) {
       const response = await client.messages.create({
         model,

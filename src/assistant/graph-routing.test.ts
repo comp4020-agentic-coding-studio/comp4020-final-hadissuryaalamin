@@ -44,6 +44,7 @@ beforeEach(() => {
   searchMock.mockReset();
   vi.stubEnv("SESSION_SECRET", "graph-routing-fixture-only");
   vi.stubEnv("ASSISTANT_TEST_STUB", "0");
+  vi.stubEnv("ASSISTANT_ORCHESTRATION", "legacy");
   vi.stubEnv("LANGSMITH_TRACING", "false");
   vi.stubEnv("LANGCHAIN_TRACING_V2", "false");
 });

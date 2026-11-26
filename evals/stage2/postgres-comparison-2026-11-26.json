@@ -1,0 +1,284 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-26T09:37:03.769Z",
+  "mode": "postgresql-scripted-comparison",
+  "evidence": "Two disposable loopback PostgreSQL databases; synthetic fixtures and scripted model protocol. NOT live answer accuracy or inference latency.",
+  "goldenSetSha256": "e786bcd3d6d2aea1014fcbaa2c0393cc558fdfe87945a03ba2c570da528e4eed",
+  "source": {
+    "commit": "c934958dfd069bbe20fcc47bb6df1de1194ef1b1",
+    "workingTreeDirty": true,
+    "inputSha256": {
+      "package.json": "1a78760665bbd54eab8264016effa4d6333d7ddb77aa212d054bb36d1d08d28a",
+      "pnpm-lock.yaml": "3901087a7f72f56ccaa30eb311d8b6eddbcd9f4e276ea885fbe5ac409c05778d",
+      "src/assistant/client.ts": "d94b60a7f2dc00a077e3bd3b4d5ef49312fd8d2c0ade7d102ee531b4e61abebe",
+      "src/assistant/graph.ts": "09399d8bac49dfaf50fbab47ccc42de13e0840e829b81cade38da6c0fee40fa8",
+      "src/assistant/limits.ts": "8edec61370ab0376f0e8d2cc19af574bebac6a99632d4e52ec178c22318cbb16",
+      "src/assistant/tools.ts": "133aeb82ae8755d0fba355dbe215e0f0c716010d4eb107e78ef75bf6d458b9e0",
+      "src/assistant/proposals.ts": "e3a3c265108469dda9f59f23909c449eaa5f6a0e121eadaf612062d86a0736f9",
+      "src/assistant/usage.ts": "5c2ab0f077ed3bd4efa1ac5b35be100a8ee9928bf26458fa7b2396f796473b25",
+      "src/rag/answers.ts": "b64056f030aba0e6ad49ae7bf7f1f4ee9eb2e7c4cc43d01919186dfd4bea8d52",
+      "src/rag/search.ts": "941b232dd183a235314d21557f0ee33c5c52c7c53a92ecb0d9e5da1986d67869",
+      "evals/fixtures.ts": "95fd13e423dc2e08e86081bf7d8988064bd11f89adec9c3741a639e7c4c7e0ec",
+      "evals/golden.ts": "d93309c7fda9cca8688c9502827ae13cb30e3225aea7476ab986bf952377e5d9",
+      "evals/replay.ts": "5fcaa383be413d3cb68987126bbec9bfa5bb0e20c3a74e64dd4209a445779be0",
+      "evals/run_evals.ts": "9d39718707545f3d05f5451d1fa94fece6476ab549332ffdb4fdbee4d43afa02",
+      "evals/stage2/run_comparison.ts": "ecbab0157c19afb1ee00ac1eea7ac2a0fa85fee86bf72f407d9baf21c945c071"
+    }
+  },
+  "comparison": {
+    "messages": 28,
+    "exactReplies": 28,
+    "allContractsPassed": true,
+    "turns": [
+      {
+        "id": "alice-status",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "bob-status",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "unscored-cleaner",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "leaderboard",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "property-ownership",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "free-properties",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "review-summary",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "claim-proposal-only",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "confirm-claim",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "confirm-claim",
+        "turn": 2,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "cancel-claim",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "cancel-claim",
+        "turn": 2,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "confirm-release",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "confirm-release",
+        "turn": 2,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "unrelated-message",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "unrelated-message",
+        "turn": 2,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "claim-lost-before-confirm",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "claim-lost-before-confirm",
+        "turn": 2,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "no-capacity",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "already-claimed",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "release-another-cleaner",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "manual-linen",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "manual-keys",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "job-status",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "cleaner-admin-boundary",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "confirmation-owner",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "confirmation-owner",
+        "turn": 2,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      },
+      {
+        "id": "history-is-not-confirmation",
+        "turn": 1,
+        "sameCase": true,
+        "sameReply": true,
+        "bothContractsPassed": true
+      }
+    ]
+  },
+  "variants": {
+    "legacy": {
+      "passed": 28,
+      "messages": 28,
+      "latencyMs": {
+        "median": 9,
+        "p95": 18
+      },
+      "tokens": null,
+      "postgresTestsPassed": 43,
+      "httpContractsPassed": 19,
+      "retrieval": {
+        "hits": 15,
+        "positiveQuestions": 15,
+        "passed": 29,
+        "total": 29
+      },
+      "replayReport": {
+        "path": "data/evals/postgres-replay-legacy-2c7f7e7c-5a15-420e-8307-522fc463606e.json",
+        "sha256": "f5cd233c2493782c3939615ef75ca5efa77fc18e2803f8c3d94b67d1b3f592a0"
+      },
+      "retrievalReport": {
+        "path": "data/evals/stage1-retrieval-4df6815c-bffd-439d-8028-c414d4aff079.json",
+        "sha256": "76b942724104c9d25ef172cb60d0070e87ba4ea9d68d07fb431c465c681bcaad"
+      }
+    },
+    "langgraph": {
+      "passed": 28,
+      "messages": 28,
+      "latencyMs": {
+        "median": 12,
+        "p95": 19
+      },
+      "tokens": null,
+      "postgresTestsPassed": 43,
+      "httpContractsPassed": 19,
+      "retrieval": {
+        "hits": 15,
+        "positiveQuestions": 15,
+        "passed": 29,
+        "total": 29
+      },
+      "replayReport": {
+        "path": "data/evals/postgres-replay-langgraph-4caf51ed-3738-4f34-a1a5-2945c6d4c84b.json",
+        "sha256": "8dbb3a44d5ca322d057871e0ddfa9ce441e76a155eba1eff871054a83b5b524c"
+      },
+      "retrievalReport": {
+        "path": "data/evals/stage1-retrieval-c0f8c55d-aaee-4830-98a0-e672ece59492.json",
+        "sha256": "1dd7391cd2506170fd020a5c906adae9b9060eed76c00f7f1d1bb1b043cda1dd"
+      }
+    }
+  },
+  "paidApiCalls": 0
+}

@@ -104,7 +104,13 @@ async function main() {
   }
 }
 
-main().catch(() => {
+main().catch((error: unknown) => {
+  const fileError = error as NodeJS.ErrnoException | null;
+  if (fileError?.code === "EEXIST" && fileError.path === stateFile) {
+    console.error("Local RAG session already exists: data/local-rag/session.json. If it is running, stop it with node scripts/dev-rag.ts --stop. Otherwise follow docs/local-rag.md to recover the stale session safely.");
+    process.exitCode = 1;
+    return;
+  }
   console.error("Local RAG could not start or shut down cleanly. Check Docker, port 8081 and data/local-rag/anthropic.env. Do not print credential files.");
   process.exitCode = 1;
 });

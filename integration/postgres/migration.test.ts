@@ -570,7 +570,10 @@ describe("PostgreSQL assistant integration", () => {
       return new PostgresDatabase(runtimeConnection);
     });
     mkdirSync("data/evals", { recursive: true });
-    writeFileSync("data/evals/postgres-replay.json", JSON.stringify(report, null, 2) + "\n");
+    const orchestration = process.env.ASSISTANT_ORCHESTRATION ?? "legacy";
+    const output = `data/evals/postgres-replay-${orchestration}-${randomUUID()}.json`;
+    writeFileSync(output, JSON.stringify({ ...report, orchestration }, null, 2) + "\n", { flag: "wx" });
+    console.log(`PostgreSQL replay report: ${output}`);
     expect(report.results.filter((row) => !row.passed)).toEqual([]);
     expect(report.messages).toBe(28);
   });

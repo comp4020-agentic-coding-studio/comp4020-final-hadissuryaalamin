@@ -113,12 +113,16 @@ proposal ownership, protected rows, and usage completion, then runs the existing
 HTTP/WebSocket contracts against the PostgreSQL app. Docker Desktop is required;
 the temporary database uses tmpfs and is removed afterward.
 
-The current result is saved under ignored `data/evals/postgres-replay.json` and
-includes `database: "postgresql"`. SQLite replay remains available with `pnpm eval`.
+Each result is saved under ignored `data/evals/postgres-replay-<implementation>-<uuid>.json`
+and includes `database: "postgresql"` and the orchestration selector. SQLite replay remains available with `pnpm eval`.
 These remain scripted protocol checks. Live-model results are recorded separately
 in the comparison linked above.
 
 ## Compare the original and migrated runtime
+
+For the Stage 1 loop versus LangGraph, use the separate free
+[Stage 2 comparison](stage2/README.md). The historical comparison below remains
+the original v1 SQLite versus migrated PostgreSQL measurement.
 
 The comparison runner extracts the historical baseline harness from commit
 `8bd9c2866b1c375d3ac318516e406996e292dbbe`, verifies every file against Git,

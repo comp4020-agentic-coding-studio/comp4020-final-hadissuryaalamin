@@ -50,6 +50,63 @@ public HTTP/auth/retrieval checks passed, including real CPU inference on Vercel
 with no paid answer-model calls during rollout. A measured cold retrieval took
 about 23 seconds and its repeat about 0.5 seconds; new instances can be cold again.
 
+## Assistant orchestration
+
+Stage 2 is implemented and verified locally. Web and Slack keep the shared
+`runAssistant` interface. Set the backend environment variable
+`ASSISTANT_ORCHESTRATION=langgraph` to select the request-scoped graph, or
+`ASSISTANT_ORCHESTRATION=legacy` to select the Stage 1 loop. Unset means
+`legacy`; an invalid value fails before a model request. A Production release
+can explicitly enable LangGraph through backend configuration. See the
+[Stage 2 release record](docs/migrations/stage2-production-2026-11-26.md)
+for the deployed artifact and verification limits.
+
+```mermaid
+flowchart TD
+    START([START]) --> MODEL[call_model]
+    MODEL -->|Tool calls| TOOLS[run_tools]
+    MODEL -->|No tool calls| FINAL[finalize]
+    TOOLS -->|Model calls below 6| MODEL
+    TOOLS -->|Model calls reached 6| FINAL
+    FINAL --> END([END])
+```
+
+Both implementations use the same prompt assembly, role-scoped business tools,
+proposal store, retrieval and citation guard. Confirmations remain bound to the
+proposal version captured from the database at request start. History, documents
+and graph state grant no authorization. The explicit-yes interpretation remains
+prompt-directed, as in Stage 1; LangGraph does not provide a semantic consent
+validator. No persistent graph memory, new approval system or Langfuse is enabled.
+
+The SDK still uses a 20-second per-call timeout, zero retries, up to six model
+requests and 1024 output tokens per request. The graph records usage once,
+including prior successful requests if a later node fails. Local development
+RAG diagnostics retain the same opt-in behavior. Web sources remain separate
+metadata; Slack keeps plain-text citations. A failed graph request is never
+automatically replayed through the legacy loop because a write may have committed.
+Change the flag for subsequent requests to fall back.
+
+The [Stage 2 comparison](evals/stage2/README.md) uses the unchanged 22-scenario,
+28-message golden set and separate synthetic fixtures per implementation:
+
+| Measurement, 26 November 2026 | Stage 1 loop | LangGraph |
+|---|---:|---:|
+| SQLite scripted reply/state contracts | 28/28 | 28/28 |
+| PostgreSQL scripted reply/state contracts | 28/28 | 28/28 |
+| Exact reply agreement between implementations | 28/28 | 28/28 |
+| Local SQLite replay median / p95 | 3 / 5 ms | 6 / 9 ms |
+| Local PostgreSQL replay median / p95 | 9 / 18 ms | 12 / 19 ms |
+| Live model accuracy | Not measured | Not measured |
+| Live token use / cost | Not measured | Not measured |
+
+These timings measure local scripted protocol execution, including application
+work, not Claude inference or hosted latency. One sequential run is not a
+controlled performance benchmark. Scripted usage is not real token efficiency.
+The frozen v1 reports and Stage 1 live findings remain unchanged. Run the free
+comparison with `pnpm eval:stage2`; each run writes a new report and refuses
+to overwrite an existing destination. See [ADR 0010](docs/decisions/0010-langgraph-orchestration.md)
+for implementation decisions and evidence limits.
+
 ## Using StayCrew
 
 Accounts are private and created by an Admin. Ask the owner for your account

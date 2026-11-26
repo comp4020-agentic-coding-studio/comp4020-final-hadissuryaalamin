@@ -4,7 +4,9 @@
 
 **Confirmed direction (22 November 2026):** move the frontend and Fastify backend to **Vercel**, migrate the existing course data from SQLite to **Supabase PostgreSQL**, and minimize recurring costs using suitable free plans. Keep the existing TypeScript app, plain frontend, Admin/Cleaner login, and business rules. Adapt state, Slack background work, and real-time updates for serverless execution. AWS/Lightsail is deferred. See [migration.md](migration.md) for costs, implementation stages, and acceptance checks.
 
-**Current status (25 November 2026):** the independent Vercel/Supabase deployment is operational with imported course data, owner-managed credentials, Admin/Cleaner login, Slack integration and recovery. The old Fly machine remains stopped. **Section 0 is complete**, including the [live comparison](baselines/live-comparison-2026-11-23.md). **Section 1 is live in Production**, with pgvector, 31 shared chunks from six fictional SOPs, source-aware assistant integration and native CPU retrieval on Vercel. Fourteen public HTTP/auth/retrieval checks passed with existing business data and recovery configuration unchanged. The initial 12-case live Claude review remains 9 passes, 1 safe incomplete refusal and 2 citation failures; citation fixes have free regression coverage, while their paid recheck and the waiting-limit retrieval miss remain open quality items. See [property documents](property-documents.md) and [Stage 1 evidence](../evals/stage1/README.md). Later product stages remain unimplemented.
+**Current status (25 November 2026):** the independent Vercel/Supabase deployment is operational with imported course data, owner-managed credentials, Admin/Cleaner login, Slack integration and recovery. The old Fly machine remains stopped. **Section 0 is complete**, including the [live comparison](baselines/live-comparison-2026-11-23.md). **Section 1 is live in Production**, with pgvector, 31 shared chunks from six fictional SOPs, source-aware assistant integration and native CPU retrieval on Vercel. Fourteen public HTTP/auth/retrieval checks passed with existing business data and recovery configuration unchanged. The initial 12-case live Claude review remains 9 passes, 1 safe incomplete refusal and 2 citation failures; citation fixes have free regression coverage, while their paid recheck and the waiting-limit retrieval miss remain open quality items. See [property documents](property-documents.md) and [Stage 1 evidence](../evals/stage1/README.md). The later local Stage 2 implementation is recorded below.
+
+**Stage 2 update (26 November 2026):** LangGraph orchestration is complete and verified locally behind `ASSISTANT_ORCHESTRATION=langgraph`. The default remains the Stage 1 loop, and Production is unchanged. Both modes pass the frozen scripted comparison on SQLite and PostgreSQL; live model accuracy, tokens and cost were not remeasured. See the [Stage 2 comparison](../evals/stage2/README.md). Sections 3 onward remain future product work.
 
 Take StayCrew from a live course assignment to a small production system: it answers questions from real documents (RAG), runs on an agent framework, is measured and traced, deploys itself through CI/CD, and covers more of the short-stay operation than cleaning.
 
@@ -194,6 +196,19 @@ package. No database/ingestion changes or paid calls were made.
 
 ## 2. Agent on LangGraph (week 2, first half)
 
+**Completed locally, 26 November 2026:** web and Slack now select the legacy
+loop or the three-node graph through the shared assistant entry point. Prompt,
+role-scoped tools, proposal/version checks, citations, error handling and usage
+accounting are shared. Failed requests never automatically replay writes through
+the other implementation. TypeScript and **389 unit tests per selector** pass.
+Each mode also passes 19 SQLite HTTP/WebSocket contracts, 43 PostgreSQL tests,
+19 PostgreSQL HTTP/WebSocket contracts and 29 retrieval checks (15 positive).
+The unchanged golden set passes 28/28 scripted messages in each mode on each
+database, with exact reply agreement. The [comparison and limits](../evals/stage2/README.md)
+include local latency measurements; live model accuracy/tokens remain unmeasured.
+LangGraph is opt-in; no hosted rollout or paid evaluation was performed.
+The checkpoints below record the implementation sequence, not pending work.
+
 **Dependency checkpoint, 25 November 2026:** [ADR 0010](decisions/0010-langgraph-orchestration.md)
 records pinned LangGraph/Core/Zod dependencies and the request-scoped graph
 design. TypeScript, 342 unit tests, 19 isolated SQLite HTTP/WebSocket contracts,
@@ -286,7 +301,7 @@ README sections: what StayCrew does, current architecture and ownership, v1 vs v
 - [x] Independent deployment verified with the existing course data imported and checked
 - [x] `v1.0` tag and v1 eval numbers saved
 - [x] pgvector RAG with source citations and an initial live review, deployed and verified on Production; remaining answer/retrieval quality issues are documented
-- [ ] LangGraph agent with typed tools; v1 vs v2 comparison table
+- [x] LangGraph agent with typed tools and a local scripted v1 vs v2 comparison table; hosted rollout and paid model-quality comparison remain separate
 - [ ] Langfuse traces and an eval script that runs in CI
 - [ ] One new short-stay feature (turnover tasks or guest-ready check) working end to end in Slack
 - [x] Running on personally owned Vercel + Supabase projects, private runtime secrets configured, quotas and costs documented

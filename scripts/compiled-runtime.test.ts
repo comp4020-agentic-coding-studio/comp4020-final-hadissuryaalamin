@@ -5,6 +5,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { expect, it } from "vitest";
+import { startReplayServer } from "../evals/replay.ts";
 
 // Vercel runs emitted JavaScript. Native TypeScript tests alone cannot catch
 // imports that still refer to .ts files after compilation.
@@ -14,6 +15,7 @@ it.each(["native", "vercel"])("serves assets, README, and login from emitted Jav
   mkdirSync(parent, { recursive: true });
   const output = mkdtempSync(join(parent, "compiled-runtime-test-"));
   let child: ChildProcess | undefined;
+  const replay = await startReplayServer();
   try {
     const config = ts.readConfigFile(join(root, "tsconfig.json"), ts.sys.readFile);
     if (config.error) throw new Error(ts.flattenDiagnosticMessageText(config.error.messageText, "\n"));
@@ -71,7 +73,10 @@ it.each(["native", "vercel"])("serves assets, README, and login from emitted Jav
         NODE_OPTIONS: "--experimental-require-module",
         SESSION_SECRET: randomBytes(32).toString("base64url"),
         SEED_ADMIN_USERNAME: "compiled-preview-admin", SEED_ADMIN_PASSWORD: password,
-        ASSISTANT_TEST_STUB: "1", SLACK_TEST_STUB: "1",
+        ASSISTANT_TEST_STUB: "0", SLACK_TEST_STUB: "1",
+        ASSISTANT_ORCHESTRATION: "langgraph",
+        ANTHROPIC_BASE_URL: replay.baseURL, ANTHROPIC_AUTH_TOKEN: "compiled-fixture-only",
+        LANGSMITH_TRACING: "false", LANGCHAIN_TRACING_V2: "false",
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -105,10 +110,22 @@ it.each(["native", "vercel"])("serves assets, README, and login from emitted Jav
     expect(login.status).toBe(200);
     expect(await login.json()).toMatchObject({ username: "compiled-preview-admin", role: "admin" });
     expect(login.headers.get("set-cookie")).toBeTruthy();
+    const cookie = login.headers.get("set-cookie")!.split(";")[0];
+    replay.begin({ message: "List properties.", calls: [{ name: "get_properties" }], reply: [], picks: [], pending: {} });
+    const answer = await fetch(`${base}/api/assistant`, {
+      method: "POST", headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ message: "List properties." }),
+    });
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ reply: "[]" });
+    replay.verify();
+    const usage = await fetch(`${base}/api/assistant/usage`, { headers: { cookie } });
+    expect(await usage.json()).toMatchObject({ totalRequests: 1 });
   } finally {
     if (child && child.exitCode === null && child.signalCode === null) {
       await new Promise<void>((done) => { child!.once("exit", () => done()); child!.kill(); });
     }
+    await replay.close();
     const target = resolve(output);
     if (dirname(target) !== parent || !basename(target).startsWith("compiled-runtime-test-")) {
       throw new Error("Refusing to clean up outside the compiled runtime test directory");

@@ -1,6 +1,6 @@
 # 0010: Request-scoped LangGraph orchestration in TypeScript
 
-**Status:** accepted for incremental local implementation; assistant integration pending
+**Status:** implemented and verified locally; legacy remains the default; not deployed
 **Date:** 25 November 2026
 
 ## Context
@@ -280,6 +280,62 @@ old/new comparisons. In particular, accumulated successful-call usage must be
 recorded once even when a later model node fails. The graph currently propagates
 errors to its caller and does not write usage rows. No push, deployment or
 Production mutation was made in this implementation checkpoint.
+
+## Completed local integration — 26 November 2026
+
+The owner requested completion of the remaining Stage 2 work without intermediate
+learning stops. `runAssistant` now selects the implementation once per request
+using `ASSISTANT_ORCHESTRATION`: `legacy` by default, or explicit `langgraph`.
+Invalid values reject before SDK construction; the existing HTTP-contract stub
+still short-circuits first. The public signature and web/Slack callers are unchanged.
+The graph is imported lazily so the legacy path does not load its runtime.
+
+Prompt/model/tool setup, authenticated context, proposal-version capture and
+history assembly happen before either loop. The graph wrapper consumes internal
+`streamMode: "values"` updates into request-local variables; nothing is streamed
+to clients or stored as graph memory. This preserves token totals from completed
+model calls when later nodes throw. The existing `finally` writes exactly one
+usage row. Both paths share public error translation and the existing opt-in
+development-only RAG trace writer. Graph finalization supplies sources once;
+the wrapper does not run the citation guard a second time.
+
+There is no automatic runtime fallback or graph retry. A synthetic test confirms
+that a model error after a confirmed claim committed returns the generic error,
+retains usage and does not replay the request through the legacy path. Switching
+the flag affects subsequent requests. Existing Slack delivery retries reuse the
+checkpointed reply and do not rerun the assistant after a send failure.
+
+The separate [Stage 2 runner](../../evals/stage2/README.md) invokes the frozen
+golden set through both real entry-point implementations with identical fresh
+synthetic fixtures and loopback scripted model responses. It reports exact reply
+agreement, per-turn state/rubric checks, local execution latency, explicit null
+live-token metrics and input hashes. New report destinations use exclusive writes.
+The PostgreSQL integration harness also now writes uniquely named replay reports.
+No frozen rubric, prior tracked report, business authorization or database schema
+was changed.
+
+Both database variants passed 28/28 scripted messages, with 28/28 exact replies
+between implementations. PostgreSQL additionally passed all 43 integration tests,
+19 HTTP/WebSocket contracts and 29/29 retrieval checks for each selector.
+The two replay reports identify their pre-commit source and hash runtime inputs;
+this is local implementation evidence, not a deployed or paid-model comparison.
+The final unit/transport verification is recorded in the Stage 2 README.
+
+An initial attempt ran both full unit suites and PostgreSQL concurrently and
+hit the unit harness's five-second timeout during first graph import; the
+timed-out test also disturbed its next mocked call. The same graph suite passed
+with four workers and no application timeout/retry changes. Final validation
+uses bounded workers and sequential implementation runs. This is recorded rather
+than treating the initial run as green.
+
+Stage 2 is complete locally with LangGraph opt-in. Production still runs the
+Stage 1 artifact. Hosted/native-bundle acceptance and any live model quality,
+latency or token comparison need separate work; a new paid run needs a new scope
+and budget. Stage 1's 9 pass / 1 partial / 2 fail live report and later manual
+observations are preserved. Langfuse, bookings and turnover features remain later
+stages. The old Fly machine and disabled Preview role were not touched.
+
+References for integration: [LangGraph internal state streaming](https://docs.langchain.com/oss/javascript/langgraph/streaming).
 
 ## References
 

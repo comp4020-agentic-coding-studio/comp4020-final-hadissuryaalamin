@@ -9,6 +9,7 @@
     "check:evidence": "node scripts/check-evidence.ts",
     "check:postgres": "node scripts/test-postgres.ts",
     "eval": "node evals/run_evals.ts",
+    "eval:stage2": "node evals/stage2/run_comparison.ts",
     "docs:ingest": "node scripts/ingest-documents.ts",
     "dev:rag": "node scripts/dev-rag.ts",
     "dev:rag:stop": "node scripts/dev-rag.ts --stop",
