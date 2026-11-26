@@ -199,6 +199,40 @@ usage/error integration, feature-flag selection and full old/new comparisons
 remain pending. No database schema or existing runtime was changed, and no
 push, deployment or Production mutation was made.
 
+## Finalization-node checkpoint
+
+Implemented locally on 25 November 2026:
+
+- `AssistantState.reply` stores validated output separately from raw model text
+  and the SDK transcript. `createFinalizeNode` delegates directly to the existing
+  `finishManualAnswer(lastText, manualSearches, onSources)` guard.
+- The optional source callback stays outside state. Web callers receive concise
+  text plus exact, deduplicated cited source metadata; uncited evidence is not
+  disclosed. Plain-text callers retain compact citations and fictional labels.
+  Source title, chunk ID, fictional status and original excerpt text are retained.
+- Finalization does not mutate messages, evidence, raw text or accumulated usage.
+  It makes no model/tool calls and does not write business data. Historical
+  citations cannot replace current-request retrieval. Existing normalization and
+  refusal behavior remain unchanged, including whitespace handling.
+
+Eleven new graph tests cover web metadata/citation deduplication, Slack format,
+missing/unknown/wrong-source/mixed-group citations, denied/empty/unavailable
+retrieval, historical citations, and a fresh business reply after a SOP request.
+TypeScript, all **366 unit tests**, and all **19 HTTP/WebSocket contracts** pass.
+A native Node graph runs model, real fixture tool, second model and finalization
+against the loopback scripted Anthropic protocol. Both a normal account-status
+reply and SQLite's retrieval-unavailable refusal pass with unchanged picks and
+no source disclosure. Local replay and fixture HTTP servers are stopped afterward.
+
+The application still uses Stage 1. Only test harnesses connect the nodes at
+this point. Bounded conditional routing, round-limit fallback, the usage/error
+wrapper, local debug-trace integration, feature-flag selection and full old/new
+comparisons remain pending. The final node consumes `lastText` as provided;
+the later routing/wrapper checkpoint must preserve Stage 1's round-limit fallback.
+These tests establish source contracts, not live semantic answer accuracy.
+PostgreSQL and hosted acceptance were not rerun. No paid model call, real Slack
+delivery, push, deployment or Production change was made.
+
 ## References
 
 Checked on 25 November 2026:

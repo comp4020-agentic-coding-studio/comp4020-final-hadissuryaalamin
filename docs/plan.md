@@ -218,6 +218,14 @@ loopback replay pass. Finalization, bounded routing, usage/error integration,
 feature-flag selection and full comparison remain pending; web/Slack still use
 Stage 1. PostgreSQL/hosted behavior was not remeasured.
 
+**Finalization-node checkpoint, 25 November 2026:** `createFinalizeNode` now
+uses the unchanged Stage 1 citation/source guard and stores validated `reply`
+separately from model text. Eleven new graph tests, TypeScript, 366 unit tests,
+19 isolated SQLite HTTP/WebSocket contracts and native SDK/model/tool/finalize
+replay pass. Bounded routing, round-limit fallback, usage/error/debug integration,
+feature-flag selection and full comparison remain pending. Web/Slack still use
+Stage 1; no PostgreSQL, hosted or paid answer-quality remeasurement was performed.
+
 Before starting this stage, the owner requested the
 [Stage 1 Git checkpoint](checkpoints/stage1-rag-2026-11-25.md), identified by
 annotated tag `stage1-rag-2026-11-25`. The checkpoint records the shipped RAG

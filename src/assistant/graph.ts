@@ -4,12 +4,14 @@ import { StateSchema, type GraphNode } from "@langchain/langgraph";
 import * as z from "zod";
 import { runTool, type RunToolContext, type ToolSchema } from "./tools.ts";
 import type { ManualSearchResult } from "../rag/search.ts";
+import { finishManualAnswer, type ManualAnswerSource } from "../rag/answers.ts";
 
 // SDK values are internal; z.custom supplies types, not a replacement input validator.
 export const AssistantState = new StateSchema({
   messages: z.array(z.custom<MessageParam>()),
   modelCalls: z.number().default(0),
   lastText: z.string().default(""),
+  reply: z.string().default(""),
   toolCalls: z.array(z.custom<ToolUseBlock>()).default(() => []),
   manualSearches: z.array(z.custom<ManualSearchResult>()).default(() => []),
   totalInputTokens: z.number().default(0),
@@ -83,4 +85,11 @@ export function createRunToolsNode(
       toolCalls: [],
     };
   };
+}
+
+/** Validate current-request evidence and preserve the existing web/plain-text source contract. */
+export function createFinalizeNode(
+  onSources?: (sources: ManualAnswerSource[]) => void,
+): GraphNode<typeof AssistantState> {
+  return (state) => ({ reply: finishManualAnswer(state.lastText, state.manualSearches, onSources) });
 }
