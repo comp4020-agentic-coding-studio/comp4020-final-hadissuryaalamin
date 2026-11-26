@@ -226,6 +226,16 @@ replay pass. Bounded routing, round-limit fallback, usage/error/debug integratio
 feature-flag selection and full comparison remain pending. Web/Slack still use
 Stage 1; no PostgreSQL, hosted or paid answer-quality remeasurement was performed.
 
+**Bounded-routing checkpoint, 26 November 2026:** `createAssistantGraph` now
+connects the three nodes with conditional edges and preserves Stage 1's six-call
+budget, sixth-response tool execution and exhaustion fallback. Limits are shared
+with the legacy loop. Eleven new routing tests include four scripted termination
+parity cases on fresh identical fixtures. TypeScript, 377 unit tests, 19 isolated
+SQLite HTTP/WebSocket contracts and native conditional-graph SDK replay pass.
+Web/Slack still use Stage 1. Usage/error/debug handling, feature-flag selection
+and full old/new comparison remain pending; PostgreSQL/hosted checks and live
+answer accuracy were not remeasured.
+
 Before starting this stage, the owner requested the
 [Stage 1 Git checkpoint](checkpoints/stage1-rag-2026-11-25.md), identified by
 annotated tag `stage1-rag-2026-11-25`. The checkpoint records the shipped RAG

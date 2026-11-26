@@ -1,15 +1,17 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { MessageParam, ToolResultBlockParam, ToolUseBlock } from "@anthropic-ai/sdk/resources/messages";
-import { StateSchema, type GraphNode } from "@langchain/langgraph";
+import { END, START, StateGraph, StateSchema, type GraphNode } from "@langchain/langgraph";
 import * as z from "zod";
 import { runTool, type RunToolContext, type ToolSchema } from "./tools.ts";
 import type { ManualSearchResult } from "../rag/search.ts";
 import { finishManualAnswer, type ManualAnswerSource } from "../rag/answers.ts";
+import { MAX_ROUND_TRIPS, MAX_TOKENS, TOO_SLOW_TEXT } from "./limits.ts";
 
 // SDK values are internal; z.custom supplies types, not a replacement input validator.
 export const AssistantState = new StateSchema({
   messages: z.array(z.custom<MessageParam>()),
   modelCalls: z.number().default(0),
+  roundLimitReached: z.boolean().default(false),
   lastText: z.string().default(""),
   reply: z.string().default(""),
   toolCalls: z.array(z.custom<ToolUseBlock>()).default(() => []),
@@ -26,7 +28,7 @@ export function createCallModelNode(
   return async (state) => {
     const response = await client.messages.create({
       ...request,
-      max_tokens: 1024,
+      max_tokens: MAX_TOKENS,
       messages: state.messages,
     });
     const text = response.content
@@ -83,6 +85,7 @@ export function createRunToolsNode(
       messages: [...state.messages, { role: "user" as const, content: results }],
       manualSearches: [...state.manualSearches, ...manualSearches],
       toolCalls: [],
+      roundLimitReached: state.modelCalls >= MAX_ROUND_TRIPS,
     };
   };
 }
@@ -91,5 +94,28 @@ export function createRunToolsNode(
 export function createFinalizeNode(
   onSources?: (sources: ManualAnswerSource[]) => void,
 ): GraphNode<typeof AssistantState> {
-  return (state) => ({ reply: finishManualAnswer(state.lastText, state.manualSearches, onSources) });
+  return (state) => ({
+    reply: finishManualAnswer(
+      state.lastText || (state.roundLimitReached ? TOO_SLOW_TEXT : ""),
+      state.manualSearches, onSources,
+    ),
+  });
+}
+
+/** Build one request's bounded tool loop without persistent memory or graph retries. */
+export function createAssistantGraph(
+  client: Anthropic,
+  request: Parameters<typeof createCallModelNode>[1],
+  ctx: Parameters<typeof createRunToolsNode>[0],
+  onSources?: (sources: ManualAnswerSource[]) => void,
+) {
+  return new StateGraph(AssistantState)
+    .addNode("call_model", createCallModelNode(client, request))
+    .addNode("run_tools", createRunToolsNode(ctx))
+    .addNode("finalize", createFinalizeNode(onSources))
+    .addEdge(START, "call_model")
+    .addConditionalEdges("call_model", (state) => state.toolCalls.length ? "run_tools" : "finalize", ["run_tools", "finalize"])
+    .addConditionalEdges("run_tools", (state) => state.modelCalls < MAX_ROUND_TRIPS ? "call_model" : "finalize", ["call_model", "finalize"])
+    .addEdge("finalize", END)
+    .compile();
 }

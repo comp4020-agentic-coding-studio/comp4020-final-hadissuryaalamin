@@ -43,7 +43,7 @@ it("passes the backend prompt, tools and native Anthropic transcript to one mode
   const result = await modelGraph().invoke({ messages });
 
   expect(createMock).toHaveBeenCalledExactlyOnceWith({ ...request, max_tokens: 1024, messages });
-  expect(result).toEqual({ messages, modelCalls: 1, lastText: "Scripted SOP reply.", reply: "", toolCalls: [], manualSearches: [], totalInputTokens: 20, totalOutputTokens: 7 });
+  expect(result).toEqual({ messages, modelCalls: 1, roundLimitReached: false, lastText: "Scripted SOP reply.", reply: "", toolCalls: [], manualSearches: [], totalInputTokens: 20, totalOutputTokens: 7 });
 });
 
 it("captures a wallet SOP search request and appends the complete assistant response without changing the input", async () => {
@@ -103,7 +103,7 @@ it("starts with fresh messages, counters and tool calls on each graph invocation
 
   const second = await graph.invoke({ messages });
 
-  expect(second).toEqual({ messages, modelCalls: 1, lastText: "Scripted status reply.", reply: "", toolCalls: [], manualSearches: [], totalInputTokens: 7, totalOutputTokens: 2 });
+  expect(second).toEqual({ messages, modelCalls: 1, roundLimitReached: false, lastText: "Scripted status reply.", reply: "", toolCalls: [], manualSearches: [], totalInputTokens: 7, totalOutputTokens: 2 });
   expect(createMock.mock.calls[1][0].messages).toEqual(messages);
 });
 

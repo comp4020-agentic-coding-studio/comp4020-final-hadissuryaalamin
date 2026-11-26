@@ -233,6 +233,54 @@ These tests establish source contracts, not live semantic answer accuracy.
 PostgreSQL and hosted acceptance were not rerun. No paid model call, real Slack
 delivery, push, deployment or Production change was made.
 
+## Bounded routing checkpoint
+
+Implemented locally on 26 November 2026:
+
+- `createAssistantGraph` now compiles the three existing nodes with conditional
+  edges. A model response with tool calls routes to `run_tools`; a response
+  without them routes to `finalize`. After tools, fewer than six successful
+  model responses routes back to the model; otherwise the graph finalizes.
+- The sixth response's requested tools still execute. The budget counts model
+  requests, not tools in a response or graph node executions. Six tool rounds
+  and finalization require thirteen node executions, so a six-step graph
+  recursion limit would terminate too early. The compiled graph uses the
+  installed runtime's default step limit, verified by the six-round tests.
+- `roundLimitReached` is set only after tools exhaust the model-call budget.
+  Finalization then uses the last nonempty model text, or the existing timeout
+  wording when no text exists. A text-only response, including an empty sixth
+  response, keeps Stage 1's normal completion behavior. Raw `lastText` remains
+  unchanged and all fallback text still passes through the source guard.
+- The existing six-call, 1024-output-token and fallback-text constants now live
+  in `src/assistant/limits.ts`, shared with the legacy loop. Its only runtime
+  edit is importing those unchanged values. The graph is still not selected
+  by web/Slack and has no new retries, checkpointer or approval mechanism.
+
+Eleven new routing tests cover direct completion, wallet retrieval and source
+callbacks, multiple tools in one model response, individual tool refusals,
+six-round termination, sixth-round proposal staging, source checks on exhaustion,
+same-message proposal refusal across graph cycles, and stopping on model errors.
+Four termination cases run identical scripted responses against the legacy loop
+and the graph with separate, identically seeded synthetic fixtures. Replies,
+request counts and property state agree, including the empty sixth-response
+edge case. This is limited control-flow parity, not a full implementation/model
+comparison: prompt assembly, usage persistence and public error handling are not
+yet shared through a graph wrapper.
+
+TypeScript, all **377 unit tests**, and all **19 HTTP/WebSocket contracts** pass.
+Native Node/real SDK loopback replay passes for direct text, account status and
+SQLite retrieval-unavailable refusal using the actual conditional graph. The
+fixture servers are stopped afterward. PostgreSQL and hosted checks were not
+rerun; no paid model request or real Slack delivery was made. The frozen v1
+rubric and saved evaluation reports remain unchanged.
+
+Next checkpoints must add usage/error/local-debug handling around graph execution,
+select the implementation through a flag defaulting to Stage 1, and perform full
+old/new comparisons. In particular, accumulated successful-call usage must be
+recorded once even when a later model node fails. The graph currently propagates
+errors to its caller and does not write usage rows. No push, deployment or
+Production mutation was made in this implementation checkpoint.
+
 ## References
 
 Checked on 25 November 2026:

@@ -14,11 +14,9 @@ import { getProposal } from "./proposals.ts";
 import { recordUsage } from "./usage.ts";
 import { finishManualAnswer, type ManualAnswerSource } from "../rag/answers.ts";
 import type { ManualSearchResult } from "../rag/search.ts";
+import { MAX_ROUND_TRIPS, MAX_TOKENS, TOO_SLOW_TEXT } from "./limits.ts";
 
 const DEFAULT_MODEL = "claude-sonnet-5";
-const MAX_ROUND_TRIPS = 6;
-const MAX_TOKENS = 1024;
-const TOO_SLOW_TEXT = "took too long to answer, try a simpler question";
 const UNREACHABLE_TEXT = "Could not reach the assistant right now.";
 
 /** One earlier turn of the on-screen conversation, as the chat page sends it. */
