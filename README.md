@@ -76,7 +76,9 @@ proposal store, retrieval and citation guard. Confirmations remain bound to the
 proposal version captured from the database at request start. History, documents
 and graph state grant no authorization. The explicit-yes interpretation remains
 prompt-directed, as in Stage 1; LangGraph does not provide a semantic consent
-validator. No persistent graph memory, new approval system or Langfuse is enabled.
+validator. No persistent graph memory or new approval system is enabled.
+Langfuse is opt-in, with the local Cloud verification described below;
+Production telemetry has not been enabled.
 
 The SDK still uses a 20-second per-call timeout, zero retries, up to six model
 requests and 1024 output tokens per request. The graph records usage once,
@@ -106,6 +108,55 @@ The frozen v1 reports and Stage 1 live findings remain unchanged. Run the free
 comparison with `pnpm eval:stage2`; each run writes a new report and refuses
 to overwrite an existing destination. See [ADR 0010](docs/decisions/0010-langgraph-orchestration.md)
 for implementation decisions and evidence limits.
+
+## Evaluation and tracing (Stage 3)
+
+The separate [versioned category evaluation](evals/stage3/README.md) runs free
+scripted checks against isolated PostgreSQL and CPU SOP retrieval. Both modes
+pass database 7/7, claims 14/14, manual 4/4 and refusal controls 11/11, with
+36/36 exact reply pairs. The workflow tests both selectors and retains scripted
+reports as artifacts; it has not yet run on GitHub. See the
+[review-branch publication plan](docs/checkpoints/stage3-final-review-2026-11-30.md).
+Frozen cases, rubric and historical live results remain
+unchanged. Scripted scores do not measure live model accuracy.
+
+The opt-in Langfuse instrumentation covers requests, direct SDK calls, tools,
+retrieval and finalization, plus Slack job/delivery and bounded lifecycle
+handling. Only allowlisted metadata, numeric usage/evidence and generated
+outcome summaries are recorded, without raw conversations, tool payloads,
+document text or credentials.
+On 28 November, a local synthetic proposal/confirmation demonstration reached
+Langfuse Cloud Hobby in Tokyo. API read-back verified two traces with 11 nested
+observations per selector, including model generations and both claim tools.
+The owner-provided screenshot below confirms the LangGraph trace tree in the
+Cloud UI. Legacy is API-verified; its UI was not separately reviewed. Actual
+Vercel telemetry lifecycle verification remains pending. Production telemetry
+is still disabled. See [local setup](docs/local-langfuse.md) and the
+[observed trace example](docs/checkpoints/stage3-cloud-ingestion-2026-11-28.md).
+
+![Langfuse Cloud tree for the synthetic LangGraph proposal and confirmation](public/images/langfuse-stage3-langgraph-2026-11-28.png)
+
+Two scripted messages execute real proposal/confirmation tools. The screenshot
+shows one evaluation wrapper and two nested requests, each with model, tool,
+model and finalization observations. Its timings are synthetic local execution,
+not Claude inference performance.
+
+This is the original connectivity screenshot. New runs since 30 November add
+readable labels such as `Claim proposal: proposal_created`,
+`Confirm claim: claim_created` and `Slack reply: delivery_failed`, with generated
+Preview outputs. The updated synthetic demo deliberately fails one delivery,
+then reuses the saved reply without another claim or model call. Both
+17-observation traces were verified through the Cloud API; their new UI has not
+yet been visually reviewed. See [how to read the trace](docs/local-langfuse.md#reading-the-new-trace)
+and the [outcome checkpoint](docs/checkpoints/stage3-readable-outcomes-2026-11-30.md).
+
+For learning, the owner-approved `pnpm trace:stage3 --show-demo-io` command
+also shows the fixed synthetic demo's prompts, model payloads, tool arguments,
+results and fake delivery details, with credentials redacted. Ordinary app
+startup and the default command retain the metadata/outcome-only policy. See
+[temporary synthetic IO capture](docs/local-langfuse.md#temporary-full-synthetic-preview-mode)
+for the fields, limits and return-to-default command. Already exported debug
+traces remain in Cloud until separately removed.
 
 ## Using StayCrew
 

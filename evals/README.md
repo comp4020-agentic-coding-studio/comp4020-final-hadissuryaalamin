@@ -1,5 +1,10 @@
 # Assistant baseline
 
+Stage 3 adds a separate [versioned category evaluation](stage3/README.md) for
+database, claims, manual/SOP and refusal controls. Run `pnpm eval:stage3` for
+free scripted checks against disposable local PostgreSQL and CPU retrieval;
+this preserves the frozen baseline below.
+
 Stage 1 document retrieval and answer-contract cases live separately in
 [`evals/stage1/`](stage1/README.md). Run `pnpm check:postgres` for actual CPU
 embedding/pgvector retrieval and `pnpm test:unit` for answer/source contracts.

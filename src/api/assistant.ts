@@ -11,6 +11,8 @@ import { runAssistant, type HistoryTurn } from "../assistant/client.ts";
 import type { CleanerRow } from "../db/types.ts";
 import { searchManuals } from "../rag/search.ts";
 import type { ManualAnswerSource } from "../rag/answers.ts";
+import type { ManagedTelemetry } from "../assistant/telemetry.ts";
+import { BackgroundTasks } from "../background.ts";
 
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_FILE_CONTENT_LENGTH = 262144;
@@ -33,14 +35,23 @@ function parseHistory(raw: unknown): HistoryTurn[] | null {
 
 export default async function assistantRoutes(
   app: FastifyInstance,
-  opts: { db: ApplicationDatabase },
+  opts: { db: ApplicationDatabase; telemetry?: ManagedTelemetry },
 ): Promise<void> {
   const { db } = opts;
   const authed = { preHandler: requireAuth };
+  const tasks = new BackgroundTasks();
+  if (opts.telemetry) {
+    app.addHook("onResponse", async () => {
+      try { tasks.run(Promise.resolve().then(() => opts.telemetry!.flush())); }
+      catch { /* Vercel lifecycle registration must not change a completed response. */ }
+    });
+    app.addHook("onClose", async () => { await tasks.close(); });
+  }
 
   // Source inspection uses the same authenticated scope, without a paid answer-model call.
   app.post("/api/assistant/sources", authed, async (request, reply) => {
-    const result = await searchManuals({ db, userId: request.session!.user_id, role: request.session!.role },
+    const result = await searchManuals({ db, userId: request.session!.user_id, role: request.session!.role,
+      ...(opts.telemetry ? { telemetry: opts.telemetry } : {}) },
       request.body as Record<string, unknown> | undefined);
     const status = result.status === "forbidden" ? 403 : result.status === "invalid_input" ? 400 : result.status === "unavailable" ? 503 : 200;
     return reply.code(status).send(result);
@@ -87,7 +98,8 @@ export default async function assistantRoutes(
 
       try {
         let sources: ManualAnswerSource[] = [];
-        const text = await runAssistant(message, { db, role, userId, attachedFile }, history,
+        const text = await runAssistant(message, { db, role, userId, attachedFile,
+          ...(opts.telemetry ? { telemetry: opts.telemetry } : {}) }, history,
           (cited) => { sources = cited; });
         return reply.send(sources.length ? { reply: text, sources } : { reply: text });
       } catch (err) {

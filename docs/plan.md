@@ -264,6 +264,81 @@ implementation, evaluation limits and verification without changing Production.
 
 ## 3. Evaluation and tracing (week 2, second half)
 
+**Local tracing checkpoints (27 November 2026):** an opt-in, allowlisted Langfuse
+boundary now instruments assistant requests, direct SDK calls, tools, retrieval
+and citation finalization in both orchestration modes. Web/Slack tests inject
+in-memory providers; application startup still configures no provider, service
+or network exporter. See [ADR 0011](decisions/0011-langfuse-tracing.md), the
+[foundation checkpoint](checkpoints/stage3-telemetry-foundation-2026-11-27.md)
+and [instrumentation evidence](checkpoints/stage3-assistant-tracing-2026-11-27.md).
+
+**Slack/lifecycle checkpoint (28 November 2026):** per-attempt job and delivery
+spans, shared two-second flush waits, web background registration and owner-only
+provider shutdown are verified locally. Default startup still creates no
+provider or exporter. See [checkpoint evidence](checkpoints/stage3-slack-lifecycle-2026-11-28.md).
+
+**Category evaluation checkpoint (28 November 2026):** the separate versioned
+`pnpm eval:stage3` runner passes database 7/7, claims 14/14, manual 4/4 and
+refusal controls 11/11 per selector, with 36/36 exact reply pairs. It uses
+scripted model choices/answers, real isolated PostgreSQL and CPU retrieval;
+it does not establish live answer quality. The free CI step is configured
+locally and has not run on GitHub. Frozen datasets/reports remain unchanged.
+See the [dataset guide](../evals/stage3/README.md) and
+[checkpoint evidence](checkpoints/stage3-evaluation-2026-11-28.md). Hosted
+Langfuse ingestion, a UI trace and hosting/export approval remain open.
+
+**Cloud exporter checkpoint (28 November 2026):** the owner selected Cloud
+Hobby in Tokyo. An opt-in isolated OTLP provider, application startup wiring
+and synthetic `pnpm trace:stage3` command are ready and tested against loopback.
+459 unit tests and 19 HTTP/WebSocket contracts pass per selector; the 36-message
+category evaluation remains green in both modes. Project keys, actual Cloud
+ingestion and UI screenshot are pending. See [local setup](local-langfuse.md)
+and [checkpoint evidence](checkpoints/stage3-cloud-exporter-2026-11-28.md).
+
+**Cloud ingestion checkpoint (28 November 2026):** after the owner corrected
+the private Tokyo project keys, transport acceptance and Observations API v2
+read-back passed for both synthetic claim traces: 11 observations per mode,
+22 total, with correct nesting and empty input/output fields. No paid model
+or Production change was involved. Browser UI review/screenshot and an actual
+GitHub CI run remain pending; see
+[ingestion evidence](checkpoints/stage3-cloud-ingestion-2026-11-28.md).
+
+**Screenshot review (28 November 2026):** the owner supplied the selected
+LangGraph trace's Tree view. Its 11-observation nesting was visually verified;
+the original PNG is embedded in the README and linked from the ingestion
+receipt. The single-trace screenshot requirement is satisfied. Legacy remains
+API-verified without a separate UI review. Actual GitHub CI execution and
+hosted runtime lifecycle acceptance remain open.
+
+**Readable outcomes checkpoint (30 November 2026):** claim results and delivery
+outcomes now appear as fixed Tree labels and generated Preview outputs.
+The real local worker demo verifies a committed claim, simulated failed send
+and saved-reply retry without another claim/model invocation. Both new
+17-observation Cloud traces passed API read-back. TypeScript, 469 unit tests
+and 19 HTTP contracts per selector passed; PostgreSQL commit/rollback checks
+and the 36-message category evaluation per selector also passed. New UI review,
+actual GitHub CI execution and hosted runtime lifecycle remain open. See the
+[checkpoint](checkpoints/stage3-readable-outcomes-2026-11-30.md).
+
+**Temporary synthetic IO checkpoint (30 November 2026):** at the owner's
+request, `pnpm trace:stage3 --show-demo-io` adds complete logical input/output
+for learning, gated by an explicit capability and synthetic root. Both Cloud
+traces have 17/17 IO pairs, verified by API. Credentials remain redacted;
+ordinary startup and the command without the flag retain the previous capture
+policy. TypeScript, 477 unit tests and 19 HTTP tests per selector passed, with
+the 36-message category evaluation still green per selector. New UI review is
+pending. See [checkpoint evidence](checkpoints/stage3-synthetic-io-2026-11-30.md).
+
+**Final local review / CI preparation (30 November 2026):** the check workflow
+explicitly tests both selectors, pins official actions and preserves only
+scripted category reports. The planned review branch
+`stage3-evaluation-langfuse` has a CI push trigger and a branch-specific Vercel
+auto-deploy block; `main` retains its Vercel Git deployment block. Pinned
+Node 24.21.0 / pnpm 11.9.0 rehearsal passed 477 unit, 43 PostgreSQL and 19 HTTP
+tests per selector, plus the category evaluation at 36/36 each. No push or
+GitHub run occurred. The legacy main-only Fly deploy job must be handled before
+main publication/merge. See the [review and publication plan](checkpoints/stage3-final-review-2026-11-30.md).
+
 - **Tracing:** add **Langfuse** (self-hosted or free cloud tier): every Slack request becomes a trace with the tool calls, retrieved chunks, tokens and latency.
 - **Evals:** extend `run_evals.ts` to report per category: database questions, property claims, manual questions, "should refuse" cases. Track token usage and latency, as you did for maintain-ai (F084, F085).
 - Save one Langfuse trace screenshot for the README.

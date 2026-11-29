@@ -6,6 +6,7 @@ import { runTool, type RunToolContext, type ToolSchema } from "./tools.ts";
 import type { ManualSearchResult } from "../rag/search.ts";
 import { finishManualAnswer, type ManualAnswerSource } from "../rag/answers.ts";
 import { MAX_ROUND_TRIPS, MAX_TOKENS, TOO_SLOW_TEXT } from "./limits.ts";
+import { disabledTelemetry, telemetryModel, type AssistantTelemetry } from "./telemetry.ts";
 
 // SDK values are internal; z.custom supplies types, not a replacement input validator.
 export const AssistantState = new StateSchema({
@@ -24,12 +25,20 @@ export const AssistantState = new StateSchema({
 export function createCallModelNode(
   client: Anthropic,
   request: { model: string; system: string; tools: ToolSchema[] },
+  telemetry: AssistantTelemetry = disabledTelemetry,
 ): GraphNode<typeof AssistantState> {
   return async (state) => {
-    const response = await client.messages.create({
-      ...request,
-      max_tokens: MAX_TOKENS,
-      messages: state.messages,
+    const response = await telemetry.observe("call_model", { model: telemetryModel(request.model) }, async (scope) => {
+      const payload = {
+        ...request,
+        max_tokens: MAX_TOKENS,
+        messages: state.messages,
+      };
+      scope.recordDemoIO({ input: payload });
+      const response = await client.messages.create(payload);
+      scope.update({ status: "ok", inputTokens: response.usage?.input_tokens, outputTokens: response.usage?.output_tokens });
+      scope.recordDemoIO({ output: response });
+      return response;
     });
     const text = response.content
       .filter((block): block is Anthropic.TextBlock => block.type === "text")
@@ -93,12 +102,16 @@ export function createRunToolsNode(
 /** Validate current-request evidence and preserve the existing web/plain-text source contract. */
 export function createFinalizeNode(
   onSources?: (sources: ManualAnswerSource[]) => void,
+  telemetry: AssistantTelemetry = disabledTelemetry,
 ): GraphNode<typeof AssistantState> {
-  return (state) => ({
-    reply: finishManualAnswer(
-      state.lastText || (state.roundLimitReached ? TOO_SLOW_TEXT : ""),
-      state.manualSearches, onSources,
-    ),
+  return async (state) => ({
+    reply: await telemetry.observe("finalize", {}, (scope) => {
+      const text = state.lastText || (state.roundLimitReached ? TOO_SLOW_TEXT : "");
+      scope.recordDemoIO({ input: { generatedText: text, searches: state.manualSearches } });
+      const reply = finishManualAnswer(text, state.manualSearches, onSources, scope);
+      scope.recordDemoIO({ output: { reply } });
+      return reply;
+    }),
   });
 }
 
@@ -110,9 +123,9 @@ export function createAssistantGraph(
   onSources?: (sources: ManualAnswerSource[]) => void,
 ) {
   return new StateGraph(AssistantState)
-    .addNode("call_model", createCallModelNode(client, request))
+    .addNode("call_model", createCallModelNode(client, request, ctx.telemetry))
     .addNode("run_tools", createRunToolsNode(ctx))
-    .addNode("finalize", createFinalizeNode(onSources))
+    .addNode("finalize", createFinalizeNode(onSources, ctx.telemetry))
     .addEdge(START, "call_model")
     .addConditionalEdges("call_model", (state) => state.toolCalls.length ? "run_tools" : "finalize", ["run_tools", "finalize"])
     .addConditionalEdges("run_tools", (state) => state.modelCalls < MAX_ROUND_TRIPS ? "call_model" : "finalize", ["call_model", "finalize"])

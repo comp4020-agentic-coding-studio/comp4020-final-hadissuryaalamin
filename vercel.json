@@ -6,7 +6,8 @@
   "installCommand": "ONNXRUNTIME_NODE_INSTALL_CUDA=skip pnpm install --frozen-lockfile",
   "git": {
     "deploymentEnabled": {
-      "main": false
+      "main": false,
+      "stage3-evaluation-langfuse": false
     }
   }
 }
