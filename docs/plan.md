@@ -422,6 +422,33 @@ Stage 2. No permanent scheduler is active. Forced termination and a permanent
 recurring caller remain open. See the
 [acceptance checkpoint](checkpoints/stage3-scheduled-recovery-2026-11-30.md).
 
+**Local process termination (30 November 2026):** GitHub run 15 passed for
+`a67c4a7`. A new local-only crash rehearsal then killed its own compiled app
+child after the reply checkpoint, verified the processing row and claim
+survived in the isolated Preview database, and started a different child.
+Recovery respected the real 180-second lease and reused the saved reply with
+zero model calls or extra claims. LangGraph passes 15 HTTP checks; the normal
+rehearsal retains 14 checks/six usage rows per selector. Typechecking and
+495 unit tests per selector pass, and fixture state is restored. No deployed
+Vercel process, Cloud exporter, scheduler or Production configuration changed.
+The changes are uncommitted. Vercel termination behavior remains open; see the
+[local termination checkpoint](checkpoints/stage3-local-process-termination-2026-11-30.md).
+
+**Stage 3 closeout (30 November 2026):** the original tracing and free category
+evaluation requirements are accepted within the isolated synthetic Preview
+scope. Hosted exporter rejection and timeout leave proposal, confirmation and
+synthetic Slack work successful, with one claim and stable usage. The expiring
+fault package is inactive; temporary access is revoked and normal Preview is
+restored. Cleanup now verifies a fresh per-run actor rather than sharing the
+seed accounts. The hardened local crash rehearsal respects the real job lease
+and recovers with zero additional model calls. Typechecking, 498 unit tests,
+43 PostgreSQL contracts and 19 HTTP contracts per selector pass, along with
+36/36 category evaluation replies. Historical checkpoints above retain their
+original evidence and test counts. Production remains Stage 2. A permanent
+scheduler, live Slack/model-quality acceptance and actual Vercel process
+termination are documented operational limits, not claims of this acceptance.
+See the [closeout record](checkpoints/stage3-closeout-2026-11-30.md).
+
 - **Tracing:** add **Langfuse** (self-hosted or free cloud tier): every Slack request becomes a trace with the tool calls, retrieved chunks, tokens and latency.
 - **Evals:** extend `run_evals.ts` to report per category: database questions, property claims, manual questions, "should refuse" cases. Track token usage and latency, as you did for maintain-ai (F084, F085).
 - Save one Langfuse trace screenshot for the README.
@@ -471,7 +498,7 @@ README sections: what StayCrew does, current architecture and ownership, v1 vs v
 - [x] `v1.0` tag and v1 eval numbers saved
 - [x] pgvector RAG with source citations and an initial live review, deployed and verified on Production; remaining answer/retrieval quality issues are documented
 - [x] LangGraph agent with typed tools, a local scripted v1 vs v2 comparison table and Production rollout; paid model-quality comparison remains separate
-- [x] Langfuse traces and an eval script that runs in CI (GitHub CI, Preview tracing and bounded automatic synthetic recovery verified; permanent scheduling/runtime termination remain open)
+- [x] Langfuse traces and an eval script that runs in CI (synthetic Preview acceptance complete; hosted exporter failures, bounded automatic recovery and local process termination verified; Production rollout and operational limits documented)
 - [ ] One new short-stay feature (turnover tasks or guest-ready check) working end to end in Slack
 - [x] Running on personally owned Vercel + Supabase projects, private runtime secrets configured, quotas and costs documented
 - [ ] README with diagram, eval table, cost

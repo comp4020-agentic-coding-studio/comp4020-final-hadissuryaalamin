@@ -85,6 +85,7 @@ it("packages the original application separately from its Preview-only entrypoin
     expect(readFileSync(`${result.directory}/src/server.ts`, "utf8")).toMatch(/(?:from|require|import)\s*(?:\(\s*)?["']fastify["']\s*(?:\))?/);
     expect(readFileSync(`${result.directory}/src/slack/client.ts`, "utf8")).toContain("createPreviewReplySender(db)");
     expect(readFileSync("src/slack/client.ts", "utf8")).not.toContain("createPreviewReplySender");
+    expect(manifest.packaged.some((file: { path: string }) => file.path.endsWith("/rehearse.ts"))).toBe(false);
     expect(JSON.parse(readFileSync(`${result.directory}/vercel.json`, "utf8")).git.deploymentEnabled).toBe(false);
     expect(manifest.packaged.some((file: { path: string }) => /(?:^data\/|\.env|\.test\.ts$)/.test(file.path))).toBe(false);
     expect(readFileSync(".vercelignore", "utf8")).not.toContain("!scripts/stage3-preview");
@@ -104,5 +105,25 @@ it("packages the original application separately from its Preview-only entrypoin
   } finally {
     expect(resolve(result.directory).startsWith(resolve("data/stage3-preview/packages") + sep)).toBe(true);
     rmSync(result.directory, { recursive: true, force: true }); rmSync(result.manifestPath);
+  }
+});
+
+it("keeps exporter faults opt-in and expires only the dedicated acceptance package", () => {
+  const normal = preparePreviewPackage(), fault = preparePreviewPackage({ exporterFaults: true });
+  try {
+    expect(JSON.parse(readFileSync(normal.manifestPath, "utf8")).exporterFaults).toBe(false);
+    expect(readFileSync(`${normal.directory}/src/assistant/cloud-telemetry.ts`, "utf8")).not.toContain("PreviewFaultExporter");
+    const manifest = JSON.parse(readFileSync(fault.manifestPath, "utf8"));
+    expect(manifest.exporterFaults).toBe(true);
+    expect(Date.parse(manifest.expiresAt) - Date.now()).toBeGreaterThan(590_000);
+    expect(Date.parse(manifest.expiresAt) - Date.now()).toBeLessThanOrEqual(600_000);
+    expect(readFileSync(`${fault.directory}/src/assistant/cloud-telemetry.ts`, "utf8")).toContain("PreviewFaultExporter");
+    expect(readFileSync(`${fault.directory}/src/server.ts`, "utf8")).toContain("Synthetic acceptance expired.");
+    expect(manifest.packaged.some((file: { path: string }) => file.path.endsWith("/exporter-fault.ts"))).toBe(true);
+  } finally {
+    for (const result of [normal, fault]) {
+      expect(resolve(result.directory).startsWith(resolve("data/stage3-preview/packages") + sep)).toBe(true);
+      rmSync(result.directory, { recursive: true, force: true }); rmSync(result.manifestPath);
+    }
   }
 });

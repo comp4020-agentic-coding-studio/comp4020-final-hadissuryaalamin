@@ -13,8 +13,14 @@ node scripts/stage3-preview/prepare-data.ts
 # Builds a source-only package under ignored data/stage3-preview/packages/.
 node scripts/stage3-preview/prepare.ts
 
+# Explicit ten-minute exporter-fault package; normal packages keep the Cloud exporter.
+node scripts/stage3-preview/prepare.ts --exporter-faults
+
 # After the reviewed seed is applied only to the new, empty Preview project:
 node scripts/stage3-preview/rehearse.ts --package <prepared-directory> --seed <private-seed-directory>
+
+# Stops only its own local test process, then waits the real three-minute lease.
+node scripts/stage3-preview/rehearse.ts --package <prepared-directory> --seed <private-seed-directory> --crash
 ```
 
 The currently approved seed is already applied. Read ignored
@@ -23,6 +29,9 @@ private environment/logins and successful rehearsal report. Do not apply a
 new seed to the populated database or discard the original credentials.
 The SQL checks the Preview-specific role and empty tables before inserting
 anything in one transaction. Application migrations remain unchanged.
+Rehearsals create a nonce-named Cleaner for each run and keep its password only
+in memory. Cleanup checks its generated ID and username before deleting only
+that actor's data and exact event IDs. The original fixture accounts remain.
 
 The package contains the original server as `src/application.ts`, a small
 Preview-only `src/server.ts` loader, the fixed model protocol server and its
@@ -31,6 +40,25 @@ Private env files, seed SQL, logs, models, data and tests are excluded.
 The generated configuration disables all automatic Git deployments.
 The generated loader directly imports `fastify` so Vercel's Fastify preset
 can identify its entrypoint before the guarded lazy application import.
+
+The optional `--crash` rehearsal uses LangGraph and instruments only its private
+compiled Slack client. It pauses after the real reply checkpoint, terminates
+that local child with `SIGKILL` and starts a different process. An early
+authorized recovery call must process zero jobs; recovery after the natural
+180-second lease must reuse the reply with zero additional model calls.
+The source package excludes this harness and its pause hook. No Vercel process
+is terminated and no Cloud telemetry is exported by this rehearsal.
+The first completed run and its limits are recorded in the
+[local termination checkpoint](../../docs/checkpoints/stage3-local-process-termination-2026-11-30.md).
+
+`--exporter-faults` adds an explicitly separate collector and exporter wrapper
+only to that acceptance package. The real SDK sends to a loopback HTTP sink
+using synthetic headers: proposal exports are rejected with HTTP 400, and
+claim-confirmation exports stall to exercise the configured timeout. The
+package rejects all incoming work after ten minutes. The local rehearsal
+detects its manifest flag and uses synthetic Langfuse keys; actual Cloud
+credentials are never forwarded to the collector. This option does not alter
+normal packaging, application behavior, or the owner's Langfuse project.
 
 The wrapper requires Preview mode, the exact restricted database login,
 the synthetic model/token, the real assistant loop and a synthetic Slack sender.
@@ -97,4 +125,8 @@ completed probe; its Vault entry and access link were removed afterward.
 There is currently no probe job or secret. See the
 [scheduler review](../../docs/checkpoints/stage3-scheduler-probe-review-2026-11-30.md)
 and [acceptance evidence](../../docs/checkpoints/stage3-scheduled-recovery-2026-11-30.md).
-A permanent recurring caller and forced termination remain unverified.
+A permanent recurring caller and actual Vercel process termination remain
+outside the verified scope. Local process termination and hosted exporter
+rejection/timeout are verified separately. See the
+[Stage 3 closeout](../../docs/checkpoints/stage3-closeout-2026-11-30.md)
+for the complete acceptance boundary and latest evidence.

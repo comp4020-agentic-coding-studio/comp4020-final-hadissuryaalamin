@@ -111,6 +111,12 @@ for implementation decisions and evidence limits.
 
 ## Evaluation and tracing (Stage 3)
 
+Stage 3 is accepted for the isolated synthetic Preview scope. The
+[closeout record](docs/checkpoints/stage3-closeout-2026-11-30.md) maps the
+requirements to evidence, including hosted exporter rejection/timeout,
+durable recovery and the remaining operational limits. Production continues
+to run Stage 2; a Production release is a separate decision.
+
 The separate [versioned category evaluation](evals/stage3/README.md) runs free
 scripted checks against isolated PostgreSQL and CPU SOP retrieval. Both modes
 pass database 7/7, claims 14/14, manual 4/4 and refusal controls 11/11, with
@@ -142,8 +148,16 @@ An owner-approved bounded Supabase Cron probe then recovered the saved reply
 automatically, with no manual drain request or new model generation. Its job
 and temporary credentials were removed; see the
 [scheduled-recovery checkpoint](docs/checkpoints/stage3-scheduled-recovery-2026-11-30.md).
-A permanent recurring caller and runtime termination checks remain open;
-Production telemetry is still disabled. See the [hosted checkpoint](docs/checkpoints/stage3-hosted-tracing-2026-11-30.md),
+A compiled local process-termination rehearsal also preserved the claim and
+saved reply in the Preview database, then recovered after the real job lease
+expired with zero new model calls. See the
+[local crash checkpoint](docs/checkpoints/stage3-local-process-termination-2026-11-30.md).
+A separate ten-minute Vercel acceptance package verified exporter HTTP rejection
+and timeout while proposal, confirmation and a synthetic Slack job still
+succeeded without repeated claims or usage. That package has expired, its
+temporary access is revoked, and the normal Preview alias is restored.
+A permanent recurring caller and actual Vercel process termination are outside
+this acceptance; Production telemetry is still disabled. See the [hosted checkpoint](docs/checkpoints/stage3-hosted-tracing-2026-11-30.md),
 [local setup](docs/local-langfuse.md) and the
 [observed trace example](docs/checkpoints/stage3-cloud-ingestion-2026-11-28.md).
 
