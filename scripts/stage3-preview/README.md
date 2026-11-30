@@ -29,9 +29,11 @@ Preview-only `src/server.ts` loader, the fixed model protocol server and its
 synthetic case definitions. Its provenance manifest is outside the package.
 Private env files, seed SQL, logs, models, data and tests are excluded.
 The generated configuration disables all automatic Git deployments.
+The generated loader directly imports `fastify` so Vercel's Fastify preset
+can identify its entrypoint before the guarded lazy application import.
 
 The wrapper requires Preview mode, the exact restricted database login,
-the synthetic model/token, the real assistant loop and the no-op Slack sender.
+the synthetic model/token, the real assistant loop and a synthetic Slack sender.
 It replaces the model URL with its own loopback listener. Invalid settings
 return a generic 503 before importing the application. No public model-control
 or fixture-reset route is added. Other model messages return a generic error;
@@ -52,9 +54,10 @@ their citation from actual retrieved evidence. Existing auth, proposal,
 confirmation, citation and usage logic remains authoritative.
 
 The rehearsal compiles the package and starts its request handler locally
-against the isolated hosted database. It checks 12 HTTP requests per selector,
+against the isolated hosted database. It checks 14 HTTP requests per selector,
 including auth/validation, proposal versus confirmed writes, a cited SOP,
-refusal and a signed synthetic Slack event. It verifies six usage rows per
+refusal, signed synthetic Slack events and failed-confirmation recovery. It
+verifies six usage rows per
 selector and removes only its test claim/proposal/job/usage afterward. It must
 run before a deployment admits other traffic; do not run its cleanup against
 a shared or populated operational installation.
@@ -62,6 +65,26 @@ a shared or populated operational installation.
 Cloud telemetry is disabled in the prepared private env. An approved hosted
 run must separately review the Preview environment, any Tokyo key transfer,
 test-trace identification, deployment and access. No Vercel build, hosted
-`waitUntil` acceptance, failed-delivery recovery or Cloud trace ingestion is
-established by this local rehearsal. Slack's no-op sender does not simulate a
-delivery failure. See the [checkpoint](../../docs/checkpoints/stage3-preview-fixture-driver-2026-11-30.md).
+`waitUntil` acceptance, hosted failed-delivery recovery or Cloud trace ingestion is
+established by the local rehearsal alone. See the original
+[checkpoint](../../docs/checkpoints/stage3-preview-fixture-driver-2026-11-30.md).
+
+After separate owner approval, a hosted Preview passed normal-path proposal,
+confirmation, SOP and simulated Slack checks with Tokyo trace read-back.
+The branch-only configuration and protected deployment are recorded in the
+[hosted checkpoint](../../docs/checkpoints/stage3-hosted-tracing-2026-11-30.md).
+
+The generated package now replaces only its own Slack client with
+`createPreviewReplySender`. Ordinary synthetic threads succeed without a
+network call. To exercise saved-reply recovery, use the same
+`stage3-delivery-retry-<UUID>` for a signed event's ID and thread timestamp.
+Its first delivery fails after the real worker checkpoints the reply; a later
+attempt succeeds using durable state. This adds no public control endpoint
+and does not modify the normal application Slack client.
+
+The compiled rehearsal makes only that fixture job due immediately and checks
+the existing authorized recovery endpoint. Separate hosted acceptance waits
+the natural 30-second backoff and verifies the failed send and saved-reply
+retry through Cloud API read-back. See the
+[retry checkpoint](../../docs/checkpoints/stage3-hosted-delivery-retry-2026-11-30.md).
+Recurring recovery scheduling and forced termination remain unverified.

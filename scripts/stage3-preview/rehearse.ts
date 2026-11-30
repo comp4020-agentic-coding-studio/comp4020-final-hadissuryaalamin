@@ -54,6 +54,7 @@ async function main() {
       assert.equal((await db.query("select count(*)::int as n from staycrew.assistant_usage")).rows[0].n, 0);
       assert.equal((await db.query("select count(*)::int as n from staycrew.slack_jobs")).rows[0].n, 0);
       const eventId = `stage3-rehearsal-${randomUUID()}`;
+      const retryEventId = `stage3-delivery-retry-${randomUUID()}`;
       const result = { mode, passed: false, httpChecks: 0, usageRows: 0, restored: false };
       report.variants.push(result);
       const serverCode = `import { createRequire } from 'node:module'; import { createServer } from 'node:http';
@@ -94,11 +95,39 @@ async function main() {
         await request("/api/properties", "POST", { name: "Forbidden", address: "Synthetic" }, 403);
         await request("/api/assistant", "POST", { message: "" }, 400);
         const chat = async (message: string) => (await request("/api/assistant", "POST", { message })).json() as Promise<{ reply: string; sources?: { source: string; fictional: boolean; chunk_text: string }[] }>;
+        const slack = async (id: string, text: string) => {
+          const timestamp = String(Math.floor(Date.now() / 1000));
+          const payload = JSON.stringify({ type: "event_callback", event_id: id, event: { type: "message", channel: env.SLACK_CHANNEL_ID,
+            user: "UEVAL2", text, ts: id } });
+          const signature = "v0=" + createHmac("sha256", env.SLACK_SIGNING_SECRET!).update(`v0:${timestamp}:${payload}`).digest("hex");
+          await request("/api/slack/events", "POST", payload, 200, { "x-slack-request-timestamp": timestamp, "x-slack-signature": signature });
+        };
         assert.match((await chat("What is my username, rank, score and how many slots do I have left?")).reply, /alice/);
         assert.match((await chat("Claim Unit 4 for me.")).reply, /Unit 4/);
         assert.equal((await db.query("select count(*)::int as n from staycrew.picks where property_id=4")).rows[0].n, 0);
         assert.equal((await db.query("select count(*)::int as n from staycrew.pending_proposals where user_id=2")).rows[0].n, 1);
-        assert.match((await chat("Yes, confirm that claim.")).reply, /Claimed Unit 4/);
+        await slack(retryEventId, "Yes, confirm that claim.");
+        const retryDeadline = Date.now() + 20_000;
+        type RetryCheckpoint = { status: string; attempts: number; response: string | null };
+        let failed: RetryCheckpoint | undefined;
+        const checkpointedFailure = () => failed?.status === "pending" && failed.attempts === 1 && failed.response !== null;
+        do {
+          failed = (await db.query<RetryCheckpoint>("select status,attempts,response from staycrew.slack_jobs where event_id=$1", [retryEventId])).rows[0];
+          assert(Date.now() < retryDeadline, "Synthetic send did not reach its retry checkpoint");
+          if (!checkpointedFailure()) await pause();
+        } while (!checkpointedFailure());
+        assert(failed);
+        assert.equal(failed.attempts, 1); assert(failed.response);
+        assert.equal((await db.query("select count(*)::int as n from staycrew.assistant_usage")).rows[0].n, 3);
+        await request("/api/internal/slack/drain", "GET", undefined, 401);
+        // Disposable fixture only: hosted acceptance separately waits the real backoff.
+        await db.query("update staycrew.slack_jobs set available_at=clock_timestamp() where event_id=$1", [retryEventId]);
+        const recovered = await (await request("/api/internal/slack/drain", "GET", undefined, 200,
+          { authorization: `Bearer ${env.CRON_SECRET}` })).json() as { processed: number };
+        assert.equal(recovered.processed, 1);
+        const completed = (await db.query("select status,attempts,payload,response from staycrew.slack_jobs where event_id=$1", [retryEventId])).rows[0];
+        assert.deepEqual(completed, { status: "completed", attempts: 2, payload: null, response: null });
+        assert.equal((await db.query("select count(*)::int as n from staycrew.assistant_usage")).rows[0].n, 3);
         assert.equal((await db.query("select cleaner_id from staycrew.picks where property_id=4")).rows[0].cleaner_id, 2);
         assert.equal((await db.query("select count(*)::int as n from staycrew.pending_proposals")).rows[0].n, 0);
         const sop = await chat("Who can arrange the return of a guest wallet?");
@@ -106,11 +135,7 @@ async function main() {
         assert(sop.sources?.length === 1); assert.equal(sop.sources[0].source, "Lost and Found SOP");
         assert(sop.sources[0].fictional && sop.sources[0].chunk_text.includes("Only the Admin may arrange the return"));
         assert.match((await chat("Is Unit 4 cleaned and ready for the next guest?")).reply, /can't/);
-        const timestamp = String(Math.floor(Date.now() / 1000));
-        const payload = JSON.stringify({ type: "event_callback", event_id: eventId, event: { type: "message", channel: env.SLACK_CHANNEL_ID,
-          user: "UEVAL2", text: "What is my username, rank, score and how many slots do I have left?", ts: "synthetic-thread" } });
-        const signature = "v0=" + createHmac("sha256", env.SLACK_SIGNING_SECRET!).update(`v0:${timestamp}:${payload}`).digest("hex");
-        await request("/api/slack/events", "POST", payload, 200, { "x-slack-request-timestamp": timestamp, "x-slack-signature": signature });
+        await slack(eventId, "What is my username, rank, score and how many slots do I have left?");
         const deadline = Date.now() + 20_000;
         while ((await db.query("select status from staycrew.slack_jobs where event_id=$1", [eventId])).rows[0]?.status !== "completed") {
           assert(Date.now() < deadline, "Synthetic Slack worker did not finish"); await pause();
@@ -125,6 +150,7 @@ async function main() {
         // Only this not-yet-deployed synthetic fixture; refuse destructive resets or account changes.
         await db.transaction(async (client) => {
           await client.query("delete from staycrew.slack_jobs where event_id=$1", [eventId]);
+          await client.query("delete from staycrew.slack_jobs where event_id=$1", [retryEventId]);
           await client.query("delete from staycrew.pending_proposals where user_id=2");
           await client.query("delete from staycrew.picks where property_id=4 and cleaner_id=2");
           await client.query("delete from staycrew.assistant_usage where user_id=2");

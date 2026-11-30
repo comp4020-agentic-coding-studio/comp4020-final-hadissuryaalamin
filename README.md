@@ -131,9 +131,16 @@ On 28 November, a local synthetic proposal/confirmation demonstration reached
 Langfuse Cloud Hobby in Tokyo. API read-back verified two traces with 11 nested
 observations per selector, including model generations and both claim tools.
 The owner-provided screenshot below confirms the LangGraph trace tree in the
-Cloud UI. Legacy is API-verified; its UI was not separately reviewed. Actual
-Vercel telemetry lifecycle verification remains pending. Production telemetry
-is still disabled. See [local setup](docs/local-langfuse.md) and the
+Cloud UI. Legacy is API-verified; its UI was not separately reviewed.
+On 30 November, the isolated Vercel Preview also passed normal-path tracing
+checks: proposal, confirmation, cited SOP retrieval and simulated Slack delivery,
+with 23 observations across four traces verified through the Cloud API.
+Hosted synthetic failed-send recovery also passed: after the natural 30-second
+backoff, the worker reused its saved reply without another claim or model call.
+See the [retry checkpoint](docs/checkpoints/stage3-hosted-delivery-retry-2026-11-30.md).
+Recurring recovery scheduling and runtime termination checks remain open;
+Production telemetry is still disabled. See the [hosted checkpoint](docs/checkpoints/stage3-hosted-tracing-2026-11-30.md),
+[local setup](docs/local-langfuse.md) and the
 [observed trace example](docs/checkpoints/stage3-cloud-ingestion-2026-11-28.md).
 
 ![Langfuse Cloud tree for the synthetic LangGraph proposal and confirmation](public/images/langfuse-stage3-langgraph-2026-11-28.png)

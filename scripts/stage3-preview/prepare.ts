@@ -12,7 +12,7 @@ export function preparePreviewPackage() {
   const directory = resolve(`data/stage3-preview/packages/${randomUUID()}`);
   const paths = ["README.md", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json",
     "config/certs/supabase-root-2021.crt", "scripts/prepare.ts", "evals/golden.ts", "evals/fixtures.ts", "evals/stage3/v1.ts",
-    "scripts/stage3-preview/model.ts", "scripts/stage3-preview/runtime.ts",
+    "scripts/stage3-preview/model.ts", "scripts/stage3-preview/runtime.ts", "scripts/stage3-preview/slack.ts",
     ...readdirSync("src", { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts")).map((file) => `src/${file.replaceAll("\\", "/")}`),
     ...readdirSync("public", { recursive: true, encoding: "utf8", withFileTypes: true }).filter((file) => file.isFile()).map((file) =>
       `${file.parentPath.replaceAll("\\", "/")}/${file.name}`)].sort();
@@ -30,7 +30,10 @@ export function preparePreviewPackage() {
     mkdirSync(dirname(join(directory, target)), { recursive: true });
     writeFileSync(join(directory, target), file.bytes, { flag: "wx" });
   }
-  writeFileSync(join(directory, "src/server.ts"), 'import { createPreviewHandler } from "../scripts/stage3-preview/runtime.ts";\nasync function loadApplication() { return await import("./application.ts"); }\nexport default createPreviewHandler(loadApplication);\n', { flag: "wx" });
+  // The Fastify preset selects entrypoints by a direct framework import.
+  writeFileSync(join(directory, "src/server.ts"), 'import "fastify";\nimport { createPreviewHandler } from "../scripts/stage3-preview/runtime.ts";\nasync function loadApplication() { return await import("./application.ts"); }\nexport default createPreviewHandler(loadApplication);\n', { flag: "wx" });
+  // Replace only the packaged sender; the normal Slack client stays unchanged.
+  writeFileSync(join(directory, "src/slack/client.ts"), 'import { db } from "../db/index.ts";\nimport { createPreviewReplySender } from "../../scripts/stage3-preview/slack.ts";\nexport const postThreadReply = createPreviewReplySender(db);\n');
   const config = JSON.parse(readFileSync("vercel.json", "utf8"));
   config.git = { deploymentEnabled: false };
   writeFileSync(join(directory, "vercel.json"), JSON.stringify(config, null, 2) + "\n", { flag: "wx" });

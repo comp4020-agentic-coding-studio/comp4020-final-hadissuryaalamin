@@ -81,6 +81,10 @@ it("packages the original application separately from its Preview-only entrypoin
     const manifest = JSON.parse(readFileSync(result.manifestPath, "utf8"));
     expect(readFileSync(`${result.directory}/src/application.ts`, "utf8")).toBe(readFileSync("src/server.ts", "utf8"));
     expect(readFileSync(`${result.directory}/src/server.ts`, "utf8")).toContain("createPreviewHandler");
+    // Match Vercel's published Fastify entrypoint-detection contract.
+    expect(readFileSync(`${result.directory}/src/server.ts`, "utf8")).toMatch(/(?:from|require|import)\s*(?:\(\s*)?["']fastify["']\s*(?:\))?/);
+    expect(readFileSync(`${result.directory}/src/slack/client.ts`, "utf8")).toContain("createPreviewReplySender(db)");
+    expect(readFileSync("src/slack/client.ts", "utf8")).not.toContain("createPreviewReplySender");
     expect(JSON.parse(readFileSync(`${result.directory}/vercel.json`, "utf8")).git.deploymentEnabled).toBe(false);
     expect(manifest.packaged.some((file: { path: string }) => /(?:^data\/|\.env|\.test\.ts$)/.test(file.path))).toBe(false);
     expect(readFileSync(".vercelignore", "utf8")).not.toContain("!scripts/stage3-preview");

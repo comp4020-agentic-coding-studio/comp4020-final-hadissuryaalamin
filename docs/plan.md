@@ -374,6 +374,32 @@ telemetry or Vercel deployment was used. Hosted trace identification/export,
 runtime lifecycle, delivery-failure recovery and deployment approval remain
 open. See the [checkpoint](checkpoints/stage3-preview-fixture-driver-2026-11-30.md).
 
+**Hosted Preview tracing (30 November 2026):** after explicit approval, the
+owner's Vercel project received branch-only Preview configuration and a separate
+synthetic source deployment. Its first build exposed a Fastify entrypoint
+detection issue; a direct framework import in the generated loader fixed it.
+The READY deployment passed proposal, confirmation, cited SOP and simulated
+Slack worker checks. Independent Cloud API reads verified four traces and
+23 observations. Test state was restored, temporary access was revoked and
+Production still serves Stage 2. Typechecking, 493 unit tests per selector and
+the updated compiled rehearsal passed. The small loader fix remains
+uncommitted. Hosted failed-send/retry recovery and runtime termination checks
+remain open. See the [checkpoint](checkpoints/stage3-hosted-tracing-2026-11-30.md).
+
+**Hosted delivery retry (30 November 2026):** the owner requested the next
+synthetic Preview failure case. A sender confined to the generated package
+fails the first send using the durable job attempt number and accepts its
+saved reply on retry. An initial PostgreSQL lookup bug in that simulator was
+fixed and covered by the compiled rehearsal. The corrected Vercel deployment
+passes natural 30-second backoff, duplicate-event handling and signed recovery.
+Cloud API read-back verifies three job traces/16 observations: the claim
+commits before `delivery_failed`; retry has `reusedReply=true` and no new
+generation. Usage and claim counts stay unchanged on retry. Typechecking,
+495 unit tests and 14 compiled HTTP checks per selector pass; fixture state
+is restored and temporary access revoked. Source changes remain uncommitted.
+Recurring recovery scheduling and forced termination remain open. See the
+[retry checkpoint](checkpoints/stage3-hosted-delivery-retry-2026-11-30.md).
+
 - **Tracing:** add **Langfuse** (self-hosted or free cloud tier): every Slack request becomes a trace with the tool calls, retrieved chunks, tokens and latency.
 - **Evals:** extend `run_evals.ts` to report per category: database questions, property claims, manual questions, "should refuse" cases. Track token usage and latency, as you did for maintain-ai (F084, F085).
 - Save one Langfuse trace screenshot for the README.
@@ -423,7 +449,7 @@ README sections: what StayCrew does, current architecture and ownership, v1 vs v
 - [x] `v1.0` tag and v1 eval numbers saved
 - [x] pgvector RAG with source citations and an initial live review, deployed and verified on Production; remaining answer/retrieval quality issues are documented
 - [x] LangGraph agent with typed tools, a local scripted v1 vs v2 comparison table and Production rollout; paid model-quality comparison remains separate
-- [x] Langfuse traces and an eval script that runs in CI (synthetic Cloud traces and GitHub CI verified; hosted application tracing acceptance remains open)
+- [x] Langfuse traces and an eval script that runs in CI (GitHub CI, normal-path Preview tracing and synthetic failed-send recovery verified; recurring scheduling/runtime termination remain open)
 - [ ] One new short-stay feature (turnover tasks or guest-ready check) working end to end in Slack
 - [x] Running on personally owned Vercel + Supabase projects, private runtime secrets configured, quotas and costs documented
 - [ ] README with diagram, eval table, cost
