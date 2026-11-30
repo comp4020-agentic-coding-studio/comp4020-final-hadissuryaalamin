@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
@@ -37,9 +37,8 @@ export async function compareOrchestrations(only?: string) {
   const sameInputs = legacy.goldenSetSha256 === langgraph.goldenSetSha256 && legacy.messages === langgraph.messages;
   const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   const files = [
-    "package.json", "pnpm-lock.yaml", "src/assistant/client.ts", "src/assistant/graph.ts", "src/assistant/limits.ts",
-    "src/assistant/tools.ts", "src/assistant/proposals.ts", "src/assistant/usage.ts", "src/rag/answers.ts", "src/rag/search.ts",
-    "evals/fixtures.ts", "evals/golden.ts", "evals/replay.ts", "evals/run_evals.ts", "evals/stage2/run_comparison.ts",
+    "package.json", "pnpm-lock.yaml", "evals/fixtures.ts", "evals/golden.ts", "evals/replay.ts", "evals/run_evals.ts", "evals/stage2/run_comparison.ts",
+    ...readdirSync("src", { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts")).map((file) => `src/${file.replaceAll("\\", "/")}`),
   ];
   return {
     version: 1, generatedAt: new Date().toISOString(), mode: "scripted-protocol-comparison",

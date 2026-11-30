@@ -55,8 +55,9 @@ export async function main(live: boolean) {
   const runDirectory = resolve(`data/evals/stage1-${live ? "live" : "preflight"}-${randomUUID()}`);
   mkdirSync(runDirectory, { recursive: true });
   const scopeHash = sha(JSON.stringify(scope));
-  const files = ["src/assistant/client.ts", "src/assistant/tools.ts", "src/rag/answers.ts", "src/rag/search.ts", "src/rag/embeddings.ts", "src/rag/relevance.ts",
-    ...readdirSync("documents/cleaner-sops").filter((name) => name.endsWith(".md")).map((name) => `documents/cleaner-sops/${name}`)];
+  const files = [...readdirSync("documents/cleaner-sops").filter((name) => name.endsWith(".md")).map((name) => `documents/cleaner-sops/${name}`),
+    ...readdirSync("src", { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts")).map((file) => `src/${file.replaceAll("\\", "/")}`),
+  ];
   const sourceHashes = Object.fromEntries(files.map((file) => [file, sha(readFileSync(file, "utf8"))]));
   const report = {
     mode: live ? "live" : "preflight", startedAt: new Date().toISOString(), complete: false,

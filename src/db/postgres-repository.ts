@@ -3,8 +3,8 @@ import { PostgresDatabase } from "./postgres.ts";
 import type { CleanerRow, PickRow, PropertyRow, Rank, UserRow } from "./types.ts";
 import { capForRank, computeLeaderboard, computeScore } from "../ranking/index.ts";
 import { hashPassword, verifyPassword } from "../auth/password.ts";
-import type { ClaimResult, ReleaseResult } from "../api/cleaner.ts";
-import type { ReviewBatchItem } from "../api/admin.ts";
+import type { ClaimResult, ReleaseResult } from "../claims/index.ts";
+import type { ReviewBatchItem } from "../reviews/index.ts";
 import type { RecordUsageArgs, UsageSummary } from "../assistant/usage.ts";
 
 function pgError(error: unknown, code: string, constraint?: string): boolean {

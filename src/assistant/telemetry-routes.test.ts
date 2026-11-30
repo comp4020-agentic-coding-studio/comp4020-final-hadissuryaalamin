@@ -12,9 +12,6 @@ import { getUsageSummary } from "./usage.ts";
 const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
 vi.mock("@anthropic-ai/sdk", () => ({ default: vi.fn(function () { return { messages: { create: createMock } }; }) }));
 vi.mock("@vercel/functions", () => ({ waitUntil: vi.fn(), attachDatabasePool: vi.fn() }));
-// Only the buildApp ownership test imports the application singleton module.
-vi.mock("../db/index.ts", () => ({ db: databaseForServer }));
-let databaseForServer: ReturnType<typeof createEvalFixture>;
 let db: ReturnType<typeof createEvalFixture>;
 let exporter: InMemorySpanExporter;
 let provider: TracerProvider;
@@ -76,9 +73,8 @@ it("keeps a completed reply when Vercel registration and provider flushing fail"
 });
 
 it("returns web and Slack acknowledgements before flush, then drains child tasks before owner shutdown", async () => {
-  databaseForServer = db;
-  const { buildApp } = await import("../server.ts");
-  const app = buildApp({ telemetry });
+  const { buildApp } = await import("../app.ts");
+  const app = buildApp({ db, telemetry });
   let finish!: () => void;
   const flush = vi.spyOn(provider, "forceFlush").mockImplementation(() => new Promise<void>((resolve) => { finish = resolve; }));
   const shutdown = vi.spyOn(provider, "shutdown");

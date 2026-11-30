@@ -8,7 +8,7 @@ import { runAssistant, type HistoryTurn } from "../src/assistant/client.ts";
 import { clearProposal, getProposal } from "../src/assistant/proposals.ts";
 import { runTool } from "../src/assistant/tools.ts";
 import { getUsageSummary } from "../src/assistant/usage.ts";
-import { claimProperty } from "../src/api/cleaner.ts";
+import { claimProperty } from "../src/claims/index.ts";
 import { ACTORS, context, createEvalFixture } from "./fixtures.ts";
 import { GOLDEN_SET, type EvalTurn } from "./golden.ts";
 import { startReplayServer } from "./replay.ts";

@@ -1,5 +1,12 @@
 import { PostgresDatabase } from "../db/postgres.ts";
-import type { RunToolContext } from "../assistant/tools.ts";
+import type { ApplicationDatabase } from "../db/postgres.ts";
+import type { AssistantTelemetry } from "../assistant/telemetry.ts";
+
+export interface ManualSearchContext {
+  db: ApplicationDatabase;
+  userId: number;
+  telemetry?: AssistantTelemetry;
+}
 import { embed, EMBEDDING_ID, vectorLiteral } from "./embeddings.ts";
 import { relevanceScores, MIN_RELEVANCE_LOGIT } from "./relevance.ts";
 import { disabledTelemetry } from "../assistant/telemetry.ts";
@@ -30,7 +37,7 @@ const DOCUMENT_SCOPE = `EXISTS (SELECT 1 FROM staycrew.users u WHERE u.id = $2
     AND (u.role = 'admin' OR EXISTS (
       SELECT 1 FROM staycrew.picks p WHERE p.cleaner_id = u.id AND p.property_id = pr.id)))))`;
 
-export async function searchManuals(ctx: RunToolContext, input?: Record<string, unknown>): Promise<ManualSearchResult> {
+export async function searchManuals<Context extends ManualSearchContext>(ctx: Context, input?: Record<string, unknown>): Promise<ManualSearchResult> {
   return (ctx.telemetry ?? disabledTelemetry).observe("retrieval", {
     scope: input?.property_id === undefined ? "general" : "property",
   }, async (scope) => {
@@ -42,7 +49,7 @@ export async function searchManuals(ctx: RunToolContext, input?: Record<string, 
   });
 }
 
-async function searchPermittedManuals(ctx: RunToolContext, input?: Record<string, unknown>): Promise<ManualSearchResult> {
+async function searchPermittedManuals(ctx: ManualSearchContext, input?: Record<string, unknown>): Promise<ManualSearchResult> {
   const result = (status: ManualSearchResult["status"], message: string): ManualSearchResult => ({ status, message, chunks: [] });
   const propertyId = input?.property_id === undefined ? null : input.property_id;
   const query = typeof input?.query === "string" ? input.query.trim() : "";

@@ -16,7 +16,9 @@ vi.mock("../realtime/broadcast.ts", () => ({
   registerClient: vi.fn(),
 }));
 import { broadcast } from "../realtime/broadcast.ts";
-import adminRoutes, { createProperty, applyReviewBatch } from "./admin.ts";
+import adminRoutes from "./admin.ts";
+import { createProperty } from "../properties/index.ts";
+import { applyReviewBatch } from "../reviews/index.ts";
 
 beforeAll(() => {
   process.env.SESSION_SECRET = "test-secret";

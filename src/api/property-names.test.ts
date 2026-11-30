@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createConnection } from "../db/connection.ts";
 import { migrate } from "../db/schema.ts";
 import { createSessionToken, SESSION_COOKIE_NAME } from "../auth/session.ts";
-import adminRoutes, { propertyNameTaken } from "./admin.ts";
+import adminRoutes from "./admin.ts";
+import { propertyNameTaken } from "../properties/index.ts";
 import { runTool } from "../assistant/tools.ts";
 import { getProposal, clearProposal } from "../assistant/proposals.ts";
 
