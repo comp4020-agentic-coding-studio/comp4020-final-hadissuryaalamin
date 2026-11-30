@@ -53,7 +53,7 @@ decryption disabled; no values were printed. No Langfuse or
 
 The old Preview environment still has database and application variable
 entries. Their presence does not prove a usable or isolated database.
-[The Preview retirement record](../vercel-preview.md) says its database role
+[The Preview retirement record](../guides/vercel-preview.md) says its database role
 was disabled before the Production import. Keep it disabled.
 
 Supabase project metadata identifies one active project named `StayCrewV2`

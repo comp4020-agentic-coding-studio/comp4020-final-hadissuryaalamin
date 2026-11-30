@@ -53,7 +53,7 @@ Start a fresh conversation for each independent check:
 | What is my score and how many reviews do I have? | Null/unavailable score and three active-period reviews; no inference of zero reviews |
 
 You can also ask in Indonesian; the SOP sources remain English. Check facts and
-citations against `documents/cleaner-sops/`. Reload the page to clear on-screen
+citations against `knowledge/cleaner-sops/`. Reload the page to clear on-screen
 conversation history. Manual observations are not a measured answer-quality score.
 
 ## Stop or reset

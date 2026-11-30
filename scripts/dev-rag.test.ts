@@ -19,7 +19,7 @@ it("explains an existing sandbox session without overwriting it or exposing prov
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("Local RAG session already exists: data/local-rag/session.json.");
-    expect(result.stderr).toContain("docs/local-rag.md");
+    expect(result.stderr).toContain("docs/guides/local-rag.md");
     expect(result.stdout + result.stderr).not.toContain(token);
     expect(readFileSync(join(local, "session.json"), "utf8")).toBe(session);
   } finally { rmSync(directory, { recursive: true, force: true }); }

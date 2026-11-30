@@ -7,7 +7,7 @@ those setup steps and continue independent implementation or verification.
 ## Current handoff
 
 Production is operational at [staycrew-v2.vercel.app](https://staycrew-v2.vercel.app).
-The [final cutover record](migrations/production-cutover-2026-11-23.md) contains
+The [final cutover record](../migrations/production-cutover-2026-11-23.md) contains
 the deployment, final backup, import, restore and integration evidence.
 
 - The tested Production artifact is `dpl_CGuScPs6eKi5tLHfFrPSQ7Ywy4Gm`, revision
@@ -75,7 +75,7 @@ for import/export or purchase an IPv4 add-on automatically.
 If the password is unavailable, the owner performs any reset and records the
 new value privately. The application runtime uses a different database role.
 
-These gates are recorded in [the backup and owner verification](backups/fly-v1-2026-11-23.md).
+These gates are recorded in [the backup and owner verification](../backups/fly-v1-2026-11-23.md).
 Keep owner credentials out of the application's runtime configuration.
 See [Supabase's connection guidance](https://supabase.com/docs/guides/database/connecting-to-postgres).
 

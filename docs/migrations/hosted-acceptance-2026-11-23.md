@@ -69,4 +69,4 @@ manually; a recurring production scheduler is not configured. Source backup,
 owner access, and target export/restore rehearsal have since passed. A final
 write-paused snapshot, private Admin credential, production import and its
 export/restore, recurring recovery, and traffic/webhook cutover remain open.
-Follow [the production cutover guide](../production-cutover.md).
+Follow [the production cutover guide](../guides/production-cutover.md).

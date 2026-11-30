@@ -73,7 +73,7 @@ async function main() {
     runtimeUrl.username = "staycrew_local_runtime";
     runtimeUrl.password = runtimePassword;
     process.env.DATABASE_URL = runtimeUrl.toString();
-    const chunks = await ingestManifest(owner, resolve("documents/cleaner-sops/manifest.json"));
+    const chunks = await ingestManifest(owner, resolve("knowledge/cleaner-sops/manifest.json"));
     await owner.close(); owner = undefined;
     const { db } = await import("../src/db/index.ts");
     assert(db instanceof PostgresDatabase);
@@ -107,7 +107,7 @@ async function main() {
 main().catch((error: unknown) => {
   const fileError = error as NodeJS.ErrnoException | null;
   if (fileError?.code === "EEXIST" && fileError.path === stateFile) {
-    console.error("Local RAG session already exists: data/local-rag/session.json. If it is running, stop it with node scripts/dev-rag.ts --stop. Otherwise follow docs/local-rag.md to recover the stale session safely.");
+    console.error("Local RAG session already exists: data/local-rag/session.json. If it is running, stop it with node scripts/dev-rag.ts --stop. Otherwise follow docs/guides/local-rag.md to recover the stale session safely.");
     process.exitCode = 1;
     return;
   }

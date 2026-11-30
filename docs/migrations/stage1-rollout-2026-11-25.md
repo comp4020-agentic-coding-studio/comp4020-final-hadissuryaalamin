@@ -40,7 +40,7 @@ Two additive owner migrations are ready:
 2. `supabase/migrations/20261124054817_general_cleaner_sops.sql`: nullable
    property IDs for general sources and a partial unique general-source index.
 
-The [general manifest](../../documents/cleaner-sops/manifest.json) contains six
+The [general manifest](../../knowledge/cleaner-sops/manifest.json) contains six
 English SOP drafts, classified `fictional: true`. Local ingestion creates 31
 chunks. Persist chunk text, vector(384), source, hash, model identity, fictional
 flag and scope in PostgreSQL; the original Markdown remains in the repository.

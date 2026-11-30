@@ -1,5 +1,7 @@
 # Cleaner Performance & Property Preference
 
+Development guides, plans, and release records are indexed in [Engineering documentation](docs/README.md). Assistant source material is indexed in [Knowledge corpus](knowledge/README.md).
+
 ## What this is
 
 This is an internal tool for one short-stay accommodation business. It has two
@@ -11,14 +13,14 @@ copy, because there is no stranger to market to.
 
 StayCrewV2 targets independently owned Vercel + Supabase hosting. Its application
 address is [staycrew-v2.vercel.app](https://staycrew-v2.vercel.app); accounts are
-private. The [setup and release record](docs/production-cutover.md) documents
+private. The [setup and release record](docs/guides/production-cutover.md) documents
 which deployment and data transfer have been verified, and how to recover or
 roll back. The original Fly/SQLite baseline is retained as the migration
 source and recovery reference.
 
 The app now supports PostgreSQL, durable confirmations and Slack jobs, and
-browser polling across instances. See the [migration status](docs/migration.md),
-[PostgreSQL guide](docs/postgresql.md), [durable-state guide](docs/serverless-state.md),
+browser polling across instances. See the [migration status](docs/plans/migration.md),
+[PostgreSQL guide](docs/guides/postgresql.md), [durable-state guide](docs/guides/serverless-state.md),
 and [hosted acceptance](docs/migrations/hosted-acceptance-2026-11-23.md).
 The original application baseline remains in the v1.0 Git tag.
 
@@ -31,13 +33,13 @@ cleaner. The subsequent free protocol replay passed 28/28 per variant.
 Stage 1 document RAG is live on the existing web application, with
 scope-filtered pgvector search and CPU multilingual E5 embeddings. A local
 multilingual cross-encoder checks retrieved excerpts for relevance. The shipped English
-documents are six [cleaner SOP drafts](documents/cleaner-sops/README.md), replacing
+documents are six [cleaner SOP drafts](knowledge/cleaner-sops/README.md), replacing
 the invented Unit 1/Unit 2 manuals. The owner approved publishing these drafts
 as fictional examples; real operating-policy approval remains pending. General SOPs are searchable by every signed-in
 Cleaner/Admin, including Cleaners without claims. Property-specific documents
 still require Admin access or the current Cleaner's claim. Manual answers require source citations and fictional labels, and
 acknowledge missing information. The unscored-cleaner tool now includes its
-actual active-period review count. See the [implementation/runbook](docs/property-documents.md)
+actual active-period review count. See the [implementation/runbook](docs/guides/property-documents.md)
 and [separate retrieval evidence](evals/stage1/README.md): 15/15 positive retrieval
 hits across English/Indonesian queries and 29/29 including controls. An approved
 [12-case live Claude review](evals/stage1/live-review-2026-11-25.md) found 9 full
@@ -163,7 +165,7 @@ temporary access is revoked, and the normal Preview alias is restored.
 A permanent recurring caller and actual Vercel process termination are outside
 the synthetic Preview acceptance. The existing Production recovery scheduler
 is active every minute and was retained for the Stage 3 release. See the [hosted checkpoint](docs/checkpoints/stage3-hosted-tracing-2026-11-30.md),
-[local setup](docs/local-langfuse.md) and the
+[local setup](docs/guides/local-langfuse.md) and the
 [observed trace example](docs/checkpoints/stage3-cloud-ingestion-2026-11-28.md).
 
 ![Langfuse Cloud tree for the synthetic LangGraph proposal and confirmation](public/images/langfuse-stage3-langgraph-2026-11-28.png)
@@ -179,14 +181,14 @@ readable labels such as `Claim proposal: proposal_created`,
 Preview outputs. The updated synthetic demo deliberately fails one delivery,
 then reuses the saved reply without another claim or model call. Both
 17-observation traces were verified through the Cloud API; their new UI has not
-yet been visually reviewed. See [how to read the trace](docs/local-langfuse.md#reading-the-new-trace)
+yet been visually reviewed. See [how to read the trace](docs/guides/local-langfuse.md#reading-the-new-trace)
 and the [outcome checkpoint](docs/checkpoints/stage3-readable-outcomes-2026-11-30.md).
 
 For learning, the owner-approved `pnpm trace:stage3 --show-demo-io` command
 also shows the fixed synthetic demo's prompts, model payloads, tool arguments,
 results and fake delivery details, with credentials redacted. Ordinary app
 startup and the default command retain the metadata/outcome-only policy. See
-[temporary synthetic IO capture](docs/local-langfuse.md#temporary-full-synthetic-preview-mode)
+[temporary synthetic IO capture](docs/guides/local-langfuse.md#temporary-full-synthetic-preview-mode)
 for the fields, limits and return-to-default command. Already exported debug
 traces remain in Cloud until separately removed.
 
@@ -330,7 +332,7 @@ SESSION_SECRET=... SEED_ADMIN_USERNAME=admin SEED_ADMIN_PASSWORD=... pnpm start
 The server listens on port 8080. Set private `DATABASE_URL` to use PostgreSQL;
 without it, SQLite remains in `data/app.db`.
 PostgreSQL migrations, runtime-role setup, import and local checks are documented
-in [docs/postgresql.md](docs/postgresql.md). The two `SEED_ADMIN_*` variables
+in [docs/guides/postgresql.md](docs/guides/postgresql.md). The two `SEED_ADMIN_*` variables
 create the first Admin on an empty database; after that the Admin creates
 everyone else. The assistant needs `ANTHROPIC_AUTH_TOKEN`; Slack needs
 `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET` and `SLACK_CHANNEL_ID`. Configure
@@ -351,7 +353,7 @@ The assistant is a thin wrapper (`src/assistant/client.ts`) around the
 Anthropic API, given a small set of read/propose tools (`get_my_status`,
 `get_leaderboard`, `get_properties`, `propose_claim_property`,
 `propose_release_property`, `execute_pending_action`,
-`cancel_pending_action`) — see `docs/superpowers/specs/` for the original
+`cancel_pending_action`) — see `docs/designs/` for the original
 design. To run it:
 
 1. Create an owner-managed Anthropic API key.
@@ -390,4 +392,4 @@ propose-then-confirm flow, so nothing executes on the first message.
 
 Every request is verified against `SLACK_SIGNING_SECRET` (HMAC over the
 raw body, rejecting anything older than 5 minutes) before anything runs.
-Full design and threat notes: `docs/superpowers/specs/2026-10-12-slack-integration-design.md`.
+Full design and threat notes: `docs/designs/2026-10-12-slack-integration-design.md`.

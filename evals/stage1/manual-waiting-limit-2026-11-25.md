@@ -14,7 +14,7 @@ the waiting limit and backup contact. No duration in minutes is invented.
 
 The expanded source panel shows **Delayed Access SOP**, with the **Agree the next
 step** excerpt. The visible excerpt supports those claims and matches the
-corresponding section of `documents/cleaner-sops/delayed-access.md`.
+corresponding section of `knowledge/cleaner-sops/delayed-access.md`.
 
 Qualitative outcome: **pass for this manually observed Indonesian paraphrase**.
 The previously discussed retrieval miss is not present in this observed reply.

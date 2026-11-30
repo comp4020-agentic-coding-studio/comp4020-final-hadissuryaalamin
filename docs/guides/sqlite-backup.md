@@ -35,7 +35,7 @@ must be verified before running production commands. No Fly CLI or Fly token
 was available on `PATH`/in the process environment during the initial baseline.
 The subsequent acquisition found the existing token in private
 `mise.local.toml` and installed verified Fly CLI `v0.5.14` under ignored
-`data/tooling/flyctl/`. See [the completed production acquisition](backups/fly-v1-2026-11-22.md).
+`data/tooling/flyctl/`. See [the completed production acquisition](../backups/fly-v1-2026-11-22.md).
 
 On the verified source machine, run an online backup with SQLite's backup API
 or its `.backup` command and transfer that snapshot through an authenticated
@@ -106,4 +106,4 @@ and reports in the approved private backup directory.
 
 Keep the rehearsal separate from final cutover. The final snapshot must
 account for every write after the rehearsal; use the write pause and rollback
-sequence in [migration.md](migration.md).
+sequence in [migration.md](../plans/migration.md).

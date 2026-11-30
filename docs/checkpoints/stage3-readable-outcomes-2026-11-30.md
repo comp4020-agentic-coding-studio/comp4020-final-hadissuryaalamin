@@ -85,7 +85,7 @@ passed; it does not claim every child operation succeeded.
 
 ## Evidence and reading guide
 
-The [local Langfuse guide](../local-langfuse.md#reading-the-new-trace) shows the
+The [local Langfuse guide](../guides/local-langfuse.md#reading-the-new-trace) shows the
 exact expected tree and which node/Preview fields to inspect. Private trace
 URLs and IDs remain in ignored receipts, not repository documentation.
 

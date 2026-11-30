@@ -1,7 +1,7 @@
 # Vercel preview setup
 
 This is the historical Preview setup and verification record. Production is
-now operational; see the [final cutover](migrations/production-cutover-2026-11-23.md).
+now operational; see the [final cutover](../migrations/production-cutover-2026-11-23.md).
 The old Preview role was disabled before data import. Keep it blocked and
 provision an isolated Preview database before future hosted development.
 
@@ -15,7 +15,7 @@ successfully signed in as Preview Admin: login, the home page, and authenticated
 property/leaderboard reads return HTTP 200. Deployed property creation and Cleaner
 claims are also confirmed in audit logs. Broader workflow acceptance remains
 pending; no production cutover has been performed. A subsequent
-[hosted acceptance run](migrations/hosted-acceptance-2026-11-23.md) passed 55 HTTP
+[hosted acceptance run](../migrations/hosted-acceptance-2026-11-23.md) passed 55 HTTP
 requests, adding role boundaries, claim races, capacity/demotion, signed Slack
 processing, and manual job recovery with stubs. The owner-created temporary
 share link for that run was revoked and the login redirect verified.
@@ -285,7 +285,7 @@ CLI token or development OIDC token.
    across Supabase pools was verified with local tool execution. The deployed
    live-model confirmation loop was subsequently verified in the separate staged
    Production build, including two authorized real Slack messages; see
-   [Production provider acceptance](migrations/production-provider-acceptance-2026-11-23.md).
+   [Production provider acceptance](../migrations/production-provider-acceptance-2026-11-23.md).
    Recurring recovery remains open. This Preview suite itself made no paid model
    request and sent no real Slack message.
 5. Record the URL and aggregate results. Arrange real provider credentials and a

@@ -57,4 +57,4 @@ restore, and traffic cutover remain required.
 
 The private one-shot harness refuses another run until its evidence is reviewed.
 Temporary share access must be revoked by the owner and anonymously verified
-before final data import. Follow [the cutover guide](../production-cutover.md).
+before final data import. Follow [the cutover guide](../guides/production-cutover.md).

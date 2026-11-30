@@ -72,7 +72,7 @@ New ignored evidence paths; no earlier receipts were overwritten:
 - Category evaluation: `data/evals/stage3/evaluation-06de4a24-4197-4554-b3d5-d5d3c98b65ae.json`.
 - Unit, HTTP, category and Cloud command logs: `data/stage3-debug-io/`.
 
-The [local guide](../local-langfuse.md#temporary-full-synthetic-preview-mode)
+The [local guide](../guides/local-langfuse.md#temporary-full-synthetic-preview-mode)
 describes each node's input/output and the command to stop future detailed
 capture. Trace links remain in private receipts rather than repository docs.
 

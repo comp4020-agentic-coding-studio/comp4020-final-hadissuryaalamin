@@ -2,18 +2,18 @@
 
 Stage 1 is implemented locally, with retrieval/contract checks on 24–25 November
 and an initial approved live review on 25 November 2026. The owner-approved
-[Production rollout](migrations/stage1-rollout-2026-11-25.md) installed both RAG
+[Production rollout](../migrations/stage1-rollout-2026-11-25.md) installed both RAG
 migrations and 31 shared chunks from six fictional SOPs. Public login, access
 controls and real native CPU retrieval on Vercel passed 14 acceptance checks.
-See [ADR 0006](decisions/0006-property-document-retrieval.md) for the stack
-decision, [ADR 0007](decisions/0007-multilingual-embeddings.md) for the owner-approved
-multilingual model switch, [ADR 0008](decisions/0008-multilingual-relevance-check.md)
-for relevance checking, [ADR 0009](decisions/0009-general-cleaner-sop-access.md)
-for shared staff access, and [the evaluation record](../evals/stage1/README.md) for evidence.
+See [ADR 0006](../decisions/0006-property-document-retrieval.md) for the stack
+decision, [ADR 0007](../decisions/0007-multilingual-embeddings.md) for the owner-approved
+multilingual model switch, [ADR 0008](../decisions/0008-multilingual-relevance-check.md)
+for relevance checking, [ADR 0009](../decisions/0009-general-cleaner-sop-access.md)
+for shared staff access, and [the evaluation record](../../evals/stage1/README.md) for evidence.
 
 ## Content and ingestion
 
-The [six English cleaner SOP drafts](../documents/cleaner-sops/README.md) cover
+The [six English cleaner SOP drafts](../../knowledge/cleaner-sops/README.md) cover
 regular cleaning, lost and found, damage reporting, delayed access, choosing
 preferred properties and creating an invoice. They replace the invented Unit 1
 and Unit 2 manuals/checklists at the owner's request. Business-specific policies,
@@ -22,7 +22,7 @@ drafts as fictional examples until approved.
 
 These are general cleaner procedures. The owner approved shared access for all
 signed-in Cleaners/Admins, including accounts without property claims. The
-[manifest](../documents/cleaner-sops/manifest.json) marks each source explicitly
+[manifest](../../knowledge/cleaner-sops/manifest.json) marks each source explicitly
 as general. General rows have a null property ID and are stored only once.
 Property-specific manuals retain their earlier access restrictions. The owner
 approved Production ingestion/publication with fictional labels retained;
@@ -214,12 +214,12 @@ instead of inventing review history or suggesting nonexistent claims to release.
 
 ## Local verification
 
-The [initial 12-case live review](../evals/stage1/live-review-2026-11-25.md)
+The [initial 12-case live review](../../evals/stage1/live-review-2026-11-25.md)
 found two citation failures and a safe waiting-limit retrieval miss. The
 subsequent citation changes have free regression coverage; no second paid run
 was performed. The original measured report is preserved.
 
-A later [owner-supplied waiting-limit screenshot](../evals/stage1/manual-waiting-limit-2026-11-25.md)
+A later [owner-supplied waiting-limit screenshot](../../evals/stage1/manual-waiting-limit-2026-11-25.md)
 shows a correct answer with Delayed Access SOP's "Agree the next step" excerpt.
 This manual Indonesian paraphrase passes qualitative source review. It does not
 rerun the exact original question or revise its measured partial result.

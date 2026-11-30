@@ -1,6 +1,6 @@
 # Hosted Supabase setup
 
-Production cutover is complete; see the [release record](migrations/production-cutover-2026-11-23.md).
+Production cutover is complete; see the [release record](../migrations/production-cutover-2026-11-23.md).
 The active application uses `staycrew_production`. The original Preview role
 `staycrew_runtime` is now NOLOGIN and has no application access. The setup history
 below does not authorize restoring its access to Production.
@@ -26,7 +26,7 @@ Admin sign-in and authenticated property/leaderboard reads now also pass on
 Vercel, including repeated polling across instances. Deployed Cleaner login,
 property creation, claims, and persistence after refresh are now verified.
 Release persistence is also confirmed by a read-only database query. The
-[hosted acceptance suite](migrations/hosted-acceptance-2026-11-23.md) subsequently
+[hosted acceptance suite](../migrations/hosted-acceptance-2026-11-23.md) subsequently
 passed 55 HTTP requests covering role boundaries, races, rank demotion, signed
 Slack processing, and manual job recovery with stubs. Real providers, recurring
 recovery, and owner import connectivity remain pending;
@@ -211,7 +211,7 @@ before importing; do not substitute transaction pooling for import by accident.
 The production snapshot remains in its approved local backup directory. This
 setup did not upload that snapshot. The hosted destination above is recorded
 and verified; a rehearsal transfer remains a separate step. Production cutover still needs
-a fresh backup and the acceptance steps in [migration.md](migration.md).
+a fresh backup and the acceptance steps in [migration.md](../plans/migration.md).
 
 Sources: [regions](https://supabase.com/docs/guides/platform/regions),
 [scoped access tokens](https://supabase.com/docs/guides/platform/personal-access-tokens),

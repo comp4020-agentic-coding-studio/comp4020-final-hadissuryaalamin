@@ -38,7 +38,7 @@ proposal/confirmation tools through a loopback scripted model, once per
 selector, with fresh synthetic in-memory databases. It strictly flushes the
 exporter, writes a unique private receipt and closes resources. Transport
 acceptance and UI verification are separate receipt fields. No paid model or
-Production credential is used. See [local setup](../local-langfuse.md).
+Production credential is used. See [local setup](../guides/local-langfuse.md).
 
 ## Local verification
 

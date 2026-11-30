@@ -108,6 +108,6 @@ See the [28 November checkpoint](../../docs/checkpoints/stage3-evaluation-2026-1
 for the measured results and remaining hosted Langfuse work.
 
 For the subsequently selected Cloud Hobby/Tokyo destination, see the separate
-[local trace smoke guide](../../docs/local-langfuse.md). This evaluation command
+[local trace smoke guide](../../docs/guides/local-langfuse.md). This evaluation command
 continues to disable telemetry; the smoke command explicitly exports synthetic
 observations after project keys are configured.

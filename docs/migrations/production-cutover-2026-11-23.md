@@ -89,7 +89,7 @@ command matches the reviewed SHA-256
 
 Scheduler requests contain a scoped HMAC signature valid for 60 seconds. The
 shared secret stays in Vault; runtime Vault access is denied and the Data API
-rejects the `net` schema. See the [recovery runbook](../production-cutover.md#5-configure-recovery-and-access).
+rejects the `net` schema. See the [recovery runbook](../guides/production-cutover.md#5-configure-recovery-and-access).
 
 The automated public multi-identity HTTP script was not executed: account usage
 limits prevented automatic approval review. The platform described this as a

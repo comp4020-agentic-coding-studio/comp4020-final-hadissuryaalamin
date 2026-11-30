@@ -4,8 +4,8 @@
 **Date:** 22 November 2026
 
 StayCrew will leave the course-owned repository, Fly deployment, database,
-and credentials. The roadmap is [plan.md](../plan.md); the ordered migration
-and its acceptance checks are [migration.md](../migration.md).
+and credentials. The roadmap is [plan.md](../plans/plan.md); the ordered migration
+and its acceptance checks are [migration.md](../plans/migration.md).
 
 ## Decision
 

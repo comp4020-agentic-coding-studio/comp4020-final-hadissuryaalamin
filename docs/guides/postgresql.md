@@ -2,7 +2,7 @@
 
 Production now runs on Vercel with the independently owned Supabase PostgreSQL
 database in Sydney, through the restricted `staycrew_production` role. The
-[final cutover record](migrations/production-cutover-2026-11-23.md) documents the
+[final cutover record](../migrations/production-cutover-2026-11-23.md) documents the
 189-row import, private Admin password, source parity, export/restore and live
 integrations. Both pooler TLS legs are verified with SSL enforcement enabled.
 
@@ -14,7 +14,7 @@ On 30 November 2026, the owner approved a separate Free project for Stage 3:
 `StayCrewV2 Stage3 Preview`. Its schema and restricted runtime role are
 provisioned. Restricted pooler login, rollback-only DML and both TLS legs passed
 after SSL enforcement was enabled on the new project. Use the
-[Preview database checkpoint](checkpoints/stage3-preview-database-2026-11-30.md)
+[Preview database checkpoint](../checkpoints/stage3-preview-database-2026-11-30.md)
 for this target; the older Production setup commands below do not target it.
 
 ## Verify locally
@@ -48,7 +48,7 @@ and private `staycrew.doc_chunks`, with backend SELECT only.
 property IDs and a partial unique source/chunk index. Existing property rows
 are not converted to general content. Apply these through an
 owner connection after review. Both migrations were applied to Production on
-25 November with 31 general chunks; see the [release record](migrations/stage1-production-2026-11-25.md).
+25 November with 31 general chunks; see the [release record](../migrations/stage1-production-2026-11-25.md).
 Ingestion uses explicit `RAG_DATABASE_URL`, separate
 from the restricted app `DATABASE_URL`. See [property documents](property-documents.md)
 for content mappings, scope, CPU model cache, evaluation and release gates.
@@ -161,4 +161,4 @@ do not silently drop or change source records to force an import through.
 Final cutover still needs a fresh authoritative snapshot and write pause.
 The [durable-state implementation](serverless-state.md) is verified locally.
 Hosted background execution and recovery scheduling must pass preview acceptance before the production switch in
-[migration.md](migration.md).
+[migration.md](../plans/migration.md).

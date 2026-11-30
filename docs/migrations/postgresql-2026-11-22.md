@@ -79,6 +79,6 @@ hosted production data transfer, live Claude eval, or Slack webhook change has
 been performed. Validate the selected hosted database separately. Durable
 proposals, Slack event state/background replies, and updates across instances
 still precede deployment. Cutover needs a fresh backup, private credentials,
-and the acceptance checks in [migration.md](../migration.md).
+and the acceptance checks in [migration.md](../plans/migration.md).
 
-See [the operating guide](../postgresql.md) and [ADR 0004](../decisions/0004-postgresql-migration.md).
+See [the operating guide](../guides/postgresql.md) and [ADR 0004](../decisions/0004-postgresql-migration.md).

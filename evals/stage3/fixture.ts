@@ -47,7 +47,7 @@ export async function createStage3Fixture() {
     await owner.query(`CREATE ROLE staycrew_stage3_runtime LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; GRANT staycrew_backend TO staycrew_stage3_runtime`);
     const runtime = await reset();
     try { await runtime.assertRuntimePrivileges(); } finally { await runtime.close(); }
-    const chunks = await ingestManifest(owner, "documents/cleaner-sops/manifest.json");
+    const chunks = await ingestManifest(owner, "knowledge/cleaner-sops/manifest.json");
     return { reset, close, chunks };
   } catch (error) { await close(); throw error; }
 }

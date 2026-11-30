@@ -193,7 +193,7 @@ logger for arbitrary live conversations.
 
 Disabling the flag stops future detailed capture. Existing debug traces remain
 in Cloud; no deletion was performed. See the
-[temporary IO checkpoint](checkpoints/stage3-synthetic-io-2026-11-30.md).
+[temporary IO checkpoint](../checkpoints/stage3-synthetic-io-2026-11-30.md).
 
 ## Default data and lifecycle boundary
 
@@ -249,10 +249,10 @@ The owner subsequently supplied a LangGraph Tree screenshot; visual review
 passed and the exact image is embedded in the README. Legacy's UI has not been
 separately reviewed. The earlier smoke receipt correctly retains
 `uiVerified: false`; later screenshot acceptance is documented separately. See the
-[ingestion checkpoint](checkpoints/stage3-cloud-ingestion-2026-11-28.md) and the
-earlier [implementation receipt](checkpoints/stage3-cloud-exporter-2026-11-28.md).
+[ingestion checkpoint](../checkpoints/stage3-cloud-ingestion-2026-11-28.md) and the
+earlier [implementation receipt](../checkpoints/stage3-cloud-exporter-2026-11-28.md).
 
-The [30 November readable-outcome checkpoint](checkpoints/stage3-readable-outcomes-2026-11-30.md)
+The [30 November readable-outcome checkpoint](../checkpoints/stage3-readable-outcomes-2026-11-30.md)
 records the new 17-observation claim/delivery-retry traces and their independent
 API verification. Historical receipts and screenshots are preserved.
 

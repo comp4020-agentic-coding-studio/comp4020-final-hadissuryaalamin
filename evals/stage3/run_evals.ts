@@ -110,7 +110,7 @@ export async function runStage3Evals() {
     const files = ["package.json", "pnpm-lock.yaml", ".github/workflows/preview-checks.yml", "evals/golden.ts", "evals/fixtures.ts", "evals/replay.ts", "evals/run_evals.ts",
       "evals/stage3/v1.ts", "evals/stage3/fixture.ts", "evals/stage3/run_evals.ts", "scripts/postgres-test-server.ts", "scripts/ingest-documents.ts", "scripts/import-sqlite-postgres.ts",
       ...readdirSync("src", { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts")).map((file) => `src/${file.replaceAll("\\", "/")}`),
-      ...readdirSync("documents/cleaner-sops").map((file) => `documents/cleaner-sops/${file}`),
+      ...readdirSync("knowledge/cleaner-sops").map((file) => `knowledge/cleaner-sops/${file}`),
       ...readdirSync("supabase/migrations").filter((file) => file.endsWith(".sql")).map((file) => `supabase/migrations/${file}`)].sort();
     const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     return { version: 1, datasetVersion: DATASET_VERSION, datasetSha256: datasetHash(), goldenSetSha256: sha(JSON.stringify(GOLDEN_SET)),

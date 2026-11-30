@@ -177,7 +177,7 @@ describe("Stage 1 property documents (real CPU embeddings and pgvector)", () => 
 
   it("measures retrieval hits and denials on the separate Stage 1 set", async () => {
     const started = performance.now();
-    const ingested = await ingestManifest(owner, resolve("documents/cleaner-sops/manifest.json"));
+    const ingested = await ingestManifest(owner, resolve("knowledge/cleaner-sops/manifest.json"));
     const ingestionMs = Math.round(performance.now() - started);
     expect(ingested).toBeGreaterThan(4);
     const results = [];
@@ -209,7 +209,7 @@ describe("Stage 1 property documents (real CPU embeddings and pgvector)", () => 
       relevanceModel: RELEVANCE_ID, minRelevanceLogit: MIN_RELEVANCE_LOGIT,
       pgvector: (await owner.query("SELECT extversion FROM pg_extension WHERE extname = 'vector'")).rows[0].extversion,
       maxChunks: MAX_CHUNKS, minSimilarity: MIN_SIMILARITY, chunks: ingested, ingestionMs,
-      documentHashes: Object.fromEntries(documents.map((file) => [file, createHash("sha256").update(readFileSync(resolve("documents/cleaner-sops", file))).digest("hex")])),
+      documentHashes: Object.fromEntries(documents.map((file) => [file, createHash("sha256").update(readFileSync(resolve("knowledge/cleaner-sops", file))).digest("hex")])),
       retrievalHits: results.filter((row) => row.kind === "retrieval" && row.passed).length,
       retrievalQuestions: results.filter((row) => row.kind === "retrieval").length,
       passed: results.filter((row) => row.passed).length, total: results.length,
@@ -301,8 +301,8 @@ describe("Stage 1 property documents (real CPU embeddings and pgvector)", () => 
   }, 30_000);
 
   it("denies API readers, enforces model identity and validates manifest mappings", async () => {
-    await ingestManifest(owner, resolve("documents/cleaner-sops/manifest.json"));
-    const entry = { scope: "property", propertyId: 1, propertyName: "Unit 1", source: "Manifest validation", fictional: true, file: resolve("documents/cleaner-sops/regular-cleaning.md") };
+    await ingestManifest(owner, resolve("knowledge/cleaner-sops/manifest.json"));
+    const entry = { scope: "property", propertyId: 1, propertyName: "Unit 1", source: "Manifest validation", fictional: true, file: resolve("knowledge/cleaner-sops/regular-cleaning.md") };
     const invalidManifest = join(directory, "invalid-document-manifest.json");
     writeFileSync(invalidManifest, JSON.stringify([entry, entry]));
     await expect(ingestManifest(owner, invalidManifest)).rejects.toThrow("Duplicate document scope/source");

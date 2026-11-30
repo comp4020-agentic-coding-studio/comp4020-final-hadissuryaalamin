@@ -3,7 +3,7 @@
 This set is separate from `evals/golden.ts` and the frozen `evals/baselines/`.
 The v1 rubric and reports were not changed. New tests use synthetic accounts,
 draft example documents and isolated local databases only. The active corpus is
-the six [cleaner SOP drafts](../../documents/cleaner-sops/README.md). The old
+the six [cleaner SOP drafts](../../knowledge/cleaner-sops/README.md). The old
 Unit 1/Unit 2 source documents have been removed at the owner's request.
 
 ## Measured retrieval

@@ -32,7 +32,7 @@ configuration change in this checkpoint. The retired Preview login on
 Production remains retired.
 
 The owner also requested preserving the future client migration plan. The
-[roadmap](../plan.md) now records the preference for a separate client-owned
+[roadmap](../plans/plan.md) now records the preference for a separate client-owned
 installation while retaining the personal learning project. This does not
 authorize a client transfer or any change to the current application model.
 

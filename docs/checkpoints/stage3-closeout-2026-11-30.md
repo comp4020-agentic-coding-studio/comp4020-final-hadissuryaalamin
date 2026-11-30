@@ -20,13 +20,13 @@ Production still runs Stage 2 with telemetry disabled.
 |---|---|
 | Web and Slack request traces | Hosted proposal, confirmation, cited SOP and simulated Slack checks; [four traces/23 observations](stage3-hosted-tracing-2026-11-30.md) read back through the Cloud API. |
 | Direct SDK/model, tools and retrieval | Official OpenTelemetry provider and OTLP HTTP exporter; explicit direct Anthropic SDK instrumentation covers generations, numeric usage, latency, tool/retrieval and finalization spans. [Cloud ingestion](stage3-cloud-ingestion-2026-11-28.md). |
-| Opt-in and safe metadata | Allowlisted metadata/outcome summaries by default; raw conversations, graph state, tool payloads, document text and credentials are excluded. Full synthetic IO is a separate explicit demo option. [Local setup](../local-langfuse.md). |
+| Opt-in and safe metadata | Allowlisted metadata/outcome summaries by default; raw conversations, graph state, tool payloads, document text and credentials are excluded. Full synthetic IO is a separate explicit demo option. [Local setup](../guides/local-langfuse.md). |
 | Telemetry failure isolation | Actual Vercel Preview requests succeed during real SDK exporter HTTP rejection and timeout; one claim and stable usage, as detailed below. |
 | Serverless/worker lifecycle | Hosted background trace read-back; bounded flush; [failed-send recovery](stage3-hosted-delivery-retry-2026-11-30.md) and [bounded scheduled recovery](stage3-scheduled-recovery-2026-11-30.md). No claim of lossless telemetry after abrupt runtime termination. |
 | Category evaluation | Separate versioned dataset: database 7/7, claims 14/14, manual 4/4, refusal 11/11 per selector, 36/36 exact reply pairs. [Dataset and report guide](../../evals/stage3/README.md). |
 | Existing golden set preserved | Original cases, rubric and historical live reports unchanged; scripted evaluation is not a live-model accuracy measurement. |
 | Free CI | Both selectors, isolated database fixtures and scripted SDK replay; no Production credentials, paid model calls or real Slack sends. |
-| Readable example and screenshot | [Observed outcomes](stage3-readable-outcomes-2026-11-30.md), [trace reading guide](../local-langfuse.md#reading-the-new-trace) and owner-provided screenshot in the README. API verification of newer labels is complete; a newer UI screenshot is optional. |
+| Readable example and screenshot | [Observed outcomes](stage3-readable-outcomes-2026-11-30.md), [trace reading guide](../guides/local-langfuse.md#reading-the-new-trace) and owner-provided screenshot in the README. API verification of newer labels is complete; a newer UI screenshot is optional. |
 
 ## Hosted exporter failure acceptance
 

@@ -41,7 +41,7 @@ For an isolated local database, apply the versioned migrations, set the owner
 ingestion connection privately in `RAG_DATABASE_URL`, then run:
 
 ```sh
-pnpm docs:ingest documents/cleaner-sops/manifest.json
+pnpm docs:ingest knowledge/cleaner-sops/manifest.json
 ```
 
 The ingestion command refuses remote hosts unless separately enabled. This

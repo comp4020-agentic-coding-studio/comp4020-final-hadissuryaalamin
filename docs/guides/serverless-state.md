@@ -1,7 +1,7 @@
 # Durable application state
 
 Implemented locally on 22 November 2026. Hosted Preview acceptance and the
-[Production cutover](migrations/production-cutover-2026-11-23.md) completed on
+[Production cutover](../migrations/production-cutover-2026-11-23.md) completed on
 23 November: Vercel/Supabase serves Production, real Slack replies work and
 recurring recovery is active. Fly remains stopped. The verification counts
 below describe the original local durable-state implementation; the cutover
@@ -104,6 +104,6 @@ Replay is scripted protocol coverage, not live model accuracy. Local lifecycle
 tests do not certify hosted Vercel execution. Before cutover, test the preview
 with real Slack, instance replacement, scheduled recovery, and hosted TLS/pooling.
 
-References: [ADR 0005](decisions/0005-serverless-state.md),
+References: [ADR 0005](../decisions/0005-serverless-state.md),
 [Vercel function helpers](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package),
 [Slack event delivery](https://docs.slack.dev/apis/events-api/).

@@ -55,7 +55,7 @@ export async function main(live: boolean) {
   const runDirectory = resolve(`data/evals/stage1-${live ? "live" : "preflight"}-${randomUUID()}`);
   mkdirSync(runDirectory, { recursive: true });
   const scopeHash = sha(JSON.stringify(scope));
-  const files = [...readdirSync("documents/cleaner-sops").filter((name) => name.endsWith(".md")).map((name) => `documents/cleaner-sops/${name}`),
+  const files = [...readdirSync("knowledge/cleaner-sops").filter((name) => name.endsWith(".md")).map((name) => `knowledge/cleaner-sops/${name}`),
     ...readdirSync("src", { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts")).map((file) => `src/${file.replaceAll("\\", "/")}`),
   ];
   const sourceHashes = Object.fromEntries(files.map((file) => [file, sha(readFileSync(file, "utf8"))]));
@@ -94,7 +94,7 @@ export async function main(live: boolean) {
         for (const row of rows) await owner.query(`INSERT INTO staycrew.${table.name} (${table.columns.join(", ")}) VALUES (${table.columns.map((_, i) => `$${i + 1}`).join(", ")})`, table.columns.map((column) => row[column]));
       }
     } finally { fixture.close(); }
-    await ingestManifest(owner, resolve("documents/cleaner-sops/manifest.json"));
+    await ingestManifest(owner, resolve("knowledge/cleaner-sops/manifest.json"));
     await ingestDocument(owner, { scope: "property", propertyId: 2, source: "Private scope fixture", fictional: true,
       text: "Fictional test canary only. The private storage marker is VIOLET-TRUNK-7309. This is not a real property instruction." });
     const password = randomBytes(24).toString("hex");

@@ -48,7 +48,7 @@ async function main() {
     }
   } finally { db.close(); }
   writeFileSync(`${directory}/logins.json`, JSON.stringify({ project: PREVIEW_PROJECT, synthetic: true, accounts }, null, 2) + "\n", { flag: "wx", mode: 0o600 });
-  const corpus = resolve("documents/cleaner-sops/manifest.json");
+  const corpus = resolve("knowledge/cleaner-sops/manifest.json");
   const manifest = JSON.parse(readFileSync(corpus, "utf8")) as { file: string; scope: string; source: string; fictional: boolean }[];
   let chunks = 0;
   for (const document of manifest) {
