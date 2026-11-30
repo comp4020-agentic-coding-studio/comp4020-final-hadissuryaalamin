@@ -109,6 +109,13 @@ build does not alter an already deployed artifact.
 Real claim writes should only be tested against a deliberately selected
 disposable property/account. Live paid model-quality evaluation, actual Vercel
 forced termination and exactly-once external Slack delivery remain outside
-this release evidence. The legacy `main` Fly deploy hook has not been triggered:
-no merge, main push, Git auto-deploy activation or Fly restart occurred.
-Retire that hook before any separately approved main publication.
+this release evidence. The Production release itself did not merge, push main,
+activate Git auto-deployment or restart Fly.
+
+The subsequent repository cleanup removes the historical Fly deploy job and
+runs the current free checks on both pull requests and pushes to `main`.
+The historical course check job is retained with its existing public-repository
+condition. Vercel Git auto-deploy remains disabled for `main` and the Stage 3
+branch. Merging this code therefore updates Git and runs CI without releasing
+another application artifact. Old Fly configuration remains historical recovery
+material; no workflow can deploy it.

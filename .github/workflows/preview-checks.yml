@@ -1,8 +1,8 @@
-name: StayCrewV2 Preview checks
+name: StayCrewV2 checks
 
 on:
   push:
-    branches: [stage3-evaluation-langfuse]
+    branches: [main, stage3-evaluation-langfuse]
   pull_request:
   workflow_dispatch:
 
