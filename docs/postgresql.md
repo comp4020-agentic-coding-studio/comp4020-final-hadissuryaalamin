@@ -10,6 +10,13 @@ Without `DATABASE_URL`, SQLite remains available for v1 comparison. The original
 Fly machine and volume are retained, stopped and cordoned. The old hosted
 Preview database role is disabled; use an isolated database for development.
 
+On 30 November 2026, the owner approved a separate Free project for Stage 3:
+`StayCrewV2 Stage3 Preview`. Its schema and restricted runtime role are
+provisioned. Restricted pooler login, rollback-only DML and both TLS legs passed
+after SSL enforcement was enabled on the new project. Use the
+[Preview database checkpoint](checkpoints/stage3-preview-database-2026-11-30.md)
+for this target; the older Production setup commands below do not target it.
+
 ## Verify locally
 
 Install locked dependencies with pnpm 11.9 and use Node.js 24. Start Docker

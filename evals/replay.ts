@@ -6,6 +6,7 @@ export async function startReplayServer() {
   let plan: EvalTurn | undefined;
   let requests = 0;
   let failure: string | undefined;
+  let finalReply: ((results: { content?: string }[]) => string) | undefined;
   const server = createServer(async (request, response) => {
     try {
       if (request.method !== "POST" || request.url !== "/v1/messages" || !plan) {
@@ -34,8 +35,8 @@ export async function startReplayServer() {
       } else if (requests === 1 && plan.calls.length > 0 && Array.isArray(last?.content)) {
         const results = last.content.filter((block) => block.type === "tool_result");
         if (results.length !== plan.calls.length) throw new Error("Missing tool result in the assistant loop");
-        // Echo real tool results; never substitute the expected answer.
-        content.push({ type: "text", text: results.map((block) => block.content).join("\n") });
+        // Frozen replay echoes real tool results; newer datasets may supply a scripted response.
+        content.push({ type: "text", text: finalReply ? finalReply(results) : results.map((block) => block.content).join("\n") });
       } else {
         throw new Error("Unexpected extra round in the assistant loop");
       }
@@ -60,7 +61,10 @@ export async function startReplayServer() {
   if (!address || typeof address === "string") throw new Error("No replay server address");
   return {
     baseURL: `http://127.0.0.1:${address.port}`,
-    begin(turn: EvalTurn) { plan = turn; requests = 0; failure = undefined; },
+    // Additional scripted datasets may supply a final response; frozen replay still echoes tool results.
+    begin(turn: EvalTurn, reply?: (results: { content?: string }[]) => string) {
+      plan = turn; requests = 0; failure = undefined; finalReply = reply;
+    },
     verify() {
       if (failure) throw new Error(failure);
       if (requests !== (plan?.calls.length ? 2 : 1)) throw new Error("Replay was not consumed completely");

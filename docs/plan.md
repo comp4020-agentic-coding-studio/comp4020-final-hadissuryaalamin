@@ -264,6 +264,204 @@ implementation, evaluation limits and verification without changing Production.
 
 ## 3. Evaluation and tracing (week 2, second half)
 
+**Local tracing checkpoints (27 November 2026):** an opt-in, allowlisted Langfuse
+boundary now instruments assistant requests, direct SDK calls, tools, retrieval
+and citation finalization in both orchestration modes. Web/Slack tests inject
+in-memory providers; application startup still configures no provider, service
+or network exporter. See [ADR 0011](decisions/0011-langfuse-tracing.md), the
+[foundation checkpoint](checkpoints/stage3-telemetry-foundation-2026-11-27.md)
+and [instrumentation evidence](checkpoints/stage3-assistant-tracing-2026-11-27.md).
+
+**Slack/lifecycle checkpoint (28 November 2026):** per-attempt job and delivery
+spans, shared two-second flush waits, web background registration and owner-only
+provider shutdown are verified locally. Default startup still creates no
+provider or exporter. See [checkpoint evidence](checkpoints/stage3-slack-lifecycle-2026-11-28.md).
+
+**Category evaluation checkpoint (28 November 2026):** the separate versioned
+`pnpm eval:stage3` runner passes database 7/7, claims 14/14, manual 4/4 and
+refusal controls 11/11 per selector, with 36/36 exact reply pairs. It uses
+scripted model choices/answers, real isolated PostgreSQL and CPU retrieval;
+it does not establish live answer quality. The free CI step is configured
+locally and has not run on GitHub. Frozen datasets/reports remain unchanged.
+See the [dataset guide](../evals/stage3/README.md) and
+[checkpoint evidence](checkpoints/stage3-evaluation-2026-11-28.md). Hosted
+Langfuse ingestion, a UI trace and hosting/export approval remain open.
+
+**Cloud exporter checkpoint (28 November 2026):** the owner selected Cloud
+Hobby in Tokyo. An opt-in isolated OTLP provider, application startup wiring
+and synthetic `pnpm trace:stage3` command are ready and tested against loopback.
+459 unit tests and 19 HTTP/WebSocket contracts pass per selector; the 36-message
+category evaluation remains green in both modes. Project keys, actual Cloud
+ingestion and UI screenshot are pending. See [local setup](local-langfuse.md)
+and [checkpoint evidence](checkpoints/stage3-cloud-exporter-2026-11-28.md).
+
+**Cloud ingestion checkpoint (28 November 2026):** after the owner corrected
+the private Tokyo project keys, transport acceptance and Observations API v2
+read-back passed for both synthetic claim traces: 11 observations per mode,
+22 total, with correct nesting and empty input/output fields. No paid model
+or Production change was involved. Browser UI review/screenshot and an actual
+GitHub CI run remain pending; see
+[ingestion evidence](checkpoints/stage3-cloud-ingestion-2026-11-28.md).
+
+**Screenshot review (28 November 2026):** the owner supplied the selected
+LangGraph trace's Tree view. Its 11-observation nesting was visually verified;
+the original PNG is embedded in the README and linked from the ingestion
+receipt. The single-trace screenshot requirement is satisfied. Legacy remains
+API-verified without a separate UI review. Actual GitHub CI execution and
+hosted runtime lifecycle acceptance remain open.
+
+**Readable outcomes checkpoint (30 November 2026):** claim results and delivery
+outcomes now appear as fixed Tree labels and generated Preview outputs.
+The real local worker demo verifies a committed claim, simulated failed send
+and saved-reply retry without another claim/model invocation. Both new
+17-observation Cloud traces passed API read-back. TypeScript, 469 unit tests
+and 19 HTTP contracts per selector passed; PostgreSQL commit/rollback checks
+and the 36-message category evaluation per selector also passed. New UI review,
+actual GitHub CI execution and hosted runtime lifecycle remain open. See the
+[checkpoint](checkpoints/stage3-readable-outcomes-2026-11-30.md).
+
+**Temporary synthetic IO checkpoint (30 November 2026):** at the owner's
+request, `pnpm trace:stage3 --show-demo-io` adds complete logical input/output
+for learning, gated by an explicit capability and synthetic root. Both Cloud
+traces have 17/17 IO pairs, verified by API. Credentials remain redacted;
+ordinary startup and the command without the flag retain the previous capture
+policy. TypeScript, 477 unit tests and 19 HTTP tests per selector passed, with
+the 36-message category evaluation still green per selector. New UI review is
+pending. See [checkpoint evidence](checkpoints/stage3-synthetic-io-2026-11-30.md).
+
+**Final local review / CI preparation (30 November 2026):** the check workflow
+explicitly tests both selectors, pins official actions and preserves only
+scripted category reports. The planned review branch
+`stage3-evaluation-langfuse` has a CI push trigger and a branch-specific Vercel
+auto-deploy block; `main` retains its Vercel Git deployment block. Pinned
+Node 24.21.0 / pnpm 11.9.0 rehearsal passed 477 unit, 43 PostgreSQL and 19 HTTP
+tests per selector, plus the category evaluation at 36/36 each. No push or
+GitHub run occurred. The legacy main-only Fly deploy job must be handled before
+main publication/merge. See the [review and publication plan](checkpoints/stage3-final-review-2026-11-30.md).
+
+**GitHub CI / hosted preflight (30 November 2026):** the owner published
+`stage3-evaluation-langfuse` at `248c17d`. GitHub run 13 passed typechecking,
+477 unit/compiled-runtime, 43 PostgreSQL and 19 HTTP tests per selector.
+The downloaded category report passes 36/36 per selector and 36/36 exact reply
+pairs with zero paid calls; all 71 recorded input hashes match the commit.
+Read-only hosting inspection confirms Production still serves Stage 2.
+The previous Preview database access remains retired and no dedicated active
+Preview database is identified. Hosted acceptance needs an isolated target;
+the old assistant stub bypasses tracing and cannot establish model-span
+coverage. No hosted write, merge or deployment occurred. See
+[CI evidence and the proposed hosted checks](checkpoints/stage3-ci-hosted-preflight-2026-11-30.md).
+This closes the CI requirement, not Stage 3 hosted rollout acceptance.
+
+**Isolated Preview database preparation (30 November 2026):** the owner selected
+the existing personal organization and accepted the US$0/month project quote.
+`StayCrewV2 Stage3 Preview` is active in Sydney, separate from Production.
+Its four application migrations match the repository, nine private tables have
+RLS and the restricted runtime role is provisioned. Catalog and advisor checks
+passed. Application pooler login, client TLS and rollback-only DML checks also
+passed using the owner's Connect endpoint. After the owner enabled SSL
+enforcement, a fresh strict check verified both TLS legs and repeated the
+rollback/permission checks successfully. No fixture data or deployment is present.
+See the [database checkpoint](checkpoints/stage3-preview-database-2026-11-30.md).
+
+**Preview fixture/model preparation (30 November 2026):** the isolated database
+now contains four synthetic accounts, three cleaners, 18 reviews, four properties,
+two initial picks and 31 fictional SOP chunks. A separate Preview package runs
+the original application through a stateless loopback model and rejects
+Production configuration. Typechecking, 493 unit tests and a compiled local
+rehearsal with 12 HTTP checks/six usage rows per selector passed; rehearsal
+claim/job/usage state was restored. No paid provider, real Slack send, Cloud
+telemetry or Vercel deployment was used. Hosted trace identification/export,
+runtime lifecycle, delivery-failure recovery and deployment approval remain
+open. See the [checkpoint](checkpoints/stage3-preview-fixture-driver-2026-11-30.md).
+
+**Hosted Preview tracing (30 November 2026):** after explicit approval, the
+owner's Vercel project received branch-only Preview configuration and a separate
+synthetic source deployment. Its first build exposed a Fastify entrypoint
+detection issue; a direct framework import in the generated loader fixed it.
+The READY deployment passed proposal, confirmation, cited SOP and simulated
+Slack worker checks. Independent Cloud API reads verified four traces and
+23 observations. Test state was restored, temporary access was revoked and
+Production still serves Stage 2. Typechecking, 493 unit tests per selector and
+the updated compiled rehearsal passed. The small loader fix remains
+uncommitted. Hosted failed-send/retry recovery and runtime termination checks
+remain open. See the [checkpoint](checkpoints/stage3-hosted-tracing-2026-11-30.md).
+
+**Hosted delivery retry (30 November 2026):** the owner requested the next
+synthetic Preview failure case. A sender confined to the generated package
+fails the first send using the durable job attempt number and accepts its
+saved reply on retry. An initial PostgreSQL lookup bug in that simulator was
+fixed and covered by the compiled rehearsal. The corrected Vercel deployment
+passes natural 30-second backoff, duplicate-event handling and signed recovery.
+Cloud API read-back verifies three job traces/16 observations: the claim
+commits before `delivery_failed`; retry has `reusedReply=true` and no new
+generation. Usage and claim counts stay unchanged on retry. Typechecking,
+495 unit tests and 14 compiled HTTP checks per selector pass; fixture state
+is restored and temporary access revoked. Source changes remain uncommitted.
+Recurring recovery scheduling and forced termination remain open. See the
+[retry checkpoint](checkpoints/stage3-hosted-delivery-retry-2026-11-30.md).
+
+**Scheduler probe preparation (30 November 2026):** the prior hosted tracing
+and manual retry work is committed as `e25f890`. Preview-only Cron/HTTP
+extensions are enabled, and a bounded one-minute probe passed rollback-only
+SQL setup using inert credentials. Automatic approval review rejected the live
+temporary protection-JWT/recovery-signature transfer to Supabase Vault because
+that exact destination lacks explicit owner approval. No scheduler or Vault
+payload remains; test state was restored and temporary Vercel access revoked.
+The reviewed scripts are ready, with actual scheduled invocation still open.
+See the [probe review](checkpoints/stage3-scheduler-probe-review-2026-11-30.md).
+
+**Scheduled Preview recovery (30 November 2026):** after explicit approval of
+the temporary JWT/signature transfer to Vault, the bounded Supabase Cron
+probe recovered the saved synthetic reply with no manual drain request after
+failure. pg_net records HTTP 200/one processed job, and Cloud API read-back
+verifies three traces/16 observations. Attempt 2 has `reusedReply=true` and
+zero model generations; claim and usage counts stay unchanged. The next Cron
+tick removed the completed probe. The Vault entry, temporary access and test
+state were cleared before the four-minute deadline; Production remains
+Stage 2. No permanent scheduler is active. Forced termination and a permanent
+recurring caller remain open. See the
+[acceptance checkpoint](checkpoints/stage3-scheduled-recovery-2026-11-30.md).
+
+**Local process termination (30 November 2026):** GitHub run 15 passed for
+`a67c4a7`. A new local-only crash rehearsal then killed its own compiled app
+child after the reply checkpoint, verified the processing row and claim
+survived in the isolated Preview database, and started a different child.
+Recovery respected the real 180-second lease and reused the saved reply with
+zero model calls or extra claims. LangGraph passes 15 HTTP checks; the normal
+rehearsal retains 14 checks/six usage rows per selector. Typechecking and
+495 unit tests per selector pass, and fixture state is restored. No deployed
+Vercel process, Cloud exporter, scheduler or Production configuration changed.
+The changes are uncommitted. Vercel termination behavior remains open; see the
+[local termination checkpoint](checkpoints/stage3-local-process-termination-2026-11-30.md).
+
+**Stage 3 closeout (30 November 2026):** the original tracing and free category
+evaluation requirements are accepted within the isolated synthetic Preview
+scope. Hosted exporter rejection and timeout leave proposal, confirmation and
+synthetic Slack work successful, with one claim and stable usage. The expiring
+fault package is inactive; temporary access is revoked and normal Preview is
+restored. Cleanup now verifies a fresh per-run actor rather than sharing the
+seed accounts. The hardened local crash rehearsal respects the real job lease
+and recovers with zero additional model calls. Typechecking, 498 unit tests,
+43 PostgreSQL contracts and 19 HTTP contracts per selector pass, along with
+36/36 category evaluation replies. Historical checkpoints above retain their
+original evidence and test counts. Production remains Stage 2. A permanent
+scheduler, live Slack/model-quality acceptance and actual Vercel process
+termination are documented operational limits, not claims of this acceptance.
+See the [closeout record](checkpoints/stage3-closeout-2026-11-30.md).
+
+**Stage 3 Production release (1 December 2026):** after the owner saved the
+Langfuse Secret directly in Vercel, the CI-passed `fd2fc29` application package
+was deployed to Production. All 66 remote source hashes match. Ten HTTP checks
+pass, including real Admin login, signed Slack verification, read-only SOP
+retrieval and signed empty-queue recovery. Cloud API read-back confirms both
+the Production retrieval observation and a real owner-generated Slack trace:
+seven observations, two live generations, `get_properties` and `delivered`.
+The owner confirms the bot replied. The read-only smoke made no paid model
+calls or business writes; the owner's live Slack request uses normal provider
+billing. The existing Production scheduler remains active every minute, with
+recent successful runs and no failures. See the
+[release record](migrations/stage3-production-2026-12-01.md).
+
 - **Tracing:** add **Langfuse** (self-hosted or free cloud tier): every Slack request becomes a trace with the tool calls, retrieved chunks, tokens and latency.
 - **Evals:** extend `run_evals.ts` to report per category: database questions, property claims, manual questions, "should refuse" cases. Track token usage and latency, as you did for maintain-ai (F084, F085).
 - Save one Langfuse trace screenshot for the README.
@@ -289,6 +487,17 @@ Add golden-set cases for the new feature.
 - Document provider quotas, free-plan pause behavior, AI usage costs, and how to export data and shut down the deployment in the README. Set spending controls for any paid services before using them.
 - Move off the course deployment (F191: you planned to move it). Keep the old URL until the new one is tested.
 
+**Future client ownership (owner preference, 30 November 2026):** preserve this
+personal learning project. For an independent client installation, prefer a
+separate deployment under the client's organization, billing and service
+credentials, using the stable application code and versioned migrations.
+Seed or import only the client's approved data. Plan GitHub, Supabase, Vercel,
+Slack, model-provider, Langfuse, domain and recovery-scheduler ownership together.
+If handing over the existing installation instead, review provider transfer
+requirements, backups, access, billing and integration checks before transfer.
+This records future intent; no client migration or multi-tenant redesign is
+authorized by this note.
+
 ## 6. Write-up (last evening)
 
 README sections: what StayCrew does, current architecture and ownership, v1 vs v2 eval table, cost, what you would do differently next time. Describe the Vercel + Supabase deployment accurately once implemented; add LangGraph, RAG, pgvector, and Langfuse to the diagram only as implemented.
@@ -302,7 +511,7 @@ README sections: what StayCrew does, current architecture and ownership, v1 vs v
 - [x] `v1.0` tag and v1 eval numbers saved
 - [x] pgvector RAG with source citations and an initial live review, deployed and verified on Production; remaining answer/retrieval quality issues are documented
 - [x] LangGraph agent with typed tools, a local scripted v1 vs v2 comparison table and Production rollout; paid model-quality comparison remains separate
-- [ ] Langfuse traces and an eval script that runs in CI
+- [x] Langfuse traces and an eval script that runs in CI (synthetic acceptance and Production rollout complete; real owner-generated Slack model/tool/delivery trace and read-only retrieval ingestion verified; operational limits documented)
 - [ ] One new short-stay feature (turnover tasks or guest-ready check) working end to end in Slack
 - [x] Running on personally owned Vercel + Supabase projects, private runtime secrets configured, quotas and costs documented
 - [ ] README with diagram, eval table, cost

@@ -32,6 +32,9 @@ import adminRoutes from "./api/admin.ts";
 import cleanerRoutes from "./api/cleaner.ts";
 import assistantRoutes from "./api/assistant.ts";
 import slackRoutes from "./api/slack.ts";
+import type { ManagedTelemetry } from "./assistant/telemetry.ts";
+import { createAssistantTelemetry } from "./assistant/telemetry.ts";
+import { createCloudTelemetryProvider } from "./assistant/cloud-telemetry.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -49,7 +52,7 @@ if (!process.env.SESSION_SECRET) {
   process.env.SESSION_SECRET = randomBytes(32).toString("base64url");
 }
 
-export function buildApp(): ReturnType<typeof Fastify> {
+export function buildApp(opts: { telemetry?: ManagedTelemetry } = {}): ReturnType<typeof Fastify> {
   const app = Fastify({ logger: true });
 
   // Reads the session cookie (if any) on every request and attaches
@@ -151,7 +154,12 @@ export function buildApp(): ReturnType<typeof Fastify> {
   // checks every ATX heading appears, in order, in the served text.
   app.get("/readme/", async (_request, reply) => {
     const markdown = readFileSync(join(__dirname, "..", "README.md"), "utf8");
-    const body = marked.parse(markdown) as string;
+    const renderer = new marked.Renderer();
+    const renderImage = renderer.image.bind(renderer);
+    // GitHub resolves public/ from the repo; the app serves that directory at /.
+    renderer.image = (token) => renderImage({ ...token,
+      href: token.href.startsWith("public/") ? `/${token.href.slice(7)}` : token.href });
+    const body = marked.parse(markdown, { renderer }) as string;
     const html = `<!doctype html>
 <html lang="en-AU">
   <head>
@@ -180,14 +188,18 @@ ${body}
 
   app.register(adminRoutes, { db });
   app.register(cleanerRoutes, { db });
-  app.register(assistantRoutes, { db });
-  app.register(slackRoutes, { db });
+  app.register(assistantRoutes, { db, telemetry: opts.telemetry });
+  app.register(slackRoutes, { db, deps: opts.telemetry ? { telemetry: opts.telemetry } : undefined });
+  if (opts.telemetry) app.addHook("onClose", async () => {
+    try { await opts.telemetry!.shutdown(); } catch { /* Telemetry must not prevent application shutdown. */ }
+  });
   if (db instanceof PostgresDatabase) app.addHook("onClose", async () => { await db.close(); });
 
   return app;
 }
 
-const app = buildApp();
+const cloudProvider = createCloudTelemetryProvider();
+const app = buildApp({ telemetry: cloudProvider ? createAssistantTelemetry(cloudProvider) : undefined });
 let initialized: Promise<void> | undefined;
 
 function initialize(): Promise<void> {

@@ -1,6 +1,8 @@
-name: StayCrewV2 Preview checks
+name: StayCrewV2 checks
 
 on:
+  push:
+    branches: [main, stage3-evaluation-langfuse]
   pull_request:
   workflow_dispatch:
 
@@ -17,8 +19,11 @@ jobs:
     timeout-minutes: 20
     env:
       ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+      ASSISTANT_TELEMETRY: "0"
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -29,13 +34,29 @@ jobs:
             git tag v1.0 "$baseline_commit"
           fi
           test "$(git rev-parse 'v1.0^{commit}')" = "$baseline_commit"
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4
         with:
           cache: true
       - run: pnpm install --frozen-lockfile
       - name: Typecheck
         run: pnpm typecheck
       - name: Unit and compiled runtime checks
-        run: pnpm test:unit
+        run: |
+          for orchestration in legacy langgraph; do
+            ASSISTANT_ORCHESTRATION="$orchestration" pnpm test:unit
+          done
       - name: PostgreSQL and HTTP contracts
-        run: pnpm check:postgres
+        run: |
+          for orchestration in legacy langgraph; do
+            ASSISTANT_ORCHESTRATION="$orchestration" pnpm check:postgres
+          done
+      - name: Scripted Stage 3 category evaluation (no paid providers)
+        run: pnpm eval:stage3
+      - name: Preserve scripted evaluation reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: stage3-scripted-evaluation
+          path: data/evals/stage3/*.json
+          if-no-files-found: ignore
+          retention-days: 7

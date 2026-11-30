@@ -15,6 +15,7 @@ import { recordUsage } from "./usage.ts";
 import { finishManualAnswer, type ManualAnswerSource } from "../rag/answers.ts";
 import type { ManualSearchResult } from "../rag/search.ts";
 import { MAX_ROUND_TRIPS, MAX_TOKENS, TOO_SLOW_TEXT } from "./limits.ts";
+import { disabledTelemetry, telemetryModel } from "./telemetry.ts";
 
 const DEFAULT_MODEL = "claude-sonnet-5";
 const UNREACHABLE_TEXT = "Could not reach the assistant right now.";
@@ -129,6 +130,20 @@ export async function runAssistant(
     throw new Error("Invalid assistant orchestration configuration.");
   }
 
+  return (ctx.telemetry ?? disabledTelemetry).observe("assistant.request", {
+    channel: ctx.via === "slack" ? "slack" : "web", role: ctx.role, orchestration,
+  }, async (scope) => {
+    scope.recordDemoIO({ input: { message, history: history ?? [] } });
+    const reply = await runAssistantTurn(message, { ...ctx, telemetry: scope }, history, onSources, orchestration);
+    scope.recordDemoIO({ output: { reply } });
+    return reply;
+  });
+}
+
+async function runAssistantTurn(message: string, ctx: RunToolContext, history: HistoryTurn[] | undefined,
+  onSources: ((sources: ManualAnswerSource[]) => void) | undefined, orchestration: "legacy" | "langgraph"): Promise<string> {
+  const telemetry = ctx.telemetry ?? disabledTelemetry;
+
   const client = new Anthropic({
     baseURL: process.env.ANTHROPIC_BASE_URL,
     apiKey: process.env.ANTHROPIC_AUTH_TOKEN,
@@ -174,7 +189,12 @@ export async function runAssistant(
     }
     return reply;
   };
-  const finish = (text: string) => traceReply(text, finishManualAnswer(text, manualSearches, onSources));
+  const finish = (text: string) => telemetry.observe("finalize", {}, (scope) => {
+    scope.recordDemoIO({ input: { generatedText: text, searches: manualSearches } });
+    const reply = traceReply(text, finishManualAnswer(text, manualSearches, onSources, scope));
+    scope.recordDemoIO({ output: { reply } });
+    return reply;
+  });
 
   try {
     if (orchestration === "langgraph") {
@@ -196,12 +216,19 @@ export async function runAssistant(
     }
 
     for (let round = 0; round < MAX_ROUND_TRIPS; round++) {
-      const response = await client.messages.create({
-        model,
-        max_tokens: MAX_TOKENS,
-        system,
-        tools,
-        messages,
+      const response = await telemetry.observe("call_model", { model: telemetryModel(model) }, async (scope) => {
+        const request = {
+          model,
+          max_tokens: MAX_TOKENS,
+          system,
+          tools,
+          messages,
+        };
+        scope.recordDemoIO({ input: request });
+        const response = await client.messages.create(request);
+        scope.update({ status: "ok", inputTokens: response.usage?.input_tokens, outputTokens: response.usage?.output_tokens });
+        scope.recordDemoIO({ output: response });
+        return response;
       });
 
       totalInputTokens += response.usage?.input_tokens ?? 0;
@@ -217,7 +244,7 @@ export async function runAssistant(
       );
 
       if (toolUseBlocks.length === 0) {
-        return finish(lastText);
+        return await finish(lastText);
       }
 
       messages.push({ role: "assistant", content: response.content });
@@ -261,7 +288,7 @@ export async function runAssistant(
       messages.push({ role: "user", content: toolResults });
     }
 
-    return finish(lastText || TOO_SLOW_TEXT);
+    return await finish(lastText || TOO_SLOW_TEXT);
   } catch (err) {
     throw new Error(UNREACHABLE_TEXT);
   } finally {

@@ -2,6 +2,7 @@ import { PostgresDatabase } from "../db/postgres.ts";
 import type { RunToolContext } from "../assistant/tools.ts";
 import { embed, EMBEDDING_ID, vectorLiteral } from "./embeddings.ts";
 import { relevanceScores, MIN_RELEVANCE_LOGIT } from "./relevance.ts";
+import { disabledTelemetry } from "../assistant/telemetry.ts";
 
 export const MIN_SIMILARITY = 0.75;
 export const MAX_CHUNKS = 4;
@@ -30,6 +31,18 @@ const DOCUMENT_SCOPE = `EXISTS (SELECT 1 FROM staycrew.users u WHERE u.id = $2
       SELECT 1 FROM staycrew.picks p WHERE p.cleaner_id = u.id AND p.property_id = pr.id)))))`;
 
 export async function searchManuals(ctx: RunToolContext, input?: Record<string, unknown>): Promise<ManualSearchResult> {
+  return (ctx.telemetry ?? disabledTelemetry).observe("retrieval", {
+    scope: input?.property_id === undefined ? "general" : "property",
+  }, async (scope) => {
+    const result = await searchPermittedManuals(ctx, input);
+    scope.update({ status: result.status, sourceCount: result.chunks.length,
+      retrievedChunks: result.chunks.map(({ id, similarity, relevance }) => ({ id, similarity, relevance })),
+    });
+    return result;
+  });
+}
+
+async function searchPermittedManuals(ctx: RunToolContext, input?: Record<string, unknown>): Promise<ManualSearchResult> {
   const result = (status: ManualSearchResult["status"], message: string): ManualSearchResult => ({ status, message, chunks: [] });
   const propertyId = input?.property_id === undefined ? null : input.property_id;
   const query = typeof input?.query === "string" ? input.query.trim() : "";

@@ -28,6 +28,7 @@ import type { CleanerRow, PickRow, PropertyRow } from "../db/types.ts";
 import { actorLabel, audit, type Outcome } from "../audit.ts";
 import { propertyLabel } from "../api/cleaner.ts";
 import { searchManuals } from "../rag/search.ts";
+import { disabledTelemetry, type AssistantTelemetry, type TraceOutcome } from "./telemetry.ts";
 
 /** The `{ name, description, input_schema }` shape the Anthropic SDK's `tools` param expects. */
 export interface ToolSchema {
@@ -209,6 +210,8 @@ export interface RunToolContext {
   db: ApplicationDatabase;
   role: "cleaner" | "admin";
   userId: number;
+  /** Trusted backend dependency; never populated from messages, history or graph state. */
+  telemetry?: AssistantTelemetry;
   /** Captured by the assistant at request start. null forbids same-turn execution. */
   pendingProposalId?: string | null;
   /** Where the request came from, for the audit log. Defaults to "assistant" (the in-app chat). */
@@ -235,10 +238,12 @@ async function activeReviewCount(db: ApplicationDatabase, cleanerId: number): Pr
  * model should relay back to the user asking for confirmation. On any
  * failure, returns a plain explanation and stores nothing.
  */
-async function proposeClaimProperty(ctx: RunToolContext, input: Record<string, unknown> | undefined): Promise<string> {
+async function proposeClaimProperty(ctx: RunToolContext, input: Record<string, unknown> | undefined,
+  outcome: (value: TraceOutcome) => void): Promise<string> {
   const { db, userId } = ctx;
   const propertyId = input?.property_id;
   if (typeof propertyId !== "number") {
+    outcome("invalid_input");
     return "I need a valid property_id to propose a claim.";
   }
 
@@ -246,6 +251,7 @@ async function proposeClaimProperty(ctx: RunToolContext, input: Record<string, u
     | CleanerRow
     | undefined;
   if (!cleaner) {
+    outcome("cleaner_profile_missing");
     return "You don't have a cleaner profile, so you can't claim a property.";
   }
 
@@ -253,11 +259,13 @@ async function proposeClaimProperty(ctx: RunToolContext, input: Record<string, u
     | PropertyRow
     | undefined;
   if (!property) {
+    outcome("property_not_found");
     return `There's no property with id ${propertyId}.`;
   }
 
   const existingPick = await db.prepare("SELECT 1 FROM picks WHERE property_id = ?").get(propertyId);
   if (existingPick) {
+    outcome("already_claimed");
     return `${property.name} is already claimed by someone else.`;
   }
 
@@ -266,6 +274,7 @@ async function proposeClaimProperty(ctx: RunToolContext, input: Record<string, u
     .prepare("SELECT slot FROM picks WHERE cleaner_id = ?")
     .all(userId) as { slot: number }[];
   if (existingPicks.length >= cap) {
+    outcome("no_free_slot");
     return "You don't have a free slot to claim another property.";
   }
 
@@ -276,6 +285,7 @@ async function proposeClaimProperty(ctx: RunToolContext, input: Record<string, u
 
   const description = `Claim ${property.name} at ${property.address} for ${username}.`;
   await setProposal(db, userId, "claim_property", { propertyId }, description);
+  outcome("proposal_created");
   return description;
 }
 
@@ -527,13 +537,18 @@ async function releaseResultMessage(
  * transaction; an interrupted transaction restores both. Returns
  * "Nothing pending to confirm." when its captured version is unavailable.
  */
-async function executePendingAction(ctx: RunToolContext): Promise<string> {
-  return await withProposal(ctx.db, ctx.userId, ctx.pendingProposalId, (proposal) => executeProposal(ctx, proposal)) ?? "Nothing pending to confirm.";
+async function executePendingAction(ctx: RunToolContext, outcome: (value: TraceOutcome) => void): Promise<string> {
+  const result = await withProposal(ctx.db, ctx.userId, ctx.pendingProposalId, (proposal) => executeProposal(ctx, proposal, outcome));
+  if (result === undefined) outcome("no_pending_proposal");
+  return result ?? "Nothing pending to confirm.";
 }
 
-async function executeProposal(ctx: RunToolContext, proposal: Proposal): Promise<string> {
+async function executeProposal(ctx: RunToolContext, proposal: Proposal, outcome: (value: TraceOutcome) => void): Promise<string> {
   const cleanerAction = ["claim_property", "release_property"].includes(proposal.type);
-  if (cleanerAction ? ctx.role !== "cleaner" : ctx.role !== "admin") return "That action is not available to your role.";
+  if (cleanerAction ? ctx.role !== "cleaner" : ctx.role !== "admin") {
+    outcome("forbidden");
+    return "That action is not available to your role.";
+  }
   const log = async (action: string, outcome: Outcome, detail: string) => {
     const entry={ ...await actorLabel(ctx.db, ctx.userId), via: ctx.via ?? "assistant", action, outcome, detail };
     if (ctx.db instanceof PostgresDatabase) ctx.db.afterCommit(() => audit(entry));
@@ -551,6 +566,13 @@ async function executeProposal(ctx: RunToolContext, proposal: Proposal): Promise
           ? `${await propertyLabel(ctx.db, data.propertyId)} into slot ${result.pick.slot}`
           : `${await propertyLabel(ctx.db, data.propertyId)} (${result.reason})`,
       );
+      const resultOutcome = result.ok ? "claim_created" : ({
+        forbidden: "cleaner_profile_missing", "property-not-found": "property_not_found",
+        "no-free-slot": "no_free_slot", "already-claimed": "already_claimed",
+      } as const)[result.reason];
+      // Publish a successful PostgreSQL claim only after the enclosing transaction commits.
+      if (ctx.db instanceof PostgresDatabase) ctx.db.afterCommit(() => outcome(resultOutcome));
+      else outcome(resultOutcome);
       return claimResultMessage(ctx.db, result);
     }
     case "release_property": {
@@ -607,6 +629,7 @@ async function executeProposal(ctx: RunToolContext, proposal: Proposal): Promise
       return message;
     }
     default:
+      outcome("action_not_supported");
       return "That pending action is no longer supported.";
   }
 }
@@ -629,6 +652,18 @@ export async function runTool(
   ctx: RunToolContext,
   input?: Record<string, unknown>,
 ): Promise<unknown> {
+  return (ctx.telemetry ?? disabledTelemetry).observe("tool", { toolName: name }, async (scope) => {
+    scope.recordDemoIO({ input: { tool: name, arguments: input ?? {} } });
+    let outcome: TraceOutcome | undefined;
+    const result = await dispatchTool(name, { ...ctx, telemetry: scope }, input, (value) => { outcome = value; });
+    scope.update({ status: name === "search_manuals" ? (result as { status: string }).status : "completed", ...(outcome ? { outcome } : {}) });
+    scope.recordDemoIO({ output: result });
+    return result;
+  });
+}
+
+async function dispatchTool(name: string, ctx: RunToolContext, input: Record<string, unknown> | undefined,
+  outcome: (value: TraceOutcome) => void): Promise<unknown> {
   const allowed = TOOLS_FOR_ROLE[ctx.role];
   if (!allowed.some((tool) => tool.name === name)) {
     throw new Error(`Tool "${name}" is not available for role "${ctx.role}"`);
@@ -660,7 +695,7 @@ export async function runTool(
     case "get_reviews_summary":
       return getReviewsSummary(ctx.db);
     case "propose_claim_property":
-      return proposeClaimProperty(ctx, input);
+      return proposeClaimProperty(ctx, input, outcome);
     case "propose_release_property":
       return proposeReleaseProperty(ctx, input);
     case "propose_review_batch_from_file":
@@ -674,7 +709,7 @@ export async function runTool(
     case "propose_create_properties":
       return proposeCreateProperties(ctx, input);
     case "execute_pending_action":
-      return executePendingAction(ctx);
+      return executePendingAction(ctx, outcome);
     case "cancel_pending_action":
       return cancelPendingAction(ctx);
     default:

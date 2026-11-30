@@ -76,7 +76,10 @@ proposal store, retrieval and citation guard. Confirmations remain bound to the
 proposal version captured from the database at request start. History, documents
 and graph state grant no authorization. The explicit-yes interpretation remains
 prompt-directed, as in Stage 1; LangGraph does not provide a semantic consent
-validator. No persistent graph memory, new approval system or Langfuse is enabled.
+validator. No persistent graph memory or new approval system is enabled.
+Langfuse is opt-in. Production telemetry is enabled in the
+[Stage 3 release](docs/migrations/stage3-production-2026-12-01.md), with
+metadata/outcome-only capture and verified Cloud ingestion.
 
 The SDK still uses a 20-second per-call timeout, zero retries, up to six model
 requests and 1024 output tokens per request. The graph records usage once,
@@ -106,6 +109,86 @@ The frozen v1 reports and Stage 1 live findings remain unchanged. Run the free
 comparison with `pnpm eval:stage2`; each run writes a new report and refuses
 to overwrite an existing destination. See [ADR 0010](docs/decisions/0010-langgraph-orchestration.md)
 for implementation decisions and evidence limits.
+
+## Evaluation and tracing (Stage 3)
+
+Stage 3 is accepted for the isolated synthetic Preview scope. The
+[closeout record](docs/checkpoints/stage3-closeout-2026-11-30.md) maps the
+requirements to evidence, including hosted exporter rejection/timeout,
+durable recovery and the remaining operational limits. Stage 3 is now
+[deployed to Production](docs/migrations/stage3-production-2026-12-01.md).
+Both authenticated SOP retrieval and a real owner-generated Slack conversation
+reached Langfuse Tokyo. The Slack trace verifies two live model generations,
+the property-list tool and successful bot delivery.
+
+The separate [versioned category evaluation](evals/stage3/README.md) runs free
+scripted checks against isolated PostgreSQL and CPU SOP retrieval. Both modes
+pass database 7/7, claims 14/14, manual 4/4 and refusal controls 11/11, with
+36/36 exact reply pairs. The workflow tests both selectors and retains scripted
+reports as artifacts. [GitHub CI run 13](https://github.com/hadissuryaalamin/StayCrewV2/actions/runs/46311084391)
+passed for commit `248c17d`; its downloaded report confirms these scores and
+all 71 recorded input hashes match that commit. See the
+[CI evidence and hosted verification plan](docs/checkpoints/stage3-ci-hosted-preflight-2026-11-30.md).
+Frozen cases, rubric and historical live results remain
+unchanged. Scripted scores do not measure live model accuracy.
+
+The opt-in Langfuse instrumentation covers requests, direct SDK calls, tools,
+retrieval and finalization, plus Slack job/delivery and bounded lifecycle
+handling. Only allowlisted metadata, numeric usage/evidence and generated
+outcome summaries are recorded, without raw conversations, tool payloads,
+document text or credentials.
+On 28 November, a local synthetic proposal/confirmation demonstration reached
+Langfuse Cloud Hobby in Tokyo. API read-back verified two traces with 11 nested
+observations per selector, including model generations and both claim tools.
+The owner-provided screenshot below confirms the LangGraph trace tree in the
+Cloud UI. Legacy is API-verified; its UI was not separately reviewed.
+On 30 November, the isolated Vercel Preview also passed normal-path tracing
+checks: proposal, confirmation, cited SOP retrieval and simulated Slack delivery,
+with 23 observations across four traces verified through the Cloud API.
+Hosted synthetic failed-send recovery also passed: after the natural 30-second
+backoff, the worker reused its saved reply without another claim or model call.
+See the [retry checkpoint](docs/checkpoints/stage3-hosted-delivery-retry-2026-11-30.md).
+An owner-approved bounded Supabase Cron probe then recovered the saved reply
+automatically, with no manual drain request or new model generation. Its job
+and temporary credentials were removed; see the
+[scheduled-recovery checkpoint](docs/checkpoints/stage3-scheduled-recovery-2026-11-30.md).
+A compiled local process-termination rehearsal also preserved the claim and
+saved reply in the Preview database, then recovered after the real job lease
+expired with zero new model calls. See the
+[local crash checkpoint](docs/checkpoints/stage3-local-process-termination-2026-11-30.md).
+A separate ten-minute Vercel acceptance package verified exporter HTTP rejection
+and timeout while proposal, confirmation and a synthetic Slack job still
+succeeded without repeated claims or usage. That package has expired, its
+temporary access is revoked, and the normal Preview alias is restored.
+A permanent recurring caller and actual Vercel process termination are outside
+the synthetic Preview acceptance. The existing Production recovery scheduler
+is active every minute and was retained for the Stage 3 release. See the [hosted checkpoint](docs/checkpoints/stage3-hosted-tracing-2026-11-30.md),
+[local setup](docs/local-langfuse.md) and the
+[observed trace example](docs/checkpoints/stage3-cloud-ingestion-2026-11-28.md).
+
+![Langfuse Cloud tree for the synthetic LangGraph proposal and confirmation](public/images/langfuse-stage3-langgraph-2026-11-28.png)
+
+Two scripted messages execute real proposal/confirmation tools. The screenshot
+shows one evaluation wrapper and two nested requests, each with model, tool,
+model and finalization observations. Its timings are synthetic local execution,
+not Claude inference performance.
+
+This is the original connectivity screenshot. New runs since 30 November add
+readable labels such as `Claim proposal: proposal_created`,
+`Confirm claim: claim_created` and `Slack reply: delivery_failed`, with generated
+Preview outputs. The updated synthetic demo deliberately fails one delivery,
+then reuses the saved reply without another claim or model call. Both
+17-observation traces were verified through the Cloud API; their new UI has not
+yet been visually reviewed. See [how to read the trace](docs/local-langfuse.md#reading-the-new-trace)
+and the [outcome checkpoint](docs/checkpoints/stage3-readable-outcomes-2026-11-30.md).
+
+For learning, the owner-approved `pnpm trace:stage3 --show-demo-io` command
+also shows the fixed synthetic demo's prompts, model payloads, tool arguments,
+results and fake delivery details, with credentials redacted. Ordinary app
+startup and the default command retain the metadata/outcome-only policy. See
+[temporary synthetic IO capture](docs/local-langfuse.md#temporary-full-synthetic-preview-mode)
+for the fields, limits and return-to-default command. Already exported debug
+traces remain in Cloud until separately removed.
 
 ## Using StayCrew
 
