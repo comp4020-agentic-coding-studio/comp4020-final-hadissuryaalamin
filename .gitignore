@@ -27,7 +27,5 @@ Desktop.ini
 mise.local.toml
 *.pem
 
-# Claude Code's project directory is machine-local: settings in here can hold
-# your course API key, and this repo goes public when you ship. Your tracked
-# harness is CLAUDE.md (and any AGENTS.md), not this directory.
+# Machine-local agent settings can contain credentials.
 .claude/

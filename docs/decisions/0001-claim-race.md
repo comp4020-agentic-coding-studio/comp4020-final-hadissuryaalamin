@@ -1,6 +1,6 @@
 # 0001: Two cleaners claiming the same property at once
 
-**Status:** accepted (crit 9)
+**Status:** accepted (original SQLite deployment)
 
 ## The situation
 
@@ -63,8 +63,8 @@ Slack, the same refusal comes back as the assistant's reply.
   the 409, not before.
 - **Depends on one database.** The guarantee holds because there is one
   SQLite file on one Fly machine. Running two machines with separate
-  databases would break it. `fly.toml` keeps the app at one machine, and that
-  setting is now load-bearing.
+  databases would break it. The original deployment therefore required one
+  machine. The later shared PostgreSQL deployment is documented in ADR 0004.
 - **Missed broadcasts while disconnected.** `public/realtime.js` reconnects
   with backoff but does not re-fetch on reconnect. A tab that lost its
   connection shows old data until the next change or a reload. The claim

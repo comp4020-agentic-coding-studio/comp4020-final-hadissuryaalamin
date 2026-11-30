@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, inject, it } from "vitest";
 // spec/global-setup.ts.
 //
 // Critical constraint: this file must NEVER cause a real call to the
-// Anthropic API/strproxy. It relies entirely on src/assistant/client.ts's
+// Anthropic API. It relies entirely on src/assistant/client.ts's
 // ASSISTANT_TEST_STUB seam — runAssistant returns a canned string and never
 // constructs an Anthropic client when `process.env.ASSISTANT_TEST_STUB` is
 // "1". That flag belongs to the SERVER process under test, not to this test

@@ -1,6 +1,5 @@
 {
-  // Covers the supplied harness (spec/, scripts/); widen `include` if your app
-  // is TypeScript and you want `pnpm typecheck` to cover it too.
+  // Typecheck application code, tooling, evaluations, and integration tests.
   "compilerOptions": {
     "target": "ES2023",
     "module": "ESNext",

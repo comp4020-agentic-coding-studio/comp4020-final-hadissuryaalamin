@@ -118,7 +118,7 @@ export async function runAssistant(
   // Test-only stub (task 006/008): short-circuits before the Anthropic client
   // is ever constructed, so spec/'s HTTP contract tests can exercise the full
   // POST /api/assistant route — auth, validation, response shape — against a
-  // real running server without spending real course budget or needing
+  // real running server without making paid model calls or needing
   // ANTHROPIC_AUTH_TOKEN at all. Only the server process spec/ boots sets
   // this; never set it for a real deploy.
   if (process.env.ASSISTANT_TEST_STUB === "1") {

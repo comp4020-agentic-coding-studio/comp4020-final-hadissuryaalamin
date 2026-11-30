@@ -1,78 +1,29 @@
-name: checks
+name: Secret scanning
 
 on:
   push:
     branches: [main]
   pull_request:
-  # /ship dispatches a run after flipping the repo public, since the flip
-  # itself triggers no push event.
   workflow_dispatch:
 
-# Keep the historical course checks separate from the current app checks.
+permissions:
+  contents: read
+
 concurrency:
-  group: course-checks
-  cancel-in-progress: false
+  group: secrets-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  check:
-    # Runs once the repo is public; until then `pnpm check` is the same
-    # sensors, locally.
-    if: ${{ !github.event.repository.private }}
+  secrets:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
-    permissions:
-      contents: read
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0 # full history so the secret scan can see all commits
-      - uses: jdx/mise-action@v4
-        with:
-          cache: true
-      - run: pnpm install --frozen-lockfile
-      - name: Build and start the app
-        # Run the historical container contracts against disposable storage.
-        run: |
-          docker build -t app .
-          docker run -d --init --name app -p 8080:8080 -e PORT=8080 \
-            -e SEED_ADMIN_USERNAME=ci-admin -e SEED_ADMIN_PASSWORD=ci-admin-password-1 \
-            -e ASSISTANT_TEST_STUB=1 \
-            -e SLACK_TEST_STUB=1 -e SLACK_SIGNING_SECRET=ci-slack-signing-secret -e SLACK_CHANNEL_ID=CCITEST01 \
-            --tmpfs /data app
-      - name: Run the spec
-        run: pnpm check
-        env:
-          APP_URL: http://localhost:8080
-          SEED_ADMIN_USERNAME: ci-admin
-          SEED_ADMIN_PASSWORD: ci-admin-password-1
-          ASSISTANT_TEST_STUB: "1"
-          SLACK_SIGNING_SECRET: ci-slack-signing-secret
-          SLACK_CHANNEL_ID: CCITEST01
-      - name: Show the app's output
-        # what the container printed, so a crash or slow boot is visible
-        if: ${{ failure() }}
-        run: docker logs app
-      - name: Check the process evidence
-        # skipped in the template repo itself, where PROCESS.md is still the
-        # boilerplate every student replaces
-        if: ${{ !github.event.repository.is_template }}
-        run: pnpm check:evidence
+          fetch-depth: 0
+          persist-credentials: false
       - name: Scan for committed secrets
-        # Pinned in both halves (action SHA and scanner image) because this
-        # runs in every repo in the course. Bump between semesters.
         uses: trufflesecurity/trufflehog@6f3c981e7b77f235fd2702dd74af25fc4b72bf11 # v3.96.0
         with:
           version: "3.96.0"
           extra_args: --only-verified
-      - name: Scan for a committed course key
-        # A course key has no verifier a runner can reach, so this pass
-        # matches its shape instead (.github/trufflehog.yml).
-        uses: trufflesecurity/trufflehog@6f3c981e7b77f235fd2702dd74af25fc4b72bf11 # v3.96.0
-        with:
-          version: "3.96.0"
-          extra_args: >-
-            --config=.github/trufflehog.yml
-            --include-detectors=CustomRegex --results=unverified
-            --no-verification

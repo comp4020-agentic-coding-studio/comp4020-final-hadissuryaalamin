@@ -1,14 +1,6 @@
 import { beforeAll, describe, expect, inject, it } from "vitest";
 
-// HTTP-layer contract tests — task 008. Unlike tasks 004/005's colocated
-// unit tests (which inject an in-memory Fastify instance directly), this
-// file talks to the real RUNNING server over HTTP, same pattern as
-// spec/invariants.test.ts: `fetch(new URL(path, baseUrl))` where `baseUrl`
-// comes from spec/global-setup.ts (which waits for something to answer at
-// APP_URL/http://localhost:8080).
-//
-// It intentionally does NOT re-check `/readme/` — spec/invariants.test.ts
-// already covers that, and this task's brief says not to duplicate it.
+// Exercise a running app over HTTP; global-setup.ts provides APP_URL.
 const baseUrl = inject("baseUrl");
 
 // --- Admin seed credentials ------------------------------------------------
@@ -22,14 +14,8 @@ const baseUrl = inject("baseUrl");
 // expectation that whatever started the server and whatever runs `pnpm
 // check` are the same environment and agree on these values.
 //
-// KNOWN GAP (see updates/008.md and this task's final report): as of this
-// task, nothing in this repo actually sets these two vars for the server
-// `pnpm check` tests against in CI. `.github/workflows/checks.yml`'s
-// `docker run` step only passes `-e PORT=8080` — no
-// `-e SEED_ADMIN_USERNAME=...` / `-e SEED_ADMIN_PASSWORD=...` — so in a real
-// CI run today, no admin account is ever seeded and every test below that
-// needs one will fail at the `beforeAll` login with a clear error, not
-// silently. Locally, export both before starting the server yourself, e.g.:
+// CI supplies matching credentials through scripts/test-postgres.ts.
+// Locally, export both before starting the server yourself, e.g.:
 //   SEED_ADMIN_USERNAME=admin SEED_ADMIN_PASSWORD=admin-password node src/server.ts
 // and the same two vars in the shell that then runs `pnpm check`.
 const ADMIN_USERNAME = process.env.SEED_ADMIN_USERNAME;
@@ -55,8 +41,7 @@ async function login(username: string, password: string): Promise<string> {
     throw new Error(
       `login as "${username}" failed with ${res.status} (${await res.text()}); ` +
         `if this is the admin login, check SEED_ADMIN_USERNAME/SEED_ADMIN_PASSWORD ` +
-        `were set BEFORE the server booted — see the comment above ADMIN_USERNAME ` +
-        `in this file for the known CI gap.`,
+        `were set BEFORE the server booted and match this test process.`,
     );
   }
   const setCookie = res.headers.get("set-cookie");
@@ -133,10 +118,8 @@ beforeAll(async () => {
       "SEED_ADMIN_USERNAME/SEED_ADMIN_PASSWORD are not set in this test process's " +
         "environment. The server needs these set BEFORE it boots to seed an admin " +
         "account (src/auth/seed.ts) — set them, restart the server, and re-run " +
-        "`pnpm check` with the same two vars exported. See the comment above " +
-        "ADMIN_USERNAME in this file: as of this task, .github/workflows/checks.yml's " +
-        "`docker run` step does not set these for CI, which is a real gap, not " +
-        "something this test file can paper over.",
+        "`pnpm check` with the same two vars exported, or use `pnpm check:postgres` " +
+        "to start an isolated seeded app automatically.",
     );
   }
   adminCookie = await login(ADMIN_USERNAME, ADMIN_PASSWORD);

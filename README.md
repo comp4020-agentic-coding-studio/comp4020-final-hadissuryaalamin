@@ -13,14 +13,14 @@ StayCrewV2 targets independently owned Vercel + Supabase hosting. Its applicatio
 address is [staycrew-v2.vercel.app](https://staycrew-v2.vercel.app); accounts are
 private. The [setup and release record](docs/production-cutover.md) documents
 which deployment and data transfer have been verified, and how to recover or
-roll back. The original course Fly/SQLite baseline is retained as the migration
+roll back. The original Fly/SQLite baseline is retained as the migration
 source and recovery reference.
 
 The app now supports PostgreSQL, durable confirmations and Slack jobs, and
 browser polling across instances. See the [migration status](docs/migration.md),
 [PostgreSQL guide](docs/postgresql.md), [durable-state guide](docs/serverless-state.md),
 and [hosted acceptance](docs/migrations/hosted-acceptance-2026-11-23.md).
-Historical course instructions remain in the original v1.0 Git tag.
+The original application baseline remains in the v1.0 Git tag.
 
 The [live baseline comparison](docs/baselines/live-comparison-2026-11-23.md)
 records 26/28 frozen-rubric passes for original v1 and 25/28 for migrated
@@ -264,11 +264,7 @@ The reasoning is in
 Every change anyone makes, and every attempt the server refuses, writes one
 line to the server log naming the person, for example
 `bob (cleaner) claim refused: property 4 "Lakeside Unit 4" (already-claimed) [web]`.
-On the deployed app:
-
-```sh
-mise exec -- flyctl logs -a comp4020-final-hadissuryaalamin | grep '"audit":true'
-```
+On the deployed app, inspect Vercel runtime logs and filter for `"audit":true`.
 
 ## What good means here
 
@@ -279,7 +275,7 @@ a settings page nobody asked for) and under-spend on the two things that
 actually matter — the ranking math being right, and a claimed property
 staying claimed under two cleaners clicking at once.
 
-That framing comes from reading, not from the brief's own wording. Robin
+The design draws on writing about software for small communities. Robin
 Sloan's notes on building ["home-cooked" software](https://www.robinsloan.com/notes/home-cooked-app/)
 for an audience of family and close friends argue that software scoped to a
 small, known group can skip almost everything a public product needs and
@@ -319,8 +315,8 @@ Whether the leaderboard and pick screens are actually readable at a glance,
 whether an error (a 409 on a claimed property, a rejected admin action) is
 legible to the person who hit it, and whether the whole thing reads as a
 tool built for five people rather than five thousand — none of that has a
-single correct answer a test can assert. That's left to the crit and the
-marker, same as the brief says.
+single correct answer a test can assert. These need review with the people
+using the app.
 
 ## Running it
 
@@ -328,26 +324,26 @@ Node 24 and pnpm, pinned in `mise.toml`.
 
 ```sh
 pnpm install
-SEED_ADMIN_USERNAME=admin SEED_ADMIN_PASSWORD=... pnpm start
+SESSION_SECRET=... SEED_ADMIN_USERNAME=admin SEED_ADMIN_PASSWORD=... pnpm start
 ```
 
 The server listens on port 8080. Set private `DATABASE_URL` to use PostgreSQL;
-without it, SQLite remains in `data/app.db` (on course Fly, the `/data` volume).
+without it, SQLite remains in `data/app.db`.
 PostgreSQL migrations, runtime-role setup, import and local checks are documented
 in [docs/postgresql.md](docs/postgresql.md). The two `SEED_ADMIN_*` variables
 create the first Admin on an empty database; after that the Admin creates
-everyone else. The assistant needs `ANTHROPIC_AUTH_TOKEN` (and
-`ANTHROPIC_BASE_URL` for the course proxy); Slack needs `SLACK_BOT_TOKEN`,
-`SLACK_SIGNING_SECRET` and `SLACK_CHANNEL_ID`. On Fly these are set with
-`flyctl secrets set`, along with `SESSION_SECRET` so sign-ins survive a
-restart.
+everyone else. The assistant needs `ANTHROPIC_AUTH_TOKEN`; Slack needs
+`SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET` and `SLACK_CHANNEL_ID`. Configure
+these as private deployment environment variables, along with a stable
+`SESSION_SECRET` so sign-ins survive a restart.
 
 `pnpm check` runs the typecheck, the unit tests, and `spec/` against a server
 already running on port 8080, or at `APP_URL`. `pnpm check:postgres` provisions
 a temporary database and runs database checks plus those HTTP/WebSocket contracts
-against the PostgreSQL app. The retained course workflow skips private repos;
-independent CI and the Vercel release are recorded in the migration guides. `PROCESS.md` records
-the original course development history.
+against the PostgreSQL app. Application CI runs typechecking, unit tests,
+PostgreSQL/HTTP contracts with both orchestration modes, and the Stage 3 scripted
+evaluation. A separate workflow scans for committed secrets. The Vercel release
+is recorded in the migration guides.
 
 ## Setting up the assistant (LLM)
 
@@ -358,14 +354,12 @@ Anthropic API, given a small set of read/propose tools (`get_my_status`,
 `cancel_pending_action`) — see `docs/superpowers/specs/` for the original
 design. To run it:
 
-1. Get an Anthropic API key, or (this course's setup) the strproxy key and
-   base URL from Canvas.
-2. Set three env vars before starting the server:
+1. Create an owner-managed Anthropic API key.
+2. Configure the following environment variables:
    - `ANTHROPIC_AUTH_TOKEN` — the API key.
-   - `ANTHROPIC_BASE_URL` — only needed for a proxy (e.g. the course's
-     strproxy); omit for a direct Anthropic key.
+   - `ANTHROPIC_BASE_URL` — optional custom API endpoint; omit for direct Anthropic access.
    - `ANTHROPIC_MODEL` — optional, defaults to `claude-sonnet-5`.
-3. On Fly: `mise exec -- flyctl secrets set ANTHROPIC_AUTH_TOKEN=... ANTHROPIC_BASE_URL=...`.
+3. Apply the variables to the intended deployment environment and redeploy.
 
 No key set → the chat still loads but every message gets a legible
 "Could not reach the assistant right now" reply instead of a crash; the
@@ -378,18 +372,17 @@ linked Cleaner can ask for a property in plain words there instead of the
 in-app chat. It is cleaner-only (never admin) and uses the same
 propose-then-confirm flow, so nothing executes on the first message.
 
-1. Create a Slack workspace and a Slack App in it (the course set this up
-   on a workspace the student owns, not a shared one).
+1. Create an owner-managed Slack workspace and a Slack App in it.
 2. Under **Event Subscriptions**, point the Request URL at
-   `https://<your-fly-app>.fly.dev/api/slack/events` and subscribe to
+   `https://<your-app-domain>/api/slack/events` and subscribe to
    `message.channels`. Slack calls this once to verify it (the app answers
    the `url_verification` challenge automatically).
 3. Under **OAuth & Permissions**, add the `chat:write` bot scope and
    install the app to the workspace.
 4. Create (or reuse) a channel, invite the bot to it, and copy its channel
    ID.
-5. Set three Fly secrets:
-   `mise exec -- flyctl secrets set SLACK_BOT_TOKEN=... SLACK_SIGNING_SECRET=... SLACK_CHANNEL_ID=...`
+5. Configure `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, and `SLACK_CHANNEL_ID`
+   as private deployment environment variables, then redeploy.
 6. In `admin.html`, open a cleaner's edit form and set their Slack user ID
    (an Admin does this per cleaner — no self-service linking). Only a
    linked cleaner's messages get a reply; everyone else gets a "Slack

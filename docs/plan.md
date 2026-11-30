@@ -21,7 +21,7 @@ the original 9 pass / 1 partial / 2 fail report remains unchanged.
 **Gaps it closes:** RAG and vector databases (F156, F211), LLM frameworks / agent SDKs (F161, F213), MLOps / production deployment, deploying to a cloud service (F162).
 **Time:** the original v2 estimate was about 3 weeks of evenings (weeks 2–4 of the learning plan). Scope the Vercel/Supabase migration, database conversion, and serverless adaptations separately from the later v2 features.
 
-> Implementation baseline: keep the existing TypeScript application and Vitest checks. Use TypeScript for the agent and eval runner; a local Python embedding worker is an optional, separately documented choice. Record any database or other stack change in `docs/decisions/` before implementing it, as required by `CLAUDE.md`.
+> Implementation baseline: keep the existing TypeScript application and Vitest checks. Use TypeScript for the agent and eval runner; a local Python embedding worker is an optional, separately documented choice. Record any database or other stack change in `docs/decisions/` before implementing it.
 
 ---
 

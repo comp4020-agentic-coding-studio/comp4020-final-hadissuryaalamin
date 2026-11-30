@@ -36,10 +36,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production
-# The only writable, persistent storage is the /data Fly volume (fly.toml's
-# [mounts]); resolveDbPath() (src/db/connection.ts) joins DATA_DIR with
-# app.db, so this is what lands the SQLite file on the volume instead of an
-# ephemeral path.
+# Container deployments should mount /data to persist SQLite and model caches.
 ENV DATA_DIR=/data
 ENV RAG_MODEL_CACHE=/data/models
 COPY --from=deps /app/node_modules ./node_modules

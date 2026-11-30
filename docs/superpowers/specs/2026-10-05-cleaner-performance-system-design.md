@@ -1,12 +1,10 @@
 # Cleaner Performance & Property Preference System — Design
 
-## Brief context
+## Original application design
 
-Final project (COMP4020/COMP8020), built across crits 8 ("It's alive!"), 9
-("All at once"), 10 ("Fly by instruments"), due as A3. Fixed requirements:
-multi-user, real-time, persists. This document covers the whole app (the
-user confirmed this feature set is the entire final project, not one module
-of a larger system).
+The initial application supports multiple users, real-time updates, and
+persistent data. This document records the original SQLite design; later
+hosting and database changes are documented in `docs/decisions/`.
 
 ## Domain
 
@@ -20,9 +18,8 @@ cleaner for) they may hold.
 - Username + password login for both roles. Bcrypt-hashed passwords, signed
   session cookie.
 - Admin account is seeded at first boot.
-- Admin creates cleaner accounts (sets username/password). No public
-  self-registration — matches the brief's "sub-role changed only by admin"
-  spirit, generalised: admin controls account creation too.
+- Admin creates cleaner accounts (sets username/password). There is no public
+  self-registration.
 
 ## Data model (SQLite, file on the `/data` Fly volume)
 
@@ -100,12 +97,9 @@ manual rank override.
   person makes (a new rank, a newly-unavailable property) appears for
   everyone else without a reload.
 
-**Scope cut for crit 8 ("It's alive!", this week):** the brief explicitly
-allows the real-time layer to wait for crit 9. This week ships everything
-above **fully functional and persisted**, but changes propagate on
-page reload rather than a live push. The WebSocket layer is added in crit 9
-without changing the data model or API shapes below — only how clients
-learn about a change.
+The first implementation persisted changes and refreshed on page reload.
+WebSocket updates were added later without changing the data model or API
+shapes below. The current serverless deployment uses authenticated polling.
 
 ## API surface
 
@@ -127,8 +121,7 @@ learn about a change.
 
 ## Testing (`spec/`)
 
-Kept alongside the two shipped invariants (`/` answers 200, `/readme/`
-publishes the README headings):
+Application checks cover:
 
 - Scoring: the redemption rule (drop-one-lowest, ≥5 required), the <5
   "forced normal" rule.
@@ -142,8 +135,7 @@ publishes the README headings):
 ## Stack
 
 Node.js + TypeScript + Fastify + `better-sqlite3` + `ws`, inside the
-existing Dockerfile/fly.toml shape (one `shared-cpu-1x`/256MB machine, one
+original Docker deployment (one `shared-cpu-1x`/256MB machine, one
 `/data` volume). Chosen over a Deno/Fresh or Python/FastAPI alternative to
 stay in the template's existing TS/vitest toolchain (no second test
-runtime to bridge) and keep the image small for the memory budget — this
-reasoning belongs in the stack ADR in `PROCESS.md`.
+runtime to bridge) and keep the image small for the memory budget.

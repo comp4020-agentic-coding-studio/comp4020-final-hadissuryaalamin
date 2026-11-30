@@ -1,32 +1,16 @@
-# The spec
+# HTTP and real-time contracts
 
-The [final project brief](https://comp.anu.edu.au/courses/comp4020-agentic-coding-studio/assessments/final-project/)
-and its spec are on the course website, along with the specs for crits 8, 9 and
-10, which run in this repo. The brief poses the problem; the spec is the fixed
-contract.
+These tests exercise a running StayCrew app: authentication, role boundaries,
+property claims, assistant actions, Slack requests, and real-time updates.
+Application and tooling unit tests live beside their implementations.
 
-## What ships
+Start a disposable test app with `SESSION_SECRET`, `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD`,
+`ASSISTANT_TEST_STUB=1`, `SLACK_TEST_STUB=1`, `SLACK_SIGNING_SECRET`, and
+`SLACK_CHANNEL_ID` configured, then run `pnpm check`. Set `APP_URL` if the app
+is not listening at `http://localhost:8080`. Use disposable data: these tests
+create and modify application records.
 
-`invariants.test.ts` checks the two things the course relies on:
-
-- `/` answers with a 200, which is what the deploy and the crit capture read
-- `/readme/` publishes `README.md`. Markdown renderers all differ slightly, so
-  it checks the README's headings rather than every word: each one has to
-  appear, in order, in the HTML the server sends, since no script runs. Render
-  it however you like, as long as it's there in full; the marker reads it there.
-
-Both run against the **running** app over HTTP, so they hold whatever it's built
-with. In CI that app is the image your `Dockerfile` builds, started with a
-throwaway `/data`, and a red run blocks the deploy. Locally, start the app
-however you run it and `pnpm check` finds it at `APP_URL` (default
-`http://localhost:8080`). Keep them; don't delete them.
-
-## Your checks
-
-Everything else in `spec/` is yours to write. Any `spec/*.test.ts` runs with
-`pnpm check`, against the same running app. Some lines of a spec only a person
-can judge; those are left to the crit and the marker.
-
-At a crit, a green `check` job is half the shipped mark, but it's never the
-judgement of the work: your tutor checks what you deployed against the published
-spec.
+`pnpm check:postgres` starts an isolated PostgreSQL container, runs database
+checks, and starts its own seeded app for these HTTP/WebSocket contracts.
+The application CI workflow runs those checks with both assistant orchestration
+modes and preserves scripted evaluation reports. Secret scanning runs separately.

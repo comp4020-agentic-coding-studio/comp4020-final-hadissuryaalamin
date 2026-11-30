@@ -13,8 +13,7 @@ in Slack instead of in the web chat.
 
 - Identity: an Admin maps each cleaner's Slack user ID to their existing
   cleaner account (new field, no new account type, no self-service
-  linking flow — matches `CLAUDE.md`'s "every account created by Admin"
-  rule).
+  linking flow; every account is created by an Admin).
 - Safety: Slack requests go through the exact same propose → confirm →
   execute flow as the in-app assistant. No auto-execute on first message.
 - Ingestion: Slack Events API webhook (push), not polling. The app is
@@ -118,5 +117,4 @@ as Fly secrets on the deployed app by hand, the same way
 
 Admin-role access via Slack (the channel is cleaner-only by design),
 multi-channel support, Slack slash commands, file upload via Slack, and
-DMs. All matching the existing assistant's "no scope the brief doesn't
-call for" rule from `CLAUDE.md`.
+DMs. These are outside the agreed assistant scope.

@@ -1,6 +1,6 @@
 # 0002: Who may see and change what
 
-**Status:** accepted (crit 10)
+**Status:** accepted
 
 ## The situation
 
@@ -14,8 +14,8 @@ role (`admin` or `cleaner`). Signing in sets a signed, HTTP-only session
 cookie holding the user's id and role. Two people in two browsers have two
 different cookies, so the server always knows which of them sent a request.
 
-Crit 10 asks for the decision about what each person may see and change,
-checked on the server and written down with why. This is it.
+This record defines what each person may see and change, and where the
+server enforces those boundaries.
 
 ## The rules
 
@@ -51,8 +51,7 @@ checked on the server and written down with why. This is it.
   them. The Admin has no cleaner row and no slots, so claiming would mean
   nothing; the server refuses it rather than inventing a meaning.
 - **No finer roles.** There is one Admin and a few Cleaners. A "manager" or
-  "read-only" role would be generality the business does not need, which
-  the repo's `CLAUDE.md` rules out.
+  "read-only" role would add complexity the business does not need.
 
 ## Where the server checks it
 
@@ -89,12 +88,8 @@ bob (cleaner) claim refused: property 4 "Lakeside Unit 4" (already-claimed) [web
 bob (cleaner) POST /api/properties refused: needs admin [web]
 ```
 
-Passwords and session tokens are never passed to it. On Fly the lines go to
-the platform log, so they outlive any one machine restart:
-
-```sh
-mise exec -- flyctl logs -a comp4020-final-hadissuryaalamin | grep '"audit":true'
-```
+Passwords and session tokens are never passed to it. Inspect the deployment's
+runtime logs and filter for `"audit":true`.
 
 ## What this costs
 
@@ -103,9 +98,8 @@ mise exec -- flyctl logs -a comp4020-final-hadissuryaalamin | grep '"audit":true
   need a new rule.
 - **One Admin can do everything.** There is no second sign-off on deleting a
   cleaner or a property. The audit log is the only record afterwards.
-- **The log is not a database table.** It lives in Fly's log retention, not
-  in the app. That is enough for "who did what at the crit" and for
-  debugging, but it is not a permanent history.
+- **The log is not a database table.** It depends on the hosting platform's
+  log retention. It supports debugging but is not a permanent history.
 
 ## How it is checked
 

@@ -1,12 +1,11 @@
 {
-  "name": "comp4020-final",
+  "name": "staycrew-v2",
   "private": true,
   "type": "module",
   "scripts": {
     "prepare": "node scripts/prepare.ts",
     "typecheck": "tsc --noEmit",
     "check": "pnpm typecheck && pnpm test:unit && pnpm test",
-    "check:evidence": "node scripts/check-evidence.ts",
     "check:postgres": "node scripts/test-postgres.ts",
     "eval": "node evals/run_evals.ts",
     "eval:stage2": "node evals/stage2/run_comparison.ts",

@@ -63,7 +63,7 @@ These state and background-processing assumptions need adaptation before Vercel 
 
 ## 2. Migrate SQLite to Supabase PostgreSQL
 
-- Record the database/runtime decision in `docs/decisions/` before implementation, as required by `CLAUDE.md`.
+- Record the database/runtime decision in `docs/decisions/` before implementation.
 - Create versioned PostgreSQL schema migrations and a one-time SQLite importer. Supabase uses PostgreSQL, so this target requires an engine migration.
 - Replace synchronous `better-sqlite3` queries and transactions with PostgreSQL equivalents throughout the application. A new connection string alone is insufficient.
 - Preserve primary keys, foreign keys, usernames, password hashes, ranks, review periods, timestamps, property names, picks, slots, Slack mappings, and usage records. Reset ID sequences after importing explicit IDs.
@@ -86,8 +86,8 @@ These state and background-processing assumptions need adaptation before Vercel 
 
 - Create or select the personal repository; preserve the course repository as the historical source.
 - Keep `pnpm check`: TypeScript typechecking, colocated unit tests, and running-server HTTP/WebSocket contracts. Adapt persistence fixtures and add meaningful migration/concurrency checks.
-- Run checks for the personal repository's chosen visibility. Remove the course workflow's private-repository skip and replace its Fly deployment assumptions.
-- Keep secret scanning. Separate course reflection/evidence checks from operational checks for the personal app.
+- Run operational checks for both private and public repositories, without the original Fly deployment assumptions.
+- Keep general secret scanning. Course reflection/evidence checks and their submission files were removed during the 1 December 2026 repository cleanup.
 - Link the personal repository to Vercel and deploy a preview first. Deploy production from a tested revision.
 - Configure Supabase connection information, a stable `SESSION_SECRET`, the owner's Claude credential/model, and owned Slack credentials privately in the target environment.
 - Use placeholder-only environment documentation. Keep `ASSISTANT_TEST_STUB` and `SLACK_TEST_STUB` limited to tests.

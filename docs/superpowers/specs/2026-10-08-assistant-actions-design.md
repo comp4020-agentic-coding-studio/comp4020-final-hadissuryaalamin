@@ -6,7 +6,7 @@ Pass 1 shipped a read-only chat assistant. The user asked for the next
 step: the assistant should be able to claim/release a property, read an
 uploaded CSV (reviews, cleaners, or properties) and act on it, and an
 admin should be able to see how much this feature itself has used of the
-course LLM budget. This document is the design for that pass.
+LLM budget. This document is the design for that pass.
 
 ## Confirm mechanism: natural language, server-bounded
 

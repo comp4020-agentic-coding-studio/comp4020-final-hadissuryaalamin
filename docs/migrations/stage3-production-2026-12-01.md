@@ -114,8 +114,9 @@ activate Git auto-deployment or restart Fly.
 
 The subsequent repository cleanup removes the historical Fly deploy job and
 runs the current free checks on both pull requests and pushes to `main`.
-The historical course check job is retained with its existing public-repository
-condition. Vercel Git auto-deploy remains disabled for `main` and the Stage 3
+The later course-artifact cleanup removes the assessment job and its evidence
+files, retaining general secret scanning for private and public repositories.
+Vercel Git auto-deploy remains disabled for `main` and the Stage 3
 branch. Merging this code therefore updates Git and runs CI without releasing
-another application artifact. Old Fly configuration remains historical recovery
-material; no workflow can deploy it.
+another application artifact. The old Fly configuration is removed from the
+working tree and remains available in Git history; no workflow can deploy it.

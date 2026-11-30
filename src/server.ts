@@ -40,7 +40,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // SESSION_SECRET signs the session cookie (see src/auth/session.ts). It must
 // be set for the app to boot at all (session.ts throws without it). In
-// production, set it with `flyctl secrets set SESSION_SECRET=...` so it's
+// production, configure it as a private environment variable so it's
 // stable across restarts/redeploys — logged-in sessions survive a restart
 // only if the secret doesn't change. For local dev/test convenience (so the
 // server boots with zero setup) we generate a random one here when it's
@@ -150,8 +150,7 @@ export function buildApp(opts: { telemetry?: ManagedTelemetry } = {}): ReturnTyp
     return reply.send({ ok: true });
   });
 
-  // GET /readme/ — renders the real README.md to HTML. spec/invariants.test.ts
-  // checks every ATX heading appears, in order, in the served text.
+  // Render README.md for the application's About page.
   app.get("/readme/", async (_request, reply) => {
     const markdown = readFileSync(join(__dirname, "..", "README.md"), "utf8");
     const renderer = new marked.Renderer();

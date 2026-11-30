@@ -16,12 +16,10 @@ explicit later pass.
   role can already see.
 - Chat lives on a new page, `public/home.html`, which becomes the post-login
   landing for both roles — full ChatGPT/Claude-style layout (message bubbles,
-  input at bottom), plain HTML/CSS/vanilla JS only (`CLAUDE.md` bans any
-  framework/bundler in `public/`, and bans ambient/decorative animation).
+  input at bottom), using the existing plain HTML/CSS/vanilla JS frontend.
 - Existing pages are unchanged and reachable from `home.html` via nav links.
-- LLM calls go through the course strproxy key (same `ANTHROPIC_BASE_URL` /
-  `ANTHROPIC_AUTH_TOKEN` Claude Code itself uses) — shares the weekly course
-  budget, must be set as Fly secrets on the deployed app by hand.
+- LLM calls use private `ANTHROPIC_AUTH_TOKEN` and optional
+  `ANTHROPIC_BASE_URL` deployment environment variables.
 - Automated tests never call the real API — the Anthropic client is mocked
   everywhere in `pnpm check`/CI.
 
