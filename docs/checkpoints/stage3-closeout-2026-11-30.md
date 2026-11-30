@@ -2,6 +2,11 @@
 
 Date: 30 November 2026 (Australia/Sydney).
 
+Historical Preview closeout. The subsequent
+[1 December Production release](../migrations/stage3-production-2026-12-01.md)
+enables live telemetry and verifies retrieval ingestion plus a real Slack
+model/tool/delivery trace. Production status is recorded there.
+
 The original Stage 3 technical requirements are accepted within the isolated
 synthetic Preview scope. Langfuse Cloud Hobby in Tokyo receives useful request,
 model, tool, retrieval and delivery observations. Free category evaluations run

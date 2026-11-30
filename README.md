@@ -77,8 +77,9 @@ proposal version captured from the database at request start. History, documents
 and graph state grant no authorization. The explicit-yes interpretation remains
 prompt-directed, as in Stage 1; LangGraph does not provide a semantic consent
 validator. No persistent graph memory or new approval system is enabled.
-Langfuse is opt-in, with the local Cloud verification described below;
-Production telemetry has not been enabled.
+Langfuse is opt-in. Production telemetry is enabled in the
+[Stage 3 release](docs/migrations/stage3-production-2026-12-01.md), with
+metadata/outcome-only capture and verified Cloud ingestion.
 
 The SDK still uses a 20-second per-call timeout, zero retries, up to six model
 requests and 1024 output tokens per request. The graph records usage once,
@@ -114,8 +115,11 @@ for implementation decisions and evidence limits.
 Stage 3 is accepted for the isolated synthetic Preview scope. The
 [closeout record](docs/checkpoints/stage3-closeout-2026-11-30.md) maps the
 requirements to evidence, including hosted exporter rejection/timeout,
-durable recovery and the remaining operational limits. Production continues
-to run Stage 2; a Production release is a separate decision.
+durable recovery and the remaining operational limits. Stage 3 is now
+[deployed to Production](docs/migrations/stage3-production-2026-12-01.md).
+Both authenticated SOP retrieval and a real owner-generated Slack conversation
+reached Langfuse Tokyo. The Slack trace verifies two live model generations,
+the property-list tool and successful bot delivery.
 
 The separate [versioned category evaluation](evals/stage3/README.md) runs free
 scripted checks against isolated PostgreSQL and CPU SOP retrieval. Both modes
@@ -157,7 +161,8 @@ and timeout while proposal, confirmation and a synthetic Slack job still
 succeeded without repeated claims or usage. That package has expired, its
 temporary access is revoked, and the normal Preview alias is restored.
 A permanent recurring caller and actual Vercel process termination are outside
-this acceptance; Production telemetry is still disabled. See the [hosted checkpoint](docs/checkpoints/stage3-hosted-tracing-2026-11-30.md),
+the synthetic Preview acceptance. The existing Production recovery scheduler
+is active every minute and was retained for the Stage 3 release. See the [hosted checkpoint](docs/checkpoints/stage3-hosted-tracing-2026-11-30.md),
 [local setup](docs/local-langfuse.md) and the
 [observed trace example](docs/checkpoints/stage3-cloud-ingestion-2026-11-28.md).
 

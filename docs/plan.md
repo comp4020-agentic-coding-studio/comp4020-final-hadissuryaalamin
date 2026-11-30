@@ -449,6 +449,19 @@ scheduler, live Slack/model-quality acceptance and actual Vercel process
 termination are documented operational limits, not claims of this acceptance.
 See the [closeout record](checkpoints/stage3-closeout-2026-11-30.md).
 
+**Stage 3 Production release (1 December 2026):** after the owner saved the
+Langfuse Secret directly in Vercel, the CI-passed `fd2fc29` application package
+was deployed to Production. All 66 remote source hashes match. Ten HTTP checks
+pass, including real Admin login, signed Slack verification, read-only SOP
+retrieval and signed empty-queue recovery. Cloud API read-back confirms both
+the Production retrieval observation and a real owner-generated Slack trace:
+seven observations, two live generations, `get_properties` and `delivered`.
+The owner confirms the bot replied. The read-only smoke made no paid model
+calls or business writes; the owner's live Slack request uses normal provider
+billing. The existing Production scheduler remains active every minute, with
+recent successful runs and no failures. See the
+[release record](migrations/stage3-production-2026-12-01.md).
+
 - **Tracing:** add **Langfuse** (self-hosted or free cloud tier): every Slack request becomes a trace with the tool calls, retrieved chunks, tokens and latency.
 - **Evals:** extend `run_evals.ts` to report per category: database questions, property claims, manual questions, "should refuse" cases. Track token usage and latency, as you did for maintain-ai (F084, F085).
 - Save one Langfuse trace screenshot for the README.
@@ -498,7 +511,7 @@ README sections: what StayCrew does, current architecture and ownership, v1 vs v
 - [x] `v1.0` tag and v1 eval numbers saved
 - [x] pgvector RAG with source citations and an initial live review, deployed and verified on Production; remaining answer/retrieval quality issues are documented
 - [x] LangGraph agent with typed tools, a local scripted v1 vs v2 comparison table and Production rollout; paid model-quality comparison remains separate
-- [x] Langfuse traces and an eval script that runs in CI (synthetic Preview acceptance complete; hosted exporter failures, bounded automatic recovery and local process termination verified; Production rollout and operational limits documented)
+- [x] Langfuse traces and an eval script that runs in CI (synthetic acceptance and Production rollout complete; real owner-generated Slack model/tool/delivery trace and read-only retrieval ingestion verified; operational limits documented)
 - [ ] One new short-stay feature (turnover tasks or guest-ready check) working end to end in Slack
 - [x] Running on personally owned Vercel + Supabase projects, private runtime secrets configured, quotas and costs documented
 - [ ] README with diagram, eval table, cost
