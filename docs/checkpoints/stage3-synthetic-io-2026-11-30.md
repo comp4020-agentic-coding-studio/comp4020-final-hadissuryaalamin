@@ -68,9 +68,9 @@ Both disposable HTTP apps and the evaluation's PostgreSQL container stopped.
 New ignored evidence paths; no earlier receipts were overwritten:
 
 - Transport: `data/stage3-cloud/smoke-8d6b5cd3-32fd-4256-ac22-bc24bfde1894.json`.
-- Cloud review: `data/stage3-debug-io/cloud-review-db7f6cfd-f3a3-4bfd-b04d-a53f1c25fd9c.json`.
+- Cloud review: `data/archive/stage3-debug-io/cloud-review-db7f6cfd-f3a3-4bfd-b04d-a53f1c25fd9c.json`.
 - Category evaluation: `data/evals/stage3/evaluation-06de4a24-4197-4554-b3d5-d5d3c98b65ae.json`.
-- Unit, HTTP, category and Cloud command logs: `data/stage3-debug-io/`.
+- Unit, HTTP, category and Cloud command logs: `data/archive/stage3-debug-io/`.
 
 The [local guide](../guides/local-langfuse.md#temporary-full-synthetic-preview-mode)
 describes each node's input/output and the command to stop future detailed

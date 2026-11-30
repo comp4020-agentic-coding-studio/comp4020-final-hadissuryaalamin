@@ -40,7 +40,7 @@ were performed for this release.
 
 This release uses the reviewed uncommitted working tree based on
 `41b4816af412faade3c7988e36ff2ac8e9d1237f`; no Git push was performed.
-Private deployment receipts are under `data/stage1-general-release/`.
+Private deployment receipts are under `data/archive/stage1-general-release/`.
 Frozen baseline and previous paid evaluation reports remain unchanged.
 
 ## Rollback
@@ -72,7 +72,7 @@ activation; the initial error/fatal log query returned no groups, which is not
 an ongoing health measurement. No deployed-page fetch or paid Claude retest was
 performed. No database, ingestion, environment or protection changes were made.
 
-Private receipts are under `data/stage1-excerpts-release/`; isolated test reports
+Private receipts are under `data/archive/stage1-excerpts-release/`; isolated test reports
 are `data/evals/source-excerpts-unit.json` and
 `data/postgres-tests/10017f00-ccf4-4017-8877-cea7f013580d/`. The immediate rollback
 artifact is `dpl_FJPt6ssU5nMTJihwpDfu43HrU6cK`; no data restoration is needed.
@@ -104,7 +104,7 @@ display and exclusion of excerpts from follow-up history. The short initial
 error/fatal runtime-log query returned no groups. No full-browser visual test,
 deployed-page fetch or new paid model request was performed.
 
-Private receipts are in `data/stage1-source-panel-release/`; test reports are
+Private receipts are in `data/archive/stage1-source-panel-release/`; test reports are
 `data/evals/source-panel-unit.json` and
 `data/postgres-tests/4f4030af-b5c2-4e8f-ac2d-8387a09fc7ba/`. No database,
 ingestion, environment or protection changes were made. Rollback artifact:
@@ -130,7 +130,7 @@ metadata. All 61 remote source hashes match. The build completed in 14 seconds;
 domain metadata confirms activation. The initial error/fatal log query returned
 no groups, a short-window result rather than an ongoing health measurement.
 
-Private receipts are in `data/stage1-source-label-release/`; test reports are
+Private receipts are in `data/archive/stage1-source-label-release/`; test reports are
 `data/evals/source-label-unit.json` and
 `data/postgres-tests/4832084c-d74d-4499-b8c6-ba0d6a2ab3f5/`. No schema, ingestion,
 environment or protection changes, deployed-page fetch, full-browser visual test

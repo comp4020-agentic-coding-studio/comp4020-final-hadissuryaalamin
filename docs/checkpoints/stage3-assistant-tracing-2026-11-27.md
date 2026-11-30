@@ -94,7 +94,7 @@ Observed result: two distinct request traces, four generations, two tool spans,
 two finalization spans and exactly two usage rows. The property ended with one
 claim by Alice. The replay server supplied zero token counts; these are not live
 usage measurements. Only safe span attributes, IDs, parents and durations are
-saved in ignored `data/stage3-instrumentation/native-claim-trace.json`.
+saved in ignored `data/archive/stage3-instrumentation/native-claim-trace.json`.
 
 This is an in-memory Langfuse SDK example, not an ingested Langfuse UI trace or
 screenshot. No real provider request or Slack send was made.
@@ -139,7 +139,7 @@ tracked report changed:
 - PostgreSQL/HTTP results: directories
   `data/postgres-tests/3ed28705-1290-4685-8ba4-7891b778712f/` and
   `data/postgres-tests/65557265-86a2-4d53-990e-ff15207acc75/`.
-- Test logs: `data/stage3-instrumentation/`.
+- Test logs: `data/archive/stage3-instrumentation/`.
 
 Both PostgreSQL containers used disposable loopback-only tmpfs databases and
 were stopped by the existing harness. SQLite HTTP servers were also stopped.

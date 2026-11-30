@@ -37,7 +37,7 @@ The report was generated at `2026-11-29T21:18:35.782Z`, which is
 30 November in Australia/Sydney. CI does not establish live model quality,
 Production performance or hosted trace delivery. The artifact has seven-day
 retention. The downloaded ZIP, extracted JSON and verification summary are
-preserved locally under ignored `data/stage3-hosted-preflight/`.
+preserved locally under ignored `data/archive/stage3-hosted-preflight/`.
 
 ## Hosting inspected without changes
 

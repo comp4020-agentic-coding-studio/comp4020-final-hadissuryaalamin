@@ -98,7 +98,7 @@ The run verified one committed claim, two send attempts, four model generations,
 two application usage rows and 14 completed observations. Actual worker flushes
 exported the buffered observations. Synthetic private channel/thread/error
 sentinels were absent from their attributes. The safe local artifact is ignored
-`data/stage3-lifecycle/native-slack-retry-trace.json`.
+`data/archive/stage3-lifecycle/native-slack-retry-trace.json`.
 
 This example is not an ingested Langfuse UI trace or a real Slack delivery.
 Its replay token counts are zero synthetic values, not live token measurements.
@@ -133,7 +133,7 @@ mocked `waitUntil`/Slack delivery and synthetic databases.
 
 New ignored evidence destinations, preserving old reports:
 
-- Test logs and native artifact: `data/stage3-lifecycle/`.
+- Test logs and native artifact: `data/archive/stage3-lifecycle/`.
 - SQLite comparison: `data/evals/stage2/replay-comparison-eb88601b-4acd-42ec-a8fb-a6a2957d107e.json`.
 - PostgreSQL replay: `data/evals/postgres-replay-legacy-33d24669-8a50-4e43-8dd8-21025bf2ffc5.json`
   and `data/evals/postgres-replay-langgraph-82a2db66-a245-4a8d-9738-50c0d4e7527d.json`.

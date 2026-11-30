@@ -98,7 +98,7 @@ Cloud demo remains available under its owner-approved scope.
 Ignored evidence:
 
 - Install, typecheck, unit, PostgreSQL/HTTP, process and workflow logs:
-  `data/stage3-final-review/`.
+  `data/archive/stage3-final-review/`.
 - Category report:
   `data/evals/stage3/evaluation-b8129bd4-7707-4520-a1d3-739d233f4575.json`.
 - PostgreSQL replay reports:
@@ -108,7 +108,7 @@ Ignored evidence:
   `data/postgres-tests/e0cb0525-aa71-4f3b-b4d0-d7a6a9008c0d/` and
   `data/postgres-tests/5aa4b8e2-1568-47fb-8a6d-1f03a6016322/`.
 - Candidate-file hashes and private-key scan manifests:
-  `data/stage3-final-review/`.
+  `data/archive/stage3-final-review/`.
 
 ## Proposed publication for approval
 
