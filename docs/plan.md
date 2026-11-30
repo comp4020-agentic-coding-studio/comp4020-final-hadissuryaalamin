@@ -400,6 +400,28 @@ is restored and temporary access revoked. Source changes remain uncommitted.
 Recurring recovery scheduling and forced termination remain open. See the
 [retry checkpoint](checkpoints/stage3-hosted-delivery-retry-2026-11-30.md).
 
+**Scheduler probe preparation (30 November 2026):** the prior hosted tracing
+and manual retry work is committed as `e25f890`. Preview-only Cron/HTTP
+extensions are enabled, and a bounded one-minute probe passed rollback-only
+SQL setup using inert credentials. Automatic approval review rejected the live
+temporary protection-JWT/recovery-signature transfer to Supabase Vault because
+that exact destination lacks explicit owner approval. No scheduler or Vault
+payload remains; test state was restored and temporary Vercel access revoked.
+The reviewed scripts are ready, with actual scheduled invocation still open.
+See the [probe review](checkpoints/stage3-scheduler-probe-review-2026-11-30.md).
+
+**Scheduled Preview recovery (30 November 2026):** after explicit approval of
+the temporary JWT/signature transfer to Vault, the bounded Supabase Cron
+probe recovered the saved synthetic reply with no manual drain request after
+failure. pg_net records HTTP 200/one processed job, and Cloud API read-back
+verifies three traces/16 observations. Attempt 2 has `reusedReply=true` and
+zero model generations; claim and usage counts stay unchanged. The next Cron
+tick removed the completed probe. The Vault entry, temporary access and test
+state were cleared before the four-minute deadline; Production remains
+Stage 2. No permanent scheduler is active. Forced termination and a permanent
+recurring caller remain open. See the
+[acceptance checkpoint](checkpoints/stage3-scheduled-recovery-2026-11-30.md).
+
 - **Tracing:** add **Langfuse** (self-hosted or free cloud tier): every Slack request becomes a trace with the tool calls, retrieved chunks, tokens and latency.
 - **Evals:** extend `run_evals.ts` to report per category: database questions, property claims, manual questions, "should refuse" cases. Track token usage and latency, as you did for maintain-ai (F084, F085).
 - Save one Langfuse trace screenshot for the README.
@@ -449,7 +471,7 @@ README sections: what StayCrew does, current architecture and ownership, v1 vs v
 - [x] `v1.0` tag and v1 eval numbers saved
 - [x] pgvector RAG with source citations and an initial live review, deployed and verified on Production; remaining answer/retrieval quality issues are documented
 - [x] LangGraph agent with typed tools, a local scripted v1 vs v2 comparison table and Production rollout; paid model-quality comparison remains separate
-- [x] Langfuse traces and an eval script that runs in CI (GitHub CI, normal-path Preview tracing and synthetic failed-send recovery verified; recurring scheduling/runtime termination remain open)
+- [x] Langfuse traces and an eval script that runs in CI (GitHub CI, Preview tracing and bounded automatic synthetic recovery verified; permanent scheduling/runtime termination remain open)
 - [ ] One new short-stay feature (turnover tasks or guest-ready check) working end to end in Slack
 - [x] Running on personally owned Vercel + Supabase projects, private runtime secrets configured, quotas and costs documented
 - [ ] README with diagram, eval table, cost

@@ -138,7 +138,11 @@ with 23 observations across four traces verified through the Cloud API.
 Hosted synthetic failed-send recovery also passed: after the natural 30-second
 backoff, the worker reused its saved reply without another claim or model call.
 See the [retry checkpoint](docs/checkpoints/stage3-hosted-delivery-retry-2026-11-30.md).
-Recurring recovery scheduling and runtime termination checks remain open;
+An owner-approved bounded Supabase Cron probe then recovered the saved reply
+automatically, with no manual drain request or new model generation. Its job
+and temporary credentials were removed; see the
+[scheduled-recovery checkpoint](docs/checkpoints/stage3-scheduled-recovery-2026-11-30.md).
+A permanent recurring caller and runtime termination checks remain open;
 Production telemetry is still disabled. See the [hosted checkpoint](docs/checkpoints/stage3-hosted-tracing-2026-11-30.md),
 [local setup](docs/local-langfuse.md) and the
 [observed trace example](docs/checkpoints/stage3-cloud-ingestion-2026-11-28.md).

@@ -87,4 +87,14 @@ the existing authorized recovery endpoint. Separate hosted acceptance waits
 the natural 30-second backoff and verifies the failed send and saved-reply
 retry through Cloud API read-back. See the
 [retry checkpoint](../../docs/checkpoints/stage3-hosted-delivery-retry-2026-11-30.md).
-Recurring recovery scheduling and forced termination remain unverified.
+The reviewed `enable-recovery.sql`, `scheduler-probe.sql` and
+`stop-scheduler-probe.sql` prepare a temporary automatic-recovery probe on the
+isolated Preview database. The extensions are installed and the complete
+scheduler setup passed an inert, rollback-only SQL check. After explicit owner
+approval of the temporary JWT/signature transfer to Vault, the hosted probe
+also recovered a saved reply automatically. The next tick unscheduled the
+completed probe; its Vault entry and access link were removed afterward.
+There is currently no probe job or secret. See the
+[scheduler review](../../docs/checkpoints/stage3-scheduler-probe-review-2026-11-30.md)
+and [acceptance evidence](../../docs/checkpoints/stage3-scheduled-recovery-2026-11-30.md).
+A permanent recurring caller and forced termination remain unverified.
