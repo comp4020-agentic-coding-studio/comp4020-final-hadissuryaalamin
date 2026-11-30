@@ -339,6 +339,41 @@ tests per selector, plus the category evaluation at 36/36 each. No push or
 GitHub run occurred. The legacy main-only Fly deploy job must be handled before
 main publication/merge. See the [review and publication plan](checkpoints/stage3-final-review-2026-11-30.md).
 
+**GitHub CI / hosted preflight (30 November 2026):** the owner published
+`stage3-evaluation-langfuse` at `248c17d`. GitHub run 13 passed typechecking,
+477 unit/compiled-runtime, 43 PostgreSQL and 19 HTTP tests per selector.
+The downloaded category report passes 36/36 per selector and 36/36 exact reply
+pairs with zero paid calls; all 71 recorded input hashes match the commit.
+Read-only hosting inspection confirms Production still serves Stage 2.
+The previous Preview database access remains retired and no dedicated active
+Preview database is identified. Hosted acceptance needs an isolated target;
+the old assistant stub bypasses tracing and cannot establish model-span
+coverage. No hosted write, merge or deployment occurred. See
+[CI evidence and the proposed hosted checks](checkpoints/stage3-ci-hosted-preflight-2026-11-30.md).
+This closes the CI requirement, not Stage 3 hosted rollout acceptance.
+
+**Isolated Preview database preparation (30 November 2026):** the owner selected
+the existing personal organization and accepted the US$0/month project quote.
+`StayCrewV2 Stage3 Preview` is active in Sydney, separate from Production.
+Its four application migrations match the repository, nine private tables have
+RLS and the restricted runtime role is provisioned. Catalog and advisor checks
+passed. Application pooler login, client TLS and rollback-only DML checks also
+passed using the owner's Connect endpoint. After the owner enabled SSL
+enforcement, a fresh strict check verified both TLS legs and repeated the
+rollback/permission checks successfully. No fixture data or deployment is present.
+See the [database checkpoint](checkpoints/stage3-preview-database-2026-11-30.md).
+
+**Preview fixture/model preparation (30 November 2026):** the isolated database
+now contains four synthetic accounts, three cleaners, 18 reviews, four properties,
+two initial picks and 31 fictional SOP chunks. A separate Preview package runs
+the original application through a stateless loopback model and rejects
+Production configuration. Typechecking, 493 unit tests and a compiled local
+rehearsal with 12 HTTP checks/six usage rows per selector passed; rehearsal
+claim/job/usage state was restored. No paid provider, real Slack send, Cloud
+telemetry or Vercel deployment was used. Hosted trace identification/export,
+runtime lifecycle, delivery-failure recovery and deployment approval remain
+open. See the [checkpoint](checkpoints/stage3-preview-fixture-driver-2026-11-30.md).
+
 - **Tracing:** add **Langfuse** (self-hosted or free cloud tier): every Slack request becomes a trace with the tool calls, retrieved chunks, tokens and latency.
 - **Evals:** extend `run_evals.ts` to report per category: database questions, property claims, manual questions, "should refuse" cases. Track token usage and latency, as you did for maintain-ai (F084, F085).
 - Save one Langfuse trace screenshot for the README.
@@ -364,6 +399,17 @@ Add golden-set cases for the new feature.
 - Document provider quotas, free-plan pause behavior, AI usage costs, and how to export data and shut down the deployment in the README. Set spending controls for any paid services before using them.
 - Move off the course deployment (F191: you planned to move it). Keep the old URL until the new one is tested.
 
+**Future client ownership (owner preference, 30 November 2026):** preserve this
+personal learning project. For an independent client installation, prefer a
+separate deployment under the client's organization, billing and service
+credentials, using the stable application code and versioned migrations.
+Seed or import only the client's approved data. Plan GitHub, Supabase, Vercel,
+Slack, model-provider, Langfuse, domain and recovery-scheduler ownership together.
+If handing over the existing installation instead, review provider transfer
+requirements, backups, access, billing and integration checks before transfer.
+This records future intent; no client migration or multi-tenant redesign is
+authorized by this note.
+
 ## 6. Write-up (last evening)
 
 README sections: what StayCrew does, current architecture and ownership, v1 vs v2 eval table, cost, what you would do differently next time. Describe the Vercel + Supabase deployment accurately once implemented; add LangGraph, RAG, pgvector, and Langfuse to the diagram only as implemented.
@@ -377,7 +423,7 @@ README sections: what StayCrew does, current architecture and ownership, v1 vs v
 - [x] `v1.0` tag and v1 eval numbers saved
 - [x] pgvector RAG with source citations and an initial live review, deployed and verified on Production; remaining answer/retrieval quality issues are documented
 - [x] LangGraph agent with typed tools, a local scripted v1 vs v2 comparison table and Production rollout; paid model-quality comparison remains separate
-- [ ] Langfuse traces and an eval script that runs in CI
+- [x] Langfuse traces and an eval script that runs in CI (synthetic Cloud traces and GitHub CI verified; hosted application tracing acceptance remains open)
 - [ ] One new short-stay feature (turnover tasks or guest-ready check) working end to end in Slack
 - [x] Running on personally owned Vercel + Supabase projects, private runtime secrets configured, quotas and costs documented
 - [ ] README with diagram, eval table, cost

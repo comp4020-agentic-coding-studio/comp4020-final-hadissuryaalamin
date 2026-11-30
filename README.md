@@ -115,8 +115,10 @@ The separate [versioned category evaluation](evals/stage3/README.md) runs free
 scripted checks against isolated PostgreSQL and CPU SOP retrieval. Both modes
 pass database 7/7, claims 14/14, manual 4/4 and refusal controls 11/11, with
 36/36 exact reply pairs. The workflow tests both selectors and retains scripted
-reports as artifacts; it has not yet run on GitHub. See the
-[review-branch publication plan](docs/checkpoints/stage3-final-review-2026-11-30.md).
+reports as artifacts. [GitHub CI run 13](https://github.com/hadissuryaalamin/StayCrewV2/actions/runs/46311084391)
+passed for commit `248c17d`; its downloaded report confirms these scores and
+all 71 recorded input hashes match that commit. See the
+[CI evidence and hosted verification plan](docs/checkpoints/stage3-ci-hosted-preflight-2026-11-30.md).
 Frozen cases, rubric and historical live results remain
 unchanged. Scripted scores do not measure live model accuracy.
 

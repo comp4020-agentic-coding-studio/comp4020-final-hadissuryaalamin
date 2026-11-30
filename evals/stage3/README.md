@@ -93,10 +93,14 @@ Production credentials or paid provider calls. Category summaries appear in
 the job log; available JSON reports are preserved in the
 `stage3-scripted-evaluation` artifact for seven days. Only
 `data/evals/stage3/*.json` is uploaded, excluding env/Cloud/database files.
-This workflow has been rehearsed locally but has not run on GitHub.
+On 30 November 2026 (Australia/Sydney), [GitHub CI run 13](https://github.com/hadissuryaalamin/StayCrewV2/actions/runs/46311084391)
+passed for commit `248c17d`. Its downloaded report passes 36/36 messages per
+selector and 36/36 exact reply pairs, with zero paid API calls. All 71 recorded
+input hashes match the committed files. See the
+[CI evidence](../../docs/checkpoints/stage3-ci-hosted-preflight-2026-11-30.md).
 
-The prepared `stage3-evaluation-langfuse` branch triggers these checks on an
-explicitly authorized push. Vercel Git deployment is disabled for that branch.
+The published `stage3-evaluation-langfuse` branch triggers these checks on
+push. Vercel Git deployment is disabled for that branch.
 See the [publication plan](../../docs/checkpoints/stage3-final-review-2026-11-30.md),
 including the separate legacy Fly constraint before any main push or merge.
 
