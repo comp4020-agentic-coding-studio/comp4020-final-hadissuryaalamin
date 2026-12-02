@@ -4,7 +4,7 @@
 
 **Confirmed direction (22 November 2026):** move the frontend and Fastify backend to **Vercel**, migrate the existing course data from SQLite to **Supabase PostgreSQL**, and minimize recurring costs using suitable free plans. Keep the existing TypeScript app, plain frontend, Admin/Cleaner login, and business rules. Adapt state, Slack background work, and real-time updates for serverless execution. AWS/Lightsail is deferred. See [migration.md](migration.md) for costs, implementation stages, and acceptance checks.
 
-**Release status (2 December 2026).** Stages 0–3 are complete. Independently owned Vercel and Supabase projects serve the existing app and migrated data. Production runs LangGraph, pgvector retrieval over six fictional cleaner SOPs, and Langfuse tracing for the web and Slack assistant. Stage 4 is skipped for this release. Stage 5 uses GitHub Actions for verification and manual Vercel releases. Docker Compose and lint are deferred. [Stage 3 Production release](../migrations/stage3-production-2026-12-01.md) · [README](../../README.md) · [Technical overview](../technical-overview.md)
+**Release status (3 December 2026).** Stages 0–3 are complete. Independently owned Vercel and Supabase projects serve the existing app and migrated data. Production runs LangGraph, pgvector retrieval over six fictional cleaner SOPs, and Langfuse tracing for the web and Slack assistant. Stage 4 is skipped for this release. Stage 5 uses GitHub Actions and protected pull requests to gate automatic Vercel releases. Docker Compose and lint are deferred. [Stage 3 Production release](../migrations/stage3-production-2026-12-01.md) · [README](../../README.md) · [Technical overview](../technical-overview.md)
 
 The released scope covers cleaner rankings, property preferences and claims, and SOP questions. The original 12-case live Claude review recorded nine full passes, one safe incomplete refusal, and two citation failures. Citation fixes have scripted regression coverage. Repeating the original live cases remains open. [Stage 1 evidence](../../evals/stage1/README.md)
 
@@ -475,7 +475,7 @@ The owner removed short-stay workflow expansion from the release scope on 2 Dece
 
 - **Hosting.** Vercel serves the frontend and Fastify backend. Supabase PostgreSQL holds application data and runs scheduled Slack recovery. Runtime credentials are owner-managed. The signed Slack webhook uses the existing Production HTTPS URL. [Migration evidence](migration.md)
 - **Verification.** On `main` commit `43964c5`, GitHub Actions passed TypeScript, 499 unit and compiled-runtime tests, 43 PostgreSQL tests, and 17 HTTP/WebSocket tests per orchestration mode. Scripted evaluation passed 36/36 cases per mode with 36/36 matching replies and zero paid calls. The separate secret scan passed. [Application checks](https://github.com/hadissuryaalamin/StayCrewV2/actions/runs/46519570647) · [Secret scanning](https://github.com/hadissuryaalamin/StayCrewV2/actions/runs/46519570563)
-- **Release.** Git auto-deploy for `main` stays disabled. Use a CI-verified revision, stage the Production build, run smoke checks, then promote it manually. Keep the previous deployment ID for rollback. [Manual release and rollback](../guides/production-cutover.md#routine-production-releases)
+- **Release.** Open a pull request from a feature branch for an isolated Preview. GitHub requires the branch to be up to date and both checks to pass before merging. Vercel releases the resulting `main` commit automatically. Keep the previous deployment ID for rollback. [Release and rollback](../guides/production-cutover.md#routine-production-releases)
 - **Deferred.** Docker Compose and lint are outside this release. The existing Dockerfile and disposable PostgreSQL test runner remain available for local verification. A registry push is outside the selected Vercel source deployment workflow.
 
 **Future client ownership (owner preference, 30 November 2026):** preserve this
@@ -504,7 +504,7 @@ The [README](../../README.md) describes what managers and cleaners can do with S
 - [x] LangGraph agent with typed tools, a local scripted v1 vs v2 comparison table and Production rollout; paid model-quality comparison remains separate
 - [x] Langfuse traces and an eval script that runs in CI (synthetic acceptance and Production rollout complete; real owner-generated Slack model/tool/delivery trace and read-only retrieval ingestion verified; operational limits documented)
 - [x] Running on personally owned Vercel + Supabase projects, private runtime secrets configured, quotas and costs documented
-- [x] CI verified on `main`, with manual release, smoke-test, and rollback procedures documented
+- [x] Protected PRs with CI checks, automatic releases, and documented smoke-test and rollback procedures
 - [x] User-facing README and a technical overview with the architecture diagram, evaluation results, operating costs, and verification limits
 
 Stage 4 is excluded from this release's acceptance criteria. Docker Compose and lint are deferred.
