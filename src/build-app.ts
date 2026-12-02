@@ -141,7 +141,7 @@ export function buildApp(opts: { db: ApplicationDatabase; telemetry?: ManagedTel
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>About this app</title>
-    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/staycrew-icon-32.png" />
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body class="readme-body">
