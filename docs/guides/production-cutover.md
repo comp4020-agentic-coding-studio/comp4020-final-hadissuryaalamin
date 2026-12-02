@@ -1,14 +1,65 @@
 # Production setup and cutover
 
-Updated on 23 November 2026. The owner authorized completing the migration and
-asked to perform account/dashboard setup personally with guidance. Pause at
-those setup steps and continue independent implementation or verification.
+Use this guide to release and recover the independently hosted app. The later
+sections preserve the original migration procedure and evidence from
+23 November 2026.
 
-## Current handoff
+## Routine Production releases
 
-Production is operational at [staycrew-v2.vercel.app](https://staycrew-v2.vercel.app).
-The [final cutover record](../migrations/production-cutover-2026-11-23.md) contains
-the deployment, final backup, import, restore and integration evidence.
+GitHub Actions verifies `main`. The Vercel project `staycrew-v2` uses manual
+Production promotion. The latest recorded release is
+[Stage 3](../migrations/stage3-production-2026-12-01.md), serving
+[staycrew-v2.vercel.app](https://staycrew-v2.vercel.app).
+
+1. Use a clean checkout of the intended `main` commit. Confirm the application
+   checks and secret scan passed for that SHA. Rehearse application changes in
+   protected Preview with isolated data and synthetic model and Slack fixtures.
+   For a schema change, verify a current export and a restore rehearsal before
+   applying the migration. [Application workflow](../../.github/workflows/preview-checks.yml) ·
+   [Preview guide](vercel-preview.md)
+2. Confirm the CLI is linked to the owner's Vercel project. Run
+   `vercel inspect staycrew-v2.vercel.app` and record its current deployment ID.
+   Create a Production deployment
+   with `vercel deploy --prod --skip-domain`. Record the staged URL and wait for
+   `READY`. Check that the deployment uses the intended source and Production
+   environment. [Vercel deploy](https://vercel.com/docs/cli/deploy)
+3. Smoke-test the staged URL using the configured access controls. Check the
+   sign-in page, anonymous API rejection, Admin and Cleaner access, a read-only
+   SOP source lookup, and Slack URL verification. Inspect Vercel runtime errors
+   and the retrieval observation in Langfuse. Use the isolated Preview fixture
+   for business writes and Slack delivery retry tests. The Production smoke
+   checks can run without an answer-model call. [Stage 3 example](../migrations/stage3-production-2026-12-01.md#post-release-checks)
+4. Promote the staged Production deployment with
+   `vercel promote <staged-deployment-url>`. Verify that the public alias serves
+   that deployment and repeat the smoke checks on the public URL. Check recent
+   Supabase Cron recovery results. Record the SHA, deployment ID, time, check
+   results, and prior deployment ID in a release note. [Vercel promote](https://vercel.com/docs/cli/promote)
+5. If a release check fails after promotion, confirm the prior deployment is
+   compatible with the current schema and credentials. Run
+   `vercel rollback <previous-deployment-id>` and verify the public alias and
+   smoke checks again. Vercel Hobby supports rollback to the immediately
+   previous Production deployment. Preserve PostgreSQL and its writes during
+   an application rollback. If a schema change is incompatible with the prior
+   app, follow the release-specific recovery plan. [Vercel rollback](https://vercel.com/docs/cli/rollback)
+
+## Backups and service retirement
+
+Keep a private logical export of the `staycrew` schema and verify a restore in
+an isolated database. Record the schema revision and checksum. Document the
+Slack recovery schedule and its configuration separately, since the export
+covers application data and excludes Cron and Vault. [Original export and restore evidence](../migrations/production-cutover-2026-11-23.md) ·
+[Supabase backups](https://supabase.com/docs/guides/platform/backups)
+
+For a planned shutdown, stop incoming Slack events and user writes, allow
+queued work to finish, and disable the Supabase recovery schedule. Take and
+verify a final export before retiring the Vercel deployment, database, and
+provider credentials. Keep backups according to the owner's retention policy.
+
+## Original migration handoff
+
+The [23 November cutover record](../migrations/production-cutover-2026-11-23.md)
+contains the original deployment, final backup, import, restore, and integration
+evidence.
 
 - The tested Production artifact is `dpl_CGuScPs6eKi5tLHfFrPSQ7Ywy4Gm`, revision
   `7ed361387514913b11049d2bf54977851da6f50f`, Sydney. Its public alias mapping
@@ -35,7 +86,8 @@ the deployment, final backup, import, restore and integration evidence.
 - Fly remains stopped and cordoned with its volume retained. Main auto-deploy
   is disabled. Future hosted Preview work requires an isolated database.
 
-The sections below remain the owner-guided procedure for future setup and recovery.
+The sections below document the owner-guided migration from Fly and SQLite.
+The owner handled account and dashboard setup personally during that migration.
 
 ## 1. Verify source Fly access
 
@@ -226,7 +278,7 @@ Sources: [legacy Cron limits](https://vercel.com/docs/schedules/cron-jobs/usage-
    account authentication. Export PostgreSQL and restore into an isolated target.
    Keep the final snapshot, export, and aggregate reports outside Git.
 
-## 7. Stage, verify, and release
+## 7. Stage, verify, and release the initial migration
 
 Stage a Production build of the CI-verified revision without assigning live
 domains. Check its Production configuration, login, role guards, persistence,

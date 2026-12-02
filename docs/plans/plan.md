@@ -4,11 +4,9 @@
 
 **Confirmed direction (22 November 2026):** move the frontend and Fastify backend to **Vercel**, migrate the existing course data from SQLite to **Supabase PostgreSQL**, and minimize recurring costs using suitable free plans. Keep the existing TypeScript app, plain frontend, Admin/Cleaner login, and business rules. Adapt state, Slack background work, and real-time updates for serverless execution. AWS/Lightsail is deferred. See [migration.md](migration.md) for costs, implementation stages, and acceptance checks.
 
-**Current status (25 November 2026):** the independent Vercel/Supabase deployment is operational with imported course data, owner-managed credentials, Admin/Cleaner login, Slack integration and recovery. The old Fly machine remains stopped. **Section 0 is complete**, including the [live comparison](../baselines/live-comparison-2026-11-23.md). **Section 1 is live in Production**, with pgvector, 31 shared chunks from six fictional SOPs, source-aware assistant integration and native CPU retrieval on Vercel. Fourteen public HTTP/auth/retrieval checks passed with existing business data and recovery configuration unchanged. The initial 12-case live Claude review remains 9 passes, 1 safe incomplete refusal and 2 citation failures; citation fixes have free regression coverage, while their paid recheck and the waiting-limit retrieval miss remain open quality items. See [property documents](../guides/property-documents.md) and [Stage 1 evidence](../../evals/stage1/README.md). The later local Stage 2 implementation is recorded below.
+**Release status (2 December 2026).** Stages 0–3 are complete. Independently owned Vercel and Supabase projects serve the existing app and migrated data. Production runs LangGraph, pgvector retrieval over six fictional cleaner SOPs, and Langfuse tracing for the web and Slack assistant. Stage 4 is skipped for this release. Stage 5 uses GitHub Actions for verification and manual Vercel releases. Docker Compose and lint are deferred. The Stage 6 write-up is in the README. [Stage 3 Production release](../migrations/stage3-production-2026-12-01.md) · [README](../../README.md)
 
-**Stage 2 update (26 November 2026):** LangGraph orchestration is complete and active in Production with `ASSISTANT_ORCHESTRATION=langgraph`. The checked-in default remains the Stage 1 loop. See the [Production release](../migrations/stage2-production-2026-11-26.md) for source, activation and rollback evidence. Both modes pass the frozen scripted comparison on SQLite and PostgreSQL; live model accuracy, tokens and cost were not remeasured. See the [Stage 2 comparison](../../evals/stage2/README.md). Sections 3 onward remain future product work.
-
-Take StayCrew from a live course assignment to a small production system: it answers questions from real documents (RAG), runs on an agent framework, is measured and traced, deploys itself through CI/CD, and covers more of the short-stay operation than cleaning.
+The released scope covers cleaner rankings, property preferences and claims, and SOP questions. The original 12-case live Claude review recorded nine full passes, one safe incomplete refusal, and two citation failures. Citation fixes have scripted regression coverage. Repeating the original live cases remains open. [Stage 1 evidence](../../evals/stage1/README.md)
 
 Subsequent owner evidence: a [manual waiting-limit paraphrase](../../evals/stage1/manual-waiting-limit-2026-11-25.md)
 now returns the correct Delayed Access source and explains Admin-confirmed limits
@@ -16,7 +14,7 @@ without inventing minutes. The earlier miss is not present in this observed repl
 The exact original paid case and other paraphrases have not been re-evaluated;
 the original 9 pass / 1 partial / 2 fail report remains unchanged.
 
-**Original v1 starting point:** Node.js 24 + TypeScript + Fastify, SQLite through `better-sqlite3`, plain HTML/CSS/JavaScript, and WebSocket updates. The web assistant and signed Slack webhook called a shared Anthropic SDK tool loop. Existing tools read cleaner status, rankings, reviews, and property claims; writes used a proposal/confirmation flow. There was no bookings table, cleaning-job status model, PostgreSQL connection, or RAG implementation. Docker and GitHub Actions already existed, with deployment configured for the course Fly.io app. PostgreSQL and independent hosting are operational; scoped RAG is implemented locally. Bookings and cleaning-job status remain future work. The fact-bank references (F141, F142, F186, F187, F191, F200) are historical context and must not override the code's actual capabilities. The next product goal remains covering more of the short-stay operation (F189).
+**Original v1 starting point.** Node.js 24, TypeScript, Fastify, SQLite through `better-sqlite3`, plain HTML/CSS/JavaScript, and WebSocket updates. The web assistant and signed Slack webhook called a shared Anthropic SDK tool loop. Tools read cleaner status, rankings, reviews, and property claims. Writes used a proposal and confirmation flow. Docker and GitHub Actions supported the course Fly.io app. The fact-bank references (F141, F142, F186, F187, F191, F200) describe this historical context.
 
 **Gaps it closes:** RAG and vector databases (F156, F211), LLM frameworks / agent SDKs (F161, F213), MLOps / production deployment, deploying to a cloud service (F162).
 **Time:** the original v2 estimate was about 3 weeks of evenings (weeks 2–4 of the learning plan). Scope the Vercel/Supabase migration, database conversion, and serverless adaptations separately from the later v2 features.
@@ -466,26 +464,19 @@ recent successful runs and no failures. See the
 - **Evals:** extend `run_evals.ts` to report per category: database questions, property claims, manual questions, "should refuse" cases. Track token usage and latency, as you did for maintain-ai (F084, F085).
 - Save one Langfuse trace screenshot for the README.
 
-## 4. New short-stay feature (week 3, first half) — your F189
+## 4. New short-stay feature (skipped for this release)
 
-Pick one; keep it small and finished:
-- **Turnover tasks from bookings:** a bookings table (or a CSV/iCal import) with check-in/check-out times → StayCrew creates cleaning tasks for each changeover and posts them in Slack, with the deadline before the next check-in.
-- **Guest-ready check:** before check-in, StayCrew asks the assigned cleaner to confirm a short checklist (from the RAG documents) and flags the host if it is not confirmed in time.
+The owner removed short-stay workflow expansion from the release scope on 2 December 2026. If this stage is reopened, choose one feature and add end-to-end Slack and golden-set coverage.
 
-Add golden-set cases for the new feature.
+- **Turnover tasks from bookings** would create a cleaning task from check-out and check-in times and post its deadline to Slack.
+- **Guest-ready check** would ask the assigned Cleaner to confirm a checklist and alert the host if confirmation misses the deadline.
 
-## 5. Production: Docker, CI/CD, and portable hosting (week 3, second half)
+## 5. Production and CI (complete)
 
-- Extend the independently operated deployment delivered by the migration; do not defer ownership of hosting, credentials, or CI/CD until this step.
-- **Docker:** extend the existing app image; `docker compose` locally with Postgres + pgvector.
-- **CI (GitHub Actions):** retain TypeScript typechecking, Vitest unit tests, and the running-server contracts; add lint and golden-set evals (fail the build if accuracy drops below the v2 baseline). On `main`: build and push the image for the selected hosting target.
-- **Application hosting:** **Vercel** serves the existing frontend and Fastify backend. Use Hobby if its usage limits and terms fit; verify durable state, cross-instance real-time updates, and Slack background execution before production cutover.
-- **Database hosting:** **Supabase PostgreSQL**, starting with Free if production data size and availability needs fit its limits. Preserve existing data, login, roles, ranking, and claims. Supabase Auth is optional; Supabase Realtime is an option for updates. See [migration.md](migration.md).
-- **Secrets:** keep the Slack signing secret, Claude key, session secret, and database connection string in private runtime/deployment configuration, never in the repo.
-- **AWS, optional later:** treat AWS deployment as a separate learning or hosting decision; no AWS resources are required by the selected migration.
-- Point the Slack Events API webhook at the verified new HTTPS URL.
-- Document provider quotas, free-plan pause behavior, AI usage costs, and how to export data and shut down the deployment in the README. Set spending controls for any paid services before using them.
-- Move off the course deployment (F191: you planned to move it). Keep the old URL until the new one is tested.
+- **Hosting.** Vercel serves the frontend and Fastify backend. Supabase PostgreSQL holds application data and runs scheduled Slack recovery. Runtime credentials are owner-managed. The signed Slack webhook uses the existing Production HTTPS URL. [Migration evidence](migration.md)
+- **Verification.** On `main` commit `43964c5`, GitHub Actions passed TypeScript, 499 unit and compiled-runtime tests, 43 PostgreSQL tests, and 17 HTTP/WebSocket tests per orchestration mode. Scripted evaluation passed 36/36 cases per mode with 36/36 matching replies and zero paid calls. The separate secret scan passed. [Application checks](https://github.com/hadissuryaalamin/StayCrewV2/actions/runs/46519570647) · [Secret scanning](https://github.com/hadissuryaalamin/StayCrewV2/actions/runs/46519570563)
+- **Release.** Git auto-deploy for `main` stays disabled. Use a CI-verified revision, stage the Production build, run smoke checks, then promote it manually. Keep the previous deployment ID for rollback. [Manual release and rollback](../guides/production-cutover.md#routine-production-releases)
+- **Deferred.** Docker Compose and lint are outside this release. The existing Dockerfile and disposable PostgreSQL test runner remain available for local verification. A registry push is outside the selected Vercel source deployment workflow.
 
 **Future client ownership (owner preference, 30 November 2026):** preserve this
 personal learning project. For an independent client installation, prefer a
@@ -498,9 +489,9 @@ requirements, backups, access, billing and integration checks before transfer.
 This records future intent; no client migration or multi-tenant redesign is
 authorized by this note.
 
-## 6. Write-up (last evening)
+## 6. Write-up (complete)
 
-README sections: what StayCrew does, current architecture and ownership, v1 vs v2 eval table, cost, what you would do differently next time. Describe the Vercel + Supabase deployment accurately once implemented; add LangGraph, RAG, pgvector, and Langfuse to the diagram only as implemented.
+The [README](../../README.md) describes the app, deployed architecture, live and scripted evaluation results, operating costs, and lessons from the migration. It links to the operating procedures and records the scope decision for Stage 4.
 
 ---
 
@@ -512,9 +503,11 @@ README sections: what StayCrew does, current architecture and ownership, v1 vs v
 - [x] pgvector RAG with source citations and an initial live review, deployed and verified on Production; remaining answer/retrieval quality issues are documented
 - [x] LangGraph agent with typed tools, a local scripted v1 vs v2 comparison table and Production rollout; paid model-quality comparison remains separate
 - [x] Langfuse traces and an eval script that runs in CI (synthetic acceptance and Production rollout complete; real owner-generated Slack model/tool/delivery trace and read-only retrieval ingestion verified; operational limits documented)
-- [ ] One new short-stay feature (turnover tasks or guest-ready check) working end to end in Slack
 - [x] Running on personally owned Vercel + Supabase projects, private runtime secrets configured, quotas and costs documented
-- [ ] README with diagram, eval table, cost
+- [x] CI verified on `main`, with manual release, smoke-test, and rollback procedures documented
+- [x] README with architecture diagram, evaluation results, operating costs, and verification limits
+
+Stage 4 is excluded from this release's acceptance criteria. Docker Compose and lint are deferred.
 
 ## For your applications
 

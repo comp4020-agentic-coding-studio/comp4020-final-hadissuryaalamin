@@ -11,57 +11,70 @@ properties they want to keep cleaning. Nobody outside that business will ever
 have an account. There is no sign-up flow, no onboarding tour, no marketing
 copy, because there is no stranger to market to.
 
-StayCrewV2 targets independently owned Vercel + Supabase hosting. Its application
-address is [staycrew-v2.vercel.app](https://staycrew-v2.vercel.app); accounts are
-private. The [setup and release record](docs/guides/production-cutover.md) documents
-which deployment and data transfer have been verified, and how to recover or
-roll back. The original Fly/SQLite baseline is retained as the migration
-source and recovery reference.
+StayCrewV2 runs on owner-managed Vercel and Supabase projects. The app is at
+[staycrew-v2.vercel.app](https://staycrew-v2.vercel.app), with private accounts.
+The owner manages the Slack app, Claude API access, Langfuse project, and
+runtime credentials. Stage 4 is skipped for this release. Turnover tasks and
+guest-ready checks are outside its scope. [Release roadmap](docs/plans/plan.md)
 
-The app now supports PostgreSQL, durable confirmations and Slack jobs, and
-browser polling across instances. See the [migration status](docs/plans/migration.md),
-[PostgreSQL guide](docs/guides/postgresql.md), [durable-state guide](docs/guides/serverless-state.md),
-and [hosted acceptance](docs/migrations/hosted-acceptance-2026-11-23.md).
-The original application baseline remains in the v1.0 Git tag.
+## Production architecture
 
-The [live baseline comparison](docs/baselines/live-comparison-2026-11-23.md)
-records 26/28 frozen-rubric passes for original v1 and 25/28 for migrated
-PostgreSQL, with all exact state checks passing. Manual review separates
-refusal-wording false negatives from an unsupported inference about an unscored
-cleaner. The subsequent free protocol replay passed 28/28 per variant.
+```mermaid
+flowchart LR
+    WEB[Admin and Cleaner web app] --> API[Fastify on Vercel]
+    SLACK[Slack app] <-->|Signed events and threaded replies| API
+    API --> AGENT[LangGraph assistant]
+    AGENT <--> CLAUDE[Claude API]
+    AGENT --> RAG[CPU SOP retrieval]
+    API <--> DB[Supabase PostgreSQL and pgvector]
+    RAG --> DB
+    CRON[Supabase Cron] -->|Signed Slack recovery| API
+    API --> TRACE[Langfuse Cloud traces]
+```
 
-Stage 1 document RAG is live on the existing web application, with
-scope-filtered pgvector search and CPU multilingual E5 embeddings. A local
-multilingual cross-encoder checks retrieved excerpts for relevance. The shipped English
-documents are six [cleaner SOP drafts](knowledge/cleaner-sops/README.md), replacing
-the invented Unit 1/Unit 2 manuals. The owner approved publishing these drafts
-as fictional examples; real operating-policy approval remains pending. General SOPs are searchable by every signed-in
-Cleaner/Admin, including Cleaners without claims. Property-specific documents
-still require Admin access or the current Cleaner's claim. Manual answers require source citations and fictional labels, and
-acknowledge missing information. The unscored-cleaner tool now includes its
-actual active-period review count. See the [implementation/runbook](docs/guides/property-documents.md)
-and [separate retrieval evidence](evals/stage1/README.md): 15/15 positive retrieval
-hits across English/Indonesian queries and 29/29 including controls. An approved
-[12-case live Claude review](evals/stage1/live-review-2026-11-25.md) found 9 full
-passes, 1 safe but incomplete refusal and 2 citation failures, costing an estimated
-US$0.152464. Citation fixes have free regression coverage; their live answer-model
-recheck and a waiting-limit retrieval miss remain open. On 25 November, the
-approved [Production rollout](docs/migrations/stage1-rollout-2026-11-25.md)
-installed pgvector and 31 shared chunks from six SOPs in Supabase. Fourteen
-public HTTP/auth/retrieval checks passed, including real CPU inference on Vercel,
-with no paid answer-model calls during rollout. A measured cold retrieval took
-about 23 seconds and its repeat about 0.5 seconds; new instances can be cold again.
+PostgreSQL stores confirmations and Slack jobs across function instances.
+Hosted browsers poll for updates. The `v1.0` Git tag and original Fly/SQLite
+snapshot provide the migration baseline. [Hosted acceptance](docs/migrations/hosted-acceptance-2026-11-23.md) ·
+[Durable state](docs/guides/serverless-state.md) · [Production release](docs/migrations/stage3-production-2026-12-01.md)
+
+## Evaluation baseline
+
+| Same 28 messages | Original v1 on SQLite | Migrated app on PostgreSQL |
+| --- | ---: | ---: |
+| Live Claude, frozen reply and state rubric | 26/28 | 25/28 |
+| Scripted protocol replay | 28/28 | 28/28 |
+
+All exact database state checks passed. Manual review identified four
+refusal-wording false negatives and one unsupported inference about an unscored
+cleaner. This migration comparison predates RAG and LangGraph. [Live comparison](docs/baselines/live-comparison-2026-11-23.md)
+
+Stage 1 uses scope-filtered pgvector search, CPU multilingual E5 embeddings,
+and a multilingual cross-encoder that checks excerpt relevance. The shared
+corpus contains 31 chunks from six English cleaner SOP drafts approved for use
+as fictional examples. Every signed-in Cleaner and Admin can search the general
+SOPs. The source API limits property-specific documents to Admins and Cleaners
+with a current claim. The assistant cites retrieved evidence, labels draft
+sources, and acknowledges missing information. [SOP drafts](knowledge/cleaner-sops/README.md) ·
+[Retrieval guide](docs/guides/property-documents.md)
+
+Retrieval passed 15/15 positive English and Indonesian queries and 29/29 cases
+including controls. A separate 12-case live Claude review found nine full
+passes, one safe incomplete refusal, and two citation failures. Citation fixes
+have scripted regression coverage. A later waiting-limit paraphrase found the
+correct source. The original live cases await a recheck. [Retrieval evidence](evals/stage1/README.md) ·
+[Live review](evals/stage1/live-review-2026-11-25.md) · [Waiting-limit follow-up](evals/stage1/manual-waiting-limit-2026-11-25.md)
+
+The 25 November rollout passed 14 HTTP, authentication, and retrieval checks
+without paid model calls. A cold retrieval took about 23 seconds on Vercel and
+its repeat about half a second. [Production rollout](docs/migrations/stage1-rollout-2026-11-25.md)
 
 ## Assistant orchestration
 
-Stage 2 is implemented and verified locally. Web and Slack keep the shared
-`runAssistant` interface. Set the backend environment variable
+Stage 2 is active in Production. Web and Slack share the `runAssistant`
+interface. Set the backend environment variable
 `ASSISTANT_ORCHESTRATION=langgraph` to select the request-scoped graph, or
 `ASSISTANT_ORCHESTRATION=legacy` to select the Stage 1 loop. Unset means
-`legacy`; an invalid value fails before a model request. A Production release
-can explicitly enable LangGraph through backend configuration. See the
-[Stage 2 release record](docs/migrations/stage2-production-2026-11-26.md)
-for the deployed artifact and verification limits.
+`legacy`. Invalid values fail before a model request. [Stage 2 release](docs/migrations/stage2-production-2026-11-26.md)
 
 ```mermaid
 flowchart TD
@@ -114,83 +127,56 @@ for implementation decisions and evidence limits.
 
 ## Evaluation and tracing (Stage 3)
 
-Stage 3 is accepted for the isolated synthetic Preview scope. The
-[closeout record](docs/checkpoints/stage3-closeout-2026-11-30.md) maps the
-requirements to evidence, including hosted exporter rejection/timeout,
-durable recovery and the remaining operational limits. Stage 3 is now
-[deployed to Production](docs/migrations/stage3-production-2026-12-01.md).
-Both authenticated SOP retrieval and a real owner-generated Slack conversation
-reached Langfuse Tokyo. The Slack trace verifies two live model generations,
-the property-list tool and successful bot delivery.
+Production traces in Langfuse Tokyo confirm authenticated SOP retrieval and
+one owner-initiated Slack conversation. The Slack trace contains two live
+Claude generations, a property-list tool call, and successful delivery.
+Telemetry records allowlisted metadata, numeric usage, and outcome summaries.
+[Production release evidence](docs/migrations/stage3-production-2026-12-01.md)
 
-The separate [versioned category evaluation](evals/stage3/README.md) runs free
-scripted checks against isolated PostgreSQL and CPU SOP retrieval. Both modes
-pass database 7/7, claims 14/14, manual 4/4 and refusal controls 11/11, with
-36/36 exact reply pairs. The workflow tests both selectors and retains scripted
-reports as artifacts. [GitHub CI run 13](https://github.com/hadissuryaalamin/StayCrewV2/actions/runs/46311084391)
-passed for commit `248c17d`; its downloaded report confirms these scores and
-all 71 recorded input hashes match that commit. See the
-[CI evidence and hosted verification plan](docs/checkpoints/stage3-ci-hosted-preflight-2026-11-30.md).
-Frozen cases, rubric and historical live results remain
-unchanged. Scripted scores do not measure live model accuracy.
+The Stage 3 evaluation uses isolated PostgreSQL, CPU SOP retrieval, and
+scripted model replies. Both orchestration modes pass 7/7 database, 14/14 claim,
+4/4 manual, and 11/11 refusal cases, with 36/36 matching replies and zero paid
+calls. These scores measure application behavior under scripted inputs. The
+live Claude evidence is limited to the migration baseline, Stage 1 sample,
+and individual checks such as the Slack trace above. [Evaluation guide](evals/stage3/README.md) ·
+[GitHub Actions run for `43964c5`](https://github.com/hadissuryaalamin/StayCrewV2/actions/runs/46519570647)
 
-The opt-in Langfuse instrumentation covers requests, direct SDK calls, tools,
-retrieval and finalization, plus Slack job/delivery and bounded lifecycle
-handling. Only allowlisted metadata, numeric usage/evidence and generated
-outcome summaries are recorded, without raw conversations, tool payloads,
-document text or credentials.
-On 28 November, a local synthetic proposal/confirmation demonstration reached
-Langfuse Cloud Hobby in Tokyo. API read-back verified two traces with 11 nested
-observations per selector, including model generations and both claim tools.
-The owner-provided screenshot below confirms the LangGraph trace tree in the
-Cloud UI. Legacy is API-verified; its UI was not separately reviewed.
-On 30 November, the isolated Vercel Preview also passed normal-path tracing
-checks: proposal, confirmation, cited SOP retrieval and simulated Slack delivery,
-with 23 observations across four traces verified through the Cloud API.
-Hosted synthetic failed-send recovery also passed: after the natural 30-second
-backoff, the worker reused its saved reply without another claim or model call.
-See the [retry checkpoint](docs/checkpoints/stage3-hosted-delivery-retry-2026-11-30.md).
-An owner-approved bounded Supabase Cron probe then recovered the saved reply
-automatically, with no manual drain request or new model generation. Its job
-and temporary credentials were removed; see the
-[scheduled-recovery checkpoint](docs/checkpoints/stage3-scheduled-recovery-2026-11-30.md).
-A compiled local process-termination rehearsal also preserved the claim and
-saved reply in the Preview database, then recovered after the real job lease
-expired with zero new model calls. See the
-[local crash checkpoint](docs/checkpoints/stage3-local-process-termination-2026-11-30.md).
-A separate ten-minute Vercel acceptance package verified exporter HTTP rejection
-and timeout while proposal, confirmation and a synthetic Slack job still
-succeeded without repeated claims or usage. That package has expired, its
-temporary access is revoked, and the normal Preview alias is restored.
-A permanent recurring caller and actual Vercel process termination are outside
-the synthetic Preview acceptance. The existing Production recovery scheduler
-is active every minute and was retained for the Stage 3 release. See the [hosted checkpoint](docs/checkpoints/stage3-hosted-tracing-2026-11-30.md),
-[local setup](docs/guides/local-langfuse.md) and the
-[observed trace example](docs/checkpoints/stage3-cloud-ingestion-2026-11-28.md).
+Isolated Preview checks covered exporter rejection and timeout, Slack delivery
+failure, and scheduled recovery. The retry reused the saved reply with zero
+additional model calls or claims. The process-termination rehearsal ran locally.
+An external Slack send can still have an ambiguous outcome if the worker stops
+before recording completion. [Stage 3 closeout](docs/checkpoints/stage3-closeout-2026-11-30.md) ·
+[Tracing guide and synthetic demo](docs/guides/local-langfuse.md)
 
 ![Langfuse Cloud tree for the synthetic LangGraph proposal and confirmation](public/images/langfuse-stage3-langgraph-2026-11-28.png)
 
-Two scripted messages execute real proposal/confirmation tools. The screenshot
-shows one evaluation wrapper and two nested requests, each with model, tool,
-model and finalization observations. Its timings are synthetic local execution,
-not Claude inference performance.
+The screenshot shows two scripted requests through real proposal and
+confirmation tools. The timings measure synthetic local execution.
 
-This is the original connectivity screenshot. New runs since 30 November add
-readable labels such as `Claim proposal: proposal_created`,
-`Confirm claim: claim_created` and `Slack reply: delivery_failed`, with generated
-Preview outputs. The updated synthetic demo deliberately fails one delivery,
-then reuses the saved reply without another claim or model call. Both
-17-observation traces were verified through the Cloud API; their new UI has not
-yet been visually reviewed. See [how to read the trace](docs/guides/local-langfuse.md#reading-the-new-trace)
-and the [outcome checkpoint](docs/checkpoints/stage3-readable-outcomes-2026-11-30.md).
+## Release and operating costs
 
-For learning, the owner-approved `pnpm trace:stage3 --show-demo-io` command
-also shows the fixed synthetic demo's prompts, model payloads, tool arguments,
-results and fake delivery details, with credentials redacted. Ordinary app
-startup and the default command retain the metadata/outcome-only policy. See
-[temporary synthetic IO capture](docs/guides/local-langfuse.md#temporary-full-synthetic-preview-mode)
-for the fields, limits and return-to-default command. Already exported debug
-traces remain in Cloud until separately removed.
+GitHub Actions verifies `main`. Releases are promoted manually in Vercel. The
+runbook covers staging, smoke tests, application rollback, database export,
+and service retirement. [Production runbook](docs/guides/production-cutover.md#routine-production-releases)
+
+| Service | Cost basis and limits checked 2 December 2026 |
+| --- | --- |
+| Vercel Hobby | Free within plan eligibility and usage limits. [Plan limits](https://vercel.com/docs/plans/hobby) |
+| Supabase Free | US$0 within plan limits, with 500 MB database capacity and two active projects. Free projects pause after a week of inactivity. [Pricing](https://supabase.com/pricing) |
+| Langfuse Cloud Hobby | Free with 50,000 units per month and 30 days of data access. [Pricing](https://langfuse.com/pricing) |
+| Claude API | Usage-based billing on the owner's account. Monitor actual spend in the provider console and set its spending controls before paid runs. [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) |
+
+The live migration comparison cost an estimated US$0.49. The later 12-case
+Stage 1 live review cost an estimated US$0.15. Those are run costs. Ongoing
+Claude spend depends on traffic, model choice, and token usage. [Migration comparison](docs/baselines/live-comparison-2026-11-23.md) ·
+[Stage 1 live review](evals/stage1/live-review-2026-11-25.md)
+
+## What we would change next time
+
+Set up isolated Preview fixtures and a tested rollback before the first hosted
+release. Keep scripted behavior checks and live Claude evaluation separate
+from the start, and include multilingual paraphrases in the initial retrieval
+test set.
 
 ## Using StayCrew
 
