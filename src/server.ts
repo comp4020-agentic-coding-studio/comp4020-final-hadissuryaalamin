@@ -2,7 +2,7 @@
 import "fastify";
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { buildApp } from "./app.ts";
+import { buildApp } from "./build-app.ts";
 import { createCloudTelemetryProvider } from "./assistant/cloud-telemetry.ts";
 import { createAssistantTelemetry } from "./assistant/telemetry.ts";
 import { seedAdminIfMissing } from "./auth/index.ts";

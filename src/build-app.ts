@@ -26,6 +26,7 @@ import { registerClient } from "./realtime/broadcast.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
+// Keep this factory outside Vercel's auto-detected Fastify entrypoint filenames.
 export function buildApp(opts: { db: ApplicationDatabase; telemetry?: ManagedTelemetry }): ReturnType<typeof Fastify> {
   const { db } = opts;
   const app = Fastify({ logger: true });

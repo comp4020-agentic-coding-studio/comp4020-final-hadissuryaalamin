@@ -1,6 +1,6 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
@@ -48,7 +48,10 @@ it.each(["native", "vercel"])("serves assets, README, and login from emitted Jav
 
     const password = randomBytes(24).toString("base64url");
     let logs = "";
-    const serverFile = join(output, "src/server.js");
+    // Match the Fastify preset's entrypoint order for this project's emitted files.
+    const serverFile = mode === "native" ? join(output, "src/server.js") : ["app", "index", "server"]
+      .map((name) => join(output, "src", `${name}.js`)).find(existsSync);
+    if (!serverFile) throw new Error("No emitted Fastify entrypoint was found");
     const args = mode === "native" ? [serverFile] : ["--input-type=module", "-e", `
       import assert from 'node:assert/strict';
       import { createRequire } from 'node:module';

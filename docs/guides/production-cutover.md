@@ -6,41 +6,37 @@ sections preserve the original migration procedure and evidence from
 
 ## Routine Production releases
 
-GitHub Actions verifies `main`. The Vercel project `staycrew-v2` uses manual
-Production promotion. The latest recorded release is
-[Stage 3](../migrations/stage3-production-2026-12-01.md), serving
+Vercel builds protected previews for open pull requests and automatically
+releases verified merges to `main` at
 [staycrew-v2.vercel.app](https://staycrew-v2.vercel.app).
 
-1. Use a clean checkout of the intended `main` commit. Confirm the application
-   checks and secret scan passed for that SHA. Rehearse application changes in
-   protected Preview with isolated data and synthetic model and Slack fixtures.
-   For a schema change, verify a current export and a restore rehearsal before
-   applying the migration. [Application workflow](../../.github/workflows/preview-checks.yml) ·
-   [Preview guide](vercel-preview.md)
-2. Confirm the CLI is linked to the owner's Vercel project. Run
-   `vercel inspect staycrew-v2.vercel.app` and record its current deployment ID.
-   Create a Production deployment
-   with `vercel deploy --prod --skip-domain`. Record the staged URL and wait for
-   `READY`. Check that the deployment uses the intended source and Production
-   environment. [Vercel deploy](https://vercel.com/docs/cli/deploy)
-3. Smoke-test the staged URL using the configured access controls. Check the
-   sign-in page, anonymous API rejection, Admin and Cleaner access, a read-only
-   SOP source lookup, and Slack URL verification. Inspect Vercel runtime errors
-   and the retrieval observation in Langfuse. Use the isolated Preview fixture
-   for business writes and Slack delivery retry tests. The Production smoke
-   checks can run without an answer-model call. [Stage 3 example](../migrations/stage3-production-2026-12-01.md#post-release-checks)
-4. Promote the staged Production deployment with
-   `vercel promote <staged-deployment-url>`. Verify that the public alias serves
-   that deployment and repeat the smoke checks on the public URL. Check recent
-   Supabase Cron recovery results. Record the SHA, deployment ID, time, check
-   results, and prior deployment ID in a release note. [Vercel promote](https://vercel.com/docs/cli/promote)
-5. If a release check fails after promotion, confirm the prior deployment is
-   compatible with the current schema and credentials. Run
-   `vercel rollback <previous-deployment-id>` and verify the public alias and
-   smoke checks again. Vercel Hobby supports rollback to the immediately
-   previous Production deployment. Preserve PostgreSQL and its writes during
-   an application rollback. If a schema change is incompatible with the prior
-   app, follow the release-specific recovery plan. [Vercel rollback](https://vercel.com/docs/cli/rollback)
+1. Create a feature branch and open a pull request targeting `main` when the
+   change is ready for review. Vercel's Ignored Build Step skips Preview builds
+   for branches without an open pull request. [Vercel's PR-only build settings](https://vercel.com/changelog/pull-request-only-preset-now-available-for-preview-builds)
+2. Open the protected Preview URL from the PR and test the changed behavior.
+   If Vercel reuses a canceled build for the same commit when the PR opens,
+   push the next commit to the open PR to trigger its Preview.
+   Preview has a shared, isolated Supabase fixture database. Use test accounts
+   and test records there. The normal Preview uses the assistant test stub.
+   For schema changes, verify an export and restore rehearsal and coordinate
+   compatible migrations before merging. [Preview guide](vercel-preview.md)
+3. Bring the PR up to date with `main`. GitHub branch protection requires a PR
+   with the `check` and `secrets` jobs green, including for administrators.
+   Record the deployment ID currently serving the public URL before merging.
+   [Application checks](../../.github/workflows/preview-checks.yml) ·
+   [Secret scanning](../../.github/workflows/checks.yml)
+4. Merge the PR. Vercel creates the Production deployment from the resulting
+   `main` commit. Confirm the deployment is `READY` and serves the public URL.
+   Smoke-test the sign-in page and anonymous API rejection, then check the
+   affected feature with the appropriate account. Save the SHA, deployment ID,
+   check results, and prior deployment ID in the release record. [Stage 3 smoke-test example](../migrations/stage3-production-2026-12-01.md#post-release-checks)
+
+If a release fails after promotion, confirm the prior deployment is compatible
+with the current schema and credentials. Run
+`vercel rollback <previous-deployment-id>` and repeat the public URL checks. Vercel Hobby can
+roll back to the immediately previous Production deployment. Preserve the
+database and its writes. If the prior app is incompatible with the current
+schema, follow the release-specific recovery plan. [Vercel rollback](https://vercel.com/docs/cli/rollback)
 
 ## Backups and service retirement
 

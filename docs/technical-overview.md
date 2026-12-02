@@ -140,9 +140,10 @@ confirmation tools. The timings measure synthetic local execution.
 
 ## Release and operating costs
 
-GitHub Actions verifies `main`. Releases are promoted manually in Vercel. The
-runbook covers staging, smoke tests, application rollback, database export,
-and service retirement. [Production runbook](guides/production-cutover.md#routine-production-releases)
+Open a pull request for a protected Vercel Preview. GitHub requires the
+application checks and secret scan to pass before merging to `main`. Vercel
+releases the merge automatically. The runbook covers smoke tests, rollback,
+database export, and service retirement. [Production runbook](guides/production-cutover.md#routine-production-releases)
 
 | Service | Cost basis and limits checked 2 December 2026 |
 | --- | --- |
