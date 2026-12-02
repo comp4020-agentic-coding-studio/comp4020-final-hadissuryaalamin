@@ -25,6 +25,11 @@ Use this directory for developing, operating, and reviewing StayCrew. The assist
 - [Completed code refactor and verification](plans/refactor-plan.md)
 - [Original feature designs](designs/)
 
+## Client licensing and pilot
+
+- [Proprietary software notice](../LICENSE)
+- [Software licence and pilot services agreement draft](client/pilot-agreement.md)
+
 ## Decisions and evidence
 
 | Directory | Contents |
