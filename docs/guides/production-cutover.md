@@ -14,6 +14,8 @@ releases verified merges to `main` at
    change is ready for review. Vercel's Ignored Build Step skips Preview builds
    for branches without an open pull request. [Vercel's PR-only build settings](https://vercel.com/changelog/pull-request-only-preset-now-available-for-preview-builds)
 2. Open the protected Preview URL from the PR and test the changed behavior.
+   If Vercel reuses a canceled build for the same commit when the PR opens,
+   push the next commit to the open PR to trigger its Preview.
    Preview has a shared, isolated Supabase fixture database. Use test accounts
    and test records there. The normal Preview uses the assistant test stub.
    For schema changes, verify an export and restore rehearsal and coordinate
@@ -30,8 +32,8 @@ releases verified merges to `main` at
    check results, and prior deployment ID in the release record. [Stage 3 smoke-test example](../migrations/stage3-production-2026-12-01.md#post-release-checks)
 
 If a release fails after promotion, confirm the prior deployment is compatible
-with the current schema and credentials. Run `vercel rollback
-<previous-deployment-id>` and repeat the public URL checks. Vercel Hobby can
+with the current schema and credentials. Run
+`vercel rollback <previous-deployment-id>` and repeat the public URL checks. Vercel Hobby can
 roll back to the immediately previous Production deployment. Preserve the
 database and its writes. If the prior app is incompatible with the current
 schema, follow the release-specific recovery plan. [Vercel rollback](https://vercel.com/docs/cli/rollback)
