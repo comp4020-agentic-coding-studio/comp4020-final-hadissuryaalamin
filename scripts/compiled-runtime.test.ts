@@ -98,7 +98,8 @@ it.each(["native", "vercel"])("serves assets, README, and login from emitted Jav
         if (address) { clearTimeout(timeout); accept(`http://127.0.0.1:${address[1]}`); }
       });
     });
-    const paths = ["/", "/style.css", "/readme/"];
+    const iconPath = "/staycrew-icon-32.png";
+    const paths = ["/", "/style.css", "/readme/", iconPath];
     const [pages, login] = await Promise.all([
       Promise.all(paths.map((path) => fetch(`${base}${path}`))),
       fetch(`${base}/login`, {
@@ -108,8 +109,14 @@ it.each(["native", "vercel"])("serves assets, README, and login from emitted Jav
     ]);
     for (const [index, response] of pages.entries()) {
       expect(response.status, paths[index]).toBe(200);
-      expect((await response.text()).length).toBeGreaterThan(0);
     }
+    const [signIn, stylesheet, about, favicon] = pages;
+    for (const page of [signIn, about]) {
+      expect(await page.text()).toContain(`href="${iconPath}"`);
+    }
+    expect((await stylesheet.text()).length).toBeGreaterThan(0);
+    expect(favicon.headers.get("content-type")).toMatch(/^image\/png\b/);
+    expect(Buffer.from(await favicon.arrayBuffer())).toEqual(readFileSync(join(root, "public", basename(iconPath))));
     expect(login.status).toBe(200);
     expect(await login.json()).toMatchObject({ username: "compiled-preview-admin", role: "admin" });
     expect(login.headers.get("set-cookie")).toBeTruthy();
