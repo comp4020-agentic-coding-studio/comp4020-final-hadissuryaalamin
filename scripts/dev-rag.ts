@@ -84,7 +84,7 @@ async function main() {
     assert.equal(evidence.status, "ok");
     assert(evidence.chunks.some((chunk) => chunk.source === "Lost and Found SOP"));
     assert(evidence.chunks.every((chunk) => chunk.scope === "general" && chunk.property_id === null));
-    const { buildApp } = await import("../src/app.ts");
+    const { buildApp } = await import("../src/build-app.ts");
     const localApp = buildApp({ db });
     app = localApp;
     localApp.server.on("connection", (socket: Socket) => { sockets.add(socket); socket.on("close", () => sockets.delete(socket)); });

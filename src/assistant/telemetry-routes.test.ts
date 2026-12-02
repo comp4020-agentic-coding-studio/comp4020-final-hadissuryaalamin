@@ -73,7 +73,7 @@ it("keeps a completed reply when Vercel registration and provider flushing fail"
 });
 
 it("returns web and Slack acknowledgements before flush, then drains child tasks before owner shutdown", async () => {
-  const { buildApp } = await import("../app.ts");
+  const { buildApp } = await import("../build-app.ts");
   const app = buildApp({ db, telemetry });
   let finish!: () => void;
   const flush = vi.spyOn(provider, "forceFlush").mockImplementation(() => new Promise<void>((resolve) => { finish = resolve; }));

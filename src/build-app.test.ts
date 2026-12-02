@@ -9,7 +9,7 @@ it("imports the app factory without starting the runtime or opening the default 
     import assert from 'node:assert/strict';
     import { existsSync } from 'node:fs';
     delete process.env.SESSION_SECRET;
-    const { buildApp } = await import(${JSON.stringify(pathToFileURL(resolve("src/app.ts")).href)});
+    const { buildApp } = await import(${JSON.stringify(pathToFileURL(resolve("src/build-app.ts")).href)});
     assert.equal(typeof buildApp, 'function');
     assert.equal(process.env.SESSION_SECRET, undefined);
     assert.equal(existsSync(process.env.DB_PATH), false);
