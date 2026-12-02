@@ -6,6 +6,7 @@ Use this directory for developing, operating, and reviewing StayCrew. The assist
 
 | Task | Guide |
 | --- | --- |
+| Understand the architecture, evaluation, and local setup | [Technical overview and developer setup](technical-overview.md) |
 | Run local document retrieval | [Local RAG](guides/local-rag.md) |
 | Configure and inspect assistant tracing | [Local Langfuse](guides/local-langfuse.md) |
 | Work with PostgreSQL | [PostgreSQL](guides/postgresql.md) |

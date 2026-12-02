@@ -4,7 +4,7 @@
 
 **Confirmed direction (22 November 2026):** move the frontend and Fastify backend to **Vercel**, migrate the existing course data from SQLite to **Supabase PostgreSQL**, and minimize recurring costs using suitable free plans. Keep the existing TypeScript app, plain frontend, Admin/Cleaner login, and business rules. Adapt state, Slack background work, and real-time updates for serverless execution. AWS/Lightsail is deferred. See [migration.md](migration.md) for costs, implementation stages, and acceptance checks.
 
-**Release status (2 December 2026).** Stages 0–3 are complete. Independently owned Vercel and Supabase projects serve the existing app and migrated data. Production runs LangGraph, pgvector retrieval over six fictional cleaner SOPs, and Langfuse tracing for the web and Slack assistant. Stage 4 is skipped for this release. Stage 5 uses GitHub Actions for verification and manual Vercel releases. Docker Compose and lint are deferred. The Stage 6 write-up is in the README. [Stage 3 Production release](../migrations/stage3-production-2026-12-01.md) · [README](../../README.md)
+**Release status (2 December 2026).** Stages 0–3 are complete. Independently owned Vercel and Supabase projects serve the existing app and migrated data. Production runs LangGraph, pgvector retrieval over six fictional cleaner SOPs, and Langfuse tracing for the web and Slack assistant. Stage 4 is skipped for this release. Stage 5 uses GitHub Actions for verification and manual Vercel releases. Docker Compose and lint are deferred. [Stage 3 Production release](../migrations/stage3-production-2026-12-01.md) · [README](../../README.md) · [Technical overview](../technical-overview.md)
 
 The released scope covers cleaner rankings, property preferences and claims, and SOP questions. The original 12-case live Claude review recorded nine full passes, one safe incomplete refusal, and two citation failures. Citation fixes have scripted regression coverage. Repeating the original live cases remains open. [Stage 1 evidence](../../evals/stage1/README.md)
 
@@ -462,7 +462,7 @@ recent successful runs and no failures. See the
 
 - **Tracing:** add **Langfuse** (self-hosted or free cloud tier): every Slack request becomes a trace with the tool calls, retrieved chunks, tokens and latency.
 - **Evals:** extend `run_evals.ts` to report per category: database questions, property claims, manual questions, "should refuse" cases. Track token usage and latency, as you did for maintain-ai (F084, F085).
-- Save one Langfuse trace screenshot for the README.
+- Save one Langfuse trace screenshot with the [evaluation and tracing notes](../technical-overview.md#evaluation-and-tracing-stage-3).
 
 ## 4. New short-stay feature (skipped for this release)
 
@@ -491,7 +491,7 @@ authorized by this note.
 
 ## 6. Write-up (complete)
 
-The [README](../../README.md) describes the app, deployed architecture, live and scripted evaluation results, operating costs, and lessons from the migration. It links to the operating procedures and records the scope decision for Stage 4.
+The [README](../../README.md) describes what managers and cleaners can do with StayCrew. The [technical overview](../technical-overview.md) covers the deployed architecture, live and scripted evaluation results, operating costs, setup, and lessons from the migration.
 
 ---
 
@@ -505,7 +505,7 @@ The [README](../../README.md) describes the app, deployed architecture, live and
 - [x] Langfuse traces and an eval script that runs in CI (synthetic acceptance and Production rollout complete; real owner-generated Slack model/tool/delivery trace and read-only retrieval ingestion verified; operational limits documented)
 - [x] Running on personally owned Vercel + Supabase projects, private runtime secrets configured, quotas and costs documented
 - [x] CI verified on `main`, with manual release, smoke-test, and rollback procedures documented
-- [x] README with architecture diagram, evaluation results, operating costs, and verification limits
+- [x] User-facing README and a technical overview with the architecture diagram, evaluation results, operating costs, and verification limits
 
 Stage 4 is excluded from this release's acceptance criteria. Docker Compose and lint are deferred.
 
