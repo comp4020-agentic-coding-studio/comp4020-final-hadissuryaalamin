@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stock count · StayCrew</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/staycrew-icon-32.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/stock.css" />
+  </head>
+  <body data-page="stock" data-tool="stocktake-delivery" data-role="auto" data-stocktake-type="stock">
+    <div class="stock-page">
+      <header class="stock-heading">
+        <div>
+          <span class="eyebrow">Stocktake and delivery</span>
+          <h1>Stock count</h1>
+          <p id="stock-schedule" class="muted"></p>
+        </div>
+        <label for="stock-type">Stocktake type
+          <select id="stock-type">
+            <option value="stock">Stock</option>
+            <option value="capital_linen">Capital Linen</option>
+          </select>
+        </label>
+      </header>
+
+      <section class="card stock-session" aria-labelledby="stock-session-heading">
+        <div>
+          <h2 id="stock-session-heading">Session</h2>
+          <p id="stock-session-status" class="muted" role="status">Loading the stock catalogue…</p>
+          <p id="stock-off-schedule" class="stock-schedule-note" hidden>Off-schedule count</p>
+        </div>
+        <button class="primary" id="start-stock" type="button" hidden>Start session</button>
+      </section>
+
+      <p id="stock-error" class="stock-error" role="alert" hidden></p>
+      <section id="stock-result" class="card stock-result" aria-label="Stocktake result" aria-live="polite" hidden></section>
+
+      <div id="stock-workspace" class="stock-workspace" hidden>
+        <section class="card stock-catalogue" aria-labelledby="stock-catalogue-heading">
+          <h2 id="stock-catalogue-heading">Items</h2>
+          <div class="stock-filters">
+            <label for="stock-search">Find an item<input id="stock-search" type="search" /></label>
+            <label for="stock-category">Category<select id="stock-category"><option value="">All categories</option></select></label>
+          </div>
+          <p id="stock-empty" class="muted" hidden></p>
+          <ul id="stock-items" class="stock-items"></ul>
+        </section>
+
+        <section id="stock-review" class="card stock-review" aria-labelledby="stock-review-heading" hidden>
+          <h2 id="stock-review-heading">Below par</h2>
+          <p id="stock-progress" class="muted"></p>
+          <ul id="stock-shortfall" class="stock-shortfall" aria-label="Items below par" tabindex="0"></ul>
+          <p class="muted">Uncounted items with a par are treated as zero. Finishing locks the count and sends any requests to Slack.</p>
+          <button id="finish-stock" class="primary" type="button" hidden>Finish and send request</button>
+        </section>
+      </div>
+    </div>
+    <script src="/realtime.js"></script>
+    <script src="/shell.js"></script>
+    <script src="/stock.js"></script>
+  </body>
+</html>

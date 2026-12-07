@@ -100,7 +100,10 @@ export default async function stockRoutes(app: FastifyInstance, opts: { db: Appl
   app.get<{ Querystring: { type?: unknown } }>("/api/stock/sessions/current", toolOnly, async (request, reply) => {
     const { type } = request.query;
     if (!isStocktakeType(type)) return reply.code(400).send({ error: TYPE_ERROR });
-    return reply.send({ session: await openSession(db, type) ?? null });
+    const session = await openSession(db, type);
+    if (!session) return reply.send({ session: null });
+    const counter = session.counted_by === null ? undefined : await db.prepare("SELECT username FROM users WHERE id = ?").get(session.counted_by) as { username: string } | undefined;
+    return reply.send({ session: { ...session, counter_name: counter?.username ?? null } });
   });
 
   app.post<{ Params: { id: string } }>("/api/stock/sessions/:id/finish", toolOnly, async (request, reply) => {

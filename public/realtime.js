@@ -5,12 +5,13 @@
   const statusHandlers = new Set();
   let connected = false;
   let previous;
+  let lastStockSession;
   let polling = false;
   let timer;
 
-  function dispatch(type) {
+  function dispatch(type, data) {
     for (const handler of handlers.get(type) || []) {
-      try { handler(); } catch (err) { console.error("realtime handler error for", type, err); }
+      try { handler(data); } catch (err) { console.error("realtime handler error for", type, err); }
     }
   }
   function setConnected(next) {
@@ -23,12 +24,24 @@
     if (document.hidden || polling) return;
     polling = true;
     try {
-      const responses = await Promise.all(["/api/properties", "/api/leaderboard"].map((url) =>
+      const stockType = document.body?.dataset.stocktakeType;
+      const stock = document.body?.dataset.page === "stock" && (stockType === "stock" || stockType === "capital_linen");
+      const startedAt = Date.now();
+      const urls = stock ? [`/api/stock/items?type=${stockType}`, `/api/stock/sessions/current?type=${stockType}`] : ["/api/properties", "/api/leaderboard"];
+      const responses = await Promise.all(urls.map((url) =>
         fetch(url, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(8000) })));
       if (responses.some((response) => !response.ok)) throw new Error("refresh unavailable");
-      const current = JSON.stringify(await Promise.all(responses.map((response) => response.json())));
+      const data = await Promise.all(responses.map((response) => response.json()));
       const recovered = !connected;
       setConnected(true);
+      if (stock) {
+        const [{ items }, { session }] = data;
+        const finished = lastStockSession?.type === stockType && lastStockSession.id != null && session === null;
+        lastStockSession = { type: stockType, id: session?.id };
+        dispatch(finished ? "stock-order" : "stock-count", { type: stockType, items, session, startedAt });
+        return;
+      }
+      const current = JSON.stringify(data);
       if (recovered || current !== previous) {
         previous = current;
         dispatch("refresh");
