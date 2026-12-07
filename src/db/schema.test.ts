@@ -29,6 +29,7 @@ describe("db schema", () => {
       "properties",
       "reviews",
       "slack_jobs",
+      "stock_items",
       "tool_access",
       "users",
     ]);

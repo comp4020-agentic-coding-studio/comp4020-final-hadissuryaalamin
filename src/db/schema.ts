@@ -13,6 +13,7 @@ import type Database from "better-sqlite3";
 // - picks: id, cleaner_id (FK), property_id (FK, unique), slot (1-5, unique per cleaner_id)
 // - assistant_usage: id, user_id (FK -> users.id), input_tokens, output_tokens, created_at
 // - tool_access: per-user grant to one hub tool (src/tools/); separate from users.role on purpose
+// - stock_items: the stocktake catalogue (src/stock/); par is the target quantity, null when none is set
 const MIGRATIONS: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -74,6 +75,18 @@ const MIGRATIONS: readonly string[] = [
     granted_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     UNIQUE (user_id, tool_slug)
   )`,
+  `CREATE TABLE IF NOT EXISTS stock_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    category TEXT NOT NULL CHECK (length(trim(category)) > 0),
+    unit TEXT,
+    par REAL CHECK (par IS NULL OR par >= 0),
+    par_unit TEXT,
+    supplier TEXT,
+    stocktake_type TEXT NOT NULL CHECK (stocktake_type IN ('stock', 'capital_linen')),
+    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+  )`,
+  `CREATE INDEX IF NOT EXISTS stock_items_type_category_idx ON stock_items(stocktake_type, category)`,
 ];
 
 /** Runs every CREATE TABLE/INDEX statement. Safe to call repeatedly. */
