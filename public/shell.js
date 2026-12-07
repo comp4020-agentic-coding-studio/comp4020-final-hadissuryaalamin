@@ -2,7 +2,9 @@
 // page. Runs synchronously before the page's own script, so elements the page
 // looks up by id (#whoami, #logout) already exist. <body data-page data-role>
 // says which nav item is current and which nav to show; data-role="auto"
-// waits for the page to call StayCrew.setRole() once it knows.
+// waits for the page to call StayCrew.setRole() once it knows. data-tool names
+// the tool a page belongs to; the sidebar then lists only that tool's pages,
+// under a link back to the hub. The hub itself (/tools.html) has no tool.
 
 (function () {
   const ICONS = {
@@ -27,6 +29,8 @@
     bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4"/><circle cx="12" cy="3.5" r="1"/><path d="M9 13h.01M15 13h.01"/><path d="M9.5 16.5h5"/>',
     arrow: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
     chevron: '<path d="m9 6 6 6-6 6"/>',
+    grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    box: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/>',
     trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8 21h8M9 17h6v4H9z"/>',
   };
 
@@ -40,19 +44,31 @@
     '<path d="M26.5 13.2V10h2.6v5.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>' +
     '<path d="M20 17.5l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" fill="var(--gold-400)"/></svg>';
 
+  // NAV[tool][role] -> [key, href, label, icon] rows.
   const NAV = {
-    admin: [
-      ["admin", "/admin.html", "Dashboard", "sliders"],
-      ["cleaners", "/cleaners.html", "Cleaners", "users"],
-      ["properties", "/properties.html", "Properties", "building"],
-      ["reviews", "/reviews.html", "Reviews", "star"],
-      ["home", "/home.html", "Assistant", "chat"],
-    ],
-    cleaner: [
-      ["cleaner", "/cleaner.html", "My properties", "building"],
-      ["home", "/home.html", "Assistant", "chat"],
-    ],
+    "cleaner-performance": {
+      admin: [
+        ["admin", "/admin.html", "Dashboard", "sliders"],
+        ["cleaners", "/cleaners.html", "Cleaners", "users"],
+        ["properties", "/properties.html", "Properties", "building"],
+        ["reviews", "/reviews.html", "Reviews", "star"],
+        ["home", "/home.html", "Assistant", "chat"],
+      ],
+      cleaner: [
+        ["cleaner", "/cleaner.html", "My properties", "building"],
+        ["home", "/home.html", "Assistant", "chat"],
+      ],
+    },
+    "stocktake-delivery": {
+      admin: [
+        ["stock", "/stock.html", "Stocktake", "box"],
+        ["orders", "/orders.html", "Orders", "file"],
+      ],
+      cleaner: [["stock", "/stock.html", "Stocktake", "box"]],
+    },
   };
+
+  const HUB = ["tools", "/tools.html", "Tools", "grid"];
 
   const CAPS = { legend: 5, awesome: 3, normal: 0 };
 
@@ -86,6 +102,7 @@
   }
 
   const page = document.body.dataset.page ?? "";
+  const tool = document.body.dataset.tool ?? "";
   let role = document.body.dataset.role ?? "auto";
 
   const app = document.createElement("div");
@@ -139,7 +156,10 @@
   document.body.prepend(app, mobileNav);
 
   function renderNav() {
-    const items = NAV[role] ?? [];
+    // A tool page lists that tool's pages under a link back to the hub; the
+    // hub page (no tool) shows just itself.
+    const toolItems = tool ? (NAV[tool]?.[role] ?? []) : [];
+    const items = tool ? [["hub", HUB[1], "All tools", "grid"], ...toolItems] : [HUB];
     const html = items
       .map(
         ([key, href, label, ic]) =>
@@ -149,7 +169,7 @@
     document.getElementById("shell-nav").innerHTML = html;
     mobileNav.innerHTML = html;
     mobileNav.hidden = items.length === 0;
-    const current = items.find(([key]) => key === page);
+    const current = [...toolItems, ...(tool ? [] : [HUB])].find(([key]) => key === page);
     document.getElementById("shell-crumb").textContent = current ? current[2] : "";
   }
 
