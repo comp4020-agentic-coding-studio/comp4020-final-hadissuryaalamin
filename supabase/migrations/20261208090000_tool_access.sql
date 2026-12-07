@@ -20,6 +20,7 @@ begin
   foreach api_role in array array['anon', 'authenticated', 'service_role'] loop
     if exists (select 1 from pg_roles where rolname = api_role) then
       execute format('revoke all on staycrew.tool_access from %I', api_role);
+      execute format('revoke all on sequence staycrew.tool_access_id_seq from %I', api_role);
     end if;
   end loop;
 end

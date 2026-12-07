@@ -356,7 +356,7 @@ describe("database access boundaries and constraints", () => {
   });
   it("enables RLS on every table and gives non-backend readers no rows", async () => {
     const tables = (await owner.query("SELECT relrowsecurity FROM pg_class WHERE relnamespace = 'staycrew'::regnamespace AND relkind = 'r'")).rows;
-    expect(tables).toHaveLength(9);
+    expect(tables).toHaveLength(10);
     expect(tables.every((row) => row.relrowsecurity)).toBe(true);
     await owner.transaction(async (client) => {
       await client.query("GRANT USAGE ON SCHEMA staycrew TO staycrew_probe; GRANT SELECT ON staycrew.users TO staycrew_probe");
@@ -545,7 +545,7 @@ describe("durable state across PostgreSQL instances", () => {
     await jobs.cleanup();expect((await owner.query("SELECT * FROM staycrew.slack_jobs")).rows).toEqual([]);
   });
   it("keeps durable payload tables inaccessible to all Data API roles", async () => {
-    for (const role of ["anon","authenticated","service_role"]) for (const table of ["pending_proposals","slack_jobs"]) {
+    for (const role of ["anon","authenticated","service_role"]) for (const table of ["pending_proposals","slack_jobs","tool_access"]) {
       await expect(owner.transaction(async (client) => {
         await client.query(`SET LOCAL ROLE ${role}`);await client.query(`SELECT * FROM staycrew.${table}`);
       })).rejects.toMatchObject({ code:"42501" });
