@@ -76,4 +76,40 @@ describe("tools hub page", () => {
       expect(cards[1].querySelector("a.open")!.textContent).toBe("Open Stocktake and delivery");
     } finally { dom.window.close(); }
   });
+
+  async function runHub(fetchImpl: (url: string) => unknown) {
+    const html = readFileSync(new URL("../public/tools.html", import.meta.url), "utf8").replace(/<script src="\/shell.js"><\/script>/, "");
+    const dom = new JSDOM(html, { url: "http://localhost/tools.html", runScripts: "outside-only" });
+    Object.assign(dom.window, { fetch: vi.fn(async (url: string) => fetchImpl(url)) });
+    dom.window.eval(shellSource);
+    const script = [...dom.window.document.querySelectorAll("script")].find((n) => !n.src)!;
+    dom.window.eval(script.textContent!);
+    await new Promise((r) => setTimeout(r, 0));
+    return dom;
+  }
+  const meOk = { status: 404, ok: false, json: async () => ({}) };
+
+  it.each([
+    ["rejects", () => { throw new Error("network down"); }],
+    ["answers 500", () => ({ status: 500, ok: false, json: async () => ({}) })],
+  ])("says it could not load tools when /api/tools %s", async (_label, toolsReply) => {
+    const dom = await runHub((url) => (url === "/api/tools" ? toolsReply() : meOk));
+    try {
+      expect(dom.window.document.getElementById("tools-note")!.textContent).toBe("Could not load your tools.");
+      expect(dom.window.document.querySelectorAll(".tool-card")).toHaveLength(0);
+    } finally { dom.window.close(); }
+  });
+
+  it("renders hostile tool text as text, not markup", async () => {
+    const evil = { slug: "x", name: '<img src=x onerror=alert(1)>', description: '"><script>alert(1)</script>', status: "live", icon: "chart", roles: ["admin"], entry: "/home.html" };
+    const dom = await runHub((url) => (url === "/api/tools" ? { status: 200, ok: true, json: async () => ({ tools: [evil] }) } : meOk));
+    try {
+      const card = dom.window.document.querySelector(".tool-card")!;
+      expect(card.querySelector("h2")!.textContent).toBe(evil.name);
+      expect(card.querySelector("p")!.textContent).toBe(evil.description);
+      expect(card.querySelector("a.open")!.textContent).toBe("Open " + evil.name);
+      expect(card.querySelector("img")).toBeNull();
+      expect(dom.window.document.querySelector(".tool-grid script, .tool-card script")).toBeNull();
+    } finally { dom.window.close(); }
+  });
 });

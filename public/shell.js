@@ -159,7 +159,7 @@
     // A tool page lists that tool's pages under a link back to the hub; the
     // hub page (no tool) shows just itself.
     const toolItems = tool ? (NAV[tool]?.[role] ?? []) : [];
-    const items = tool ? [["hub", HUB[1], "All tools", "grid"], ...toolItems] : [HUB];
+    const items = tool ? [["hub", HUB[1], "Tools", "grid"], ...toolItems] : [HUB];
     const html = items
       .map(
         ([key, href, label, ic]) =>
