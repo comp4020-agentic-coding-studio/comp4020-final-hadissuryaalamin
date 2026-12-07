@@ -7,7 +7,7 @@ create table staycrew.stock_items (
   name text not null check (length(btrim(name)) > 0),
   category text not null check (length(btrim(category)) > 0),
   unit text,
-  par numeric(12, 3) check (par is null or par >= 0),
+  par integer check (par is null or (par >= 0 and par <= 1000000)),
   par_unit text,
   supplier text,
   stocktake_type text not null check (stocktake_type in ('stock', 'capital_linen')),

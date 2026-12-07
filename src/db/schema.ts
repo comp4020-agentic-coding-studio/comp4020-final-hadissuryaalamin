@@ -80,7 +80,7 @@ const MIGRATIONS: readonly string[] = [
     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
     category TEXT NOT NULL CHECK (length(trim(category)) > 0),
     unit TEXT,
-    par REAL CHECK (par IS NULL OR par >= 0),
+    par INTEGER CHECK (par IS NULL OR (par >= 0 AND par <= 1000000)),
     par_unit TEXT,
     supplier TEXT,
     stocktake_type TEXT NOT NULL CHECK (stocktake_type IN ('stock', 'capital_linen')),

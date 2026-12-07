@@ -63,10 +63,13 @@ function optionalText(value: unknown, label: string): string | null {
   return value.trim() === "" ? null : value.trim();
 }
 
+/** Largest par accepted. A par counts things on a shelf, so this is far above any real value. */
+export const MAX_PAR = 1_000_000;
+
 function parValue(value: unknown): number | null {
   if (value === null || value === undefined) return null;
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-    throw new StockValidationError("Par must be a number, zero or more, or left empty.");
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > MAX_PAR) {
+    throw new StockValidationError(`Par must be a whole number from 0 to ${MAX_PAR.toLocaleString("en-AU")}, or left empty.`);
   }
   return value;
 }

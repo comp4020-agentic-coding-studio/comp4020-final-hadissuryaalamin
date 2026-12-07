@@ -112,6 +112,8 @@ describe("POST /api/stock/items", () => {
   it.each([
     ["a blank name", { name: " ", category: "Cleaning" }],
     ["a negative par", { name: "Mop", category: "Cleaning", par: -2 }],
+    ["a fractional par", { name: "Mop", category: "Cleaning", par: 2.5 }],
+    ["a par above the ceiling", { name: "Mop", category: "Cleaning", par: 1e12 }],
     ["no body", undefined],
   ])("400s %s with a message, audits the refusal, and does not broadcast", async (_l, payload) => {
     const { app, admin } = world();
@@ -145,6 +147,23 @@ describe("PATCH /api/stock/items/:id", () => {
     expect(res.json()).toMatchObject({ par: null, supplier: "Bunnings", name: "Mop" });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "edit-stock-item", outcome: "ok" }));
     expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: "stock-items" }));
+  });
+
+  it.each([["fractional", 2.5], ["above the ceiling", 1_000_001], ["huge", 1e12]])("400s a %s par and keeps the old one", async (_l, par) => {
+    const { app, admin, id } = await made();
+    const res = await app.inject({ method: "PATCH", url: `/api/stock/items/${id}`, headers: cookieFor(admin, "admin"), payload: { par } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toBeTruthy();
+    expect(broadcast).not.toHaveBeenCalled();
+    const list = await app.inject({ method: "GET", url: "/api/stock/items", headers: cookieFor(admin, "admin") });
+    expect(list.json().items[0].par).toBe(6);
+  });
+
+  it("round-trips a Capital Linen par of 100 bundles", async () => {
+    const { app, admin } = await made();
+    const res = await app.inject({ method: "POST", url: "/api/stock/items", headers: cookieFor(admin, "admin"), payload: { name: "Sheets", category: "Capital Linen", par: 100, par_unit: "bundles" } });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ par: 100, par_unit: "bundles", stocktake_type: "capital_linen" });
   });
 
   it("400s a negative par, 404s a missing item, 400s a bad id", async () => {

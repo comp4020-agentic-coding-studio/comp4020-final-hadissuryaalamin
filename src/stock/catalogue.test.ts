@@ -57,6 +57,9 @@ describe("createItem", () => {
     ["a missing name", { category: "Cleaning" }],
     ["a blank category", { name: "Mop", category: " " }],
     ["a negative par", { name: "Mop", category: "Cleaning", par: -1 }],
+    ["a fractional par", { name: "Mop", category: "Cleaning", par: 2.5 }],
+    ["a par above the ceiling", { name: "Mop", category: "Cleaning", par: 1_000_001 }],
+    ["a huge par", { name: "Mop", category: "Cleaning", par: 1e12 }],
     ["a par that is not a number", { name: "Mop", category: "Cleaning", par: "lots" }],
     ["a par_unit on a non-linen item", { name: "Mop", category: "Cleaning", par: 3, par_unit: "bundles" }],
   ])("rejects %s", async (_label, input) => {
@@ -94,6 +97,20 @@ describe("updateItem", () => {
     await expect(updateItem(db, paper!.id, { name: "" })).rejects.toBeInstanceOf(StockValidationError);
     await expect(updateItem(db, paper!.id, { par: -5 })).rejects.toBeInstanceOf(StockValidationError);
     expect((await listItems(db, { category: "Consumables" }))[0]).toMatchObject({ name: "Toilet paper", par: 40 });
+  });
+
+  it.each([["fractional", 2.5], ["above the ceiling", 1_000_001], ["huge", 1e12]])("rejects a %s par", async (_l, par) => {
+    const db = await seed();
+    const [paper] = await listItems(db, { category: "Consumables" });
+    await expect(updateItem(db, paper!.id, { par })).rejects.toBeInstanceOf(StockValidationError);
+    expect((await listItems(db, { category: "Consumables" }))[0]!.par).toBe(40);
+  });
+
+  it("accepts the ceiling and keeps a linen par of 100 bundles", async () => {
+    const db = await seed();
+    const [paper] = await listItems(db, { category: "Consumables" });
+    expect((await updateItem(db, paper!.id, { par: 1_000_000 }))!.par).toBe(1_000_000);
+    expect(await listItems(db, { type: "capital_linen" })).toEqual([expect.objectContaining({ par: 100, par_unit: "bundles" })]);
   });
 
   it("returns undefined for an item that does not exist", async () => {
