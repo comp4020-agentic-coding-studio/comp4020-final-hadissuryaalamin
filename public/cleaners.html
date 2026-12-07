@@ -49,7 +49,7 @@
           <thead>
             <tr>
               <th>Cleaner</th><th>Rank</th><th class="num">Score</th><th>Slots</th>
-              <th>Preferred properties</th><th>Slack member ID</th><th><span class="visually-hidden">Actions</span></th>
+              <th>Preferred properties</th><th>Slack member ID</th><th>SR Buddy</th><th><span class="visually-hidden">Actions</span></th>
             </tr>
           </thead>
           <tbody id="cleaners-body"></tbody>
@@ -165,9 +165,55 @@
         return td;
       }
 
+      // Grants the stocktake and delivery tool; saved the moment it is ticked.
+      function buddyCell(cleaner, held) {
+        const td = document.createElement("td");
+        td.className = "buddy-cell";
+        const label = document.createElement("label");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = held;
+        box.setAttribute("aria-label", `SR Buddy role for ${cleaner.username}`);
+        label.append(box, " SR Buddy");
+        const msg = document.createElement("p");
+        msg.className = "status";
+        msg.setAttribute("role", "status");
+        td.append(label, msg);
+        box.addEventListener("change", async () => {
+          const granted = box.checked;
+          box.disabled = true;
+          setStatus(msg, "Saving…", "");
+          try {
+            const res = await api("/api/tools/stocktake-delivery/access", {
+              method: "PUT",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ user_id: cleaner.cleaner_id, granted }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              box.checked = !granted;
+              setStatus(msg, body.error ?? "Could not save SR Buddy role.", "error");
+              return;
+            }
+            box.checked = body.granted;
+            setStatus(msg, body.granted ? "SR Buddy on." : "SR Buddy off.", "ok");
+          } catch {
+            box.checked = !granted;
+            setStatus(msg, "Could not reach the server.", "error");
+          } finally {
+            box.disabled = false;
+          }
+        });
+        return td;
+      }
+
       function renderCleaners(cleaners, properties, slackRows) {
         const slackByUser = new Map();
-        for (const row of slackRows) slackByUser.set(row.user_id, row.slack_user_id);
+        const srBuddyByUser = new Map();
+        for (const row of slackRows) {
+          slackByUser.set(row.user_id, row.slack_user_id);
+          srBuddyByUser.set(row.user_id, row.sr_buddy);
+        }
         const byOwner = new Map();
         for (const property of properties) {
           if (!property.owner) continue;
@@ -202,6 +248,7 @@
             <td>${slotDots(owned.length, capFor(cleaner.rank))}</td>
             <td>${propsText}</td>
             <td data-slack-slot></td>
+            <td data-buddy-slot></td>
             <td class="actions">
               <button type="button" class="danger icon-btn" data-delete title="Delete ${escapeHtml(cleaner.username)}" aria-label="Delete ${escapeHtml(cleaner.username)}">${TRASH_ICON}</button>
             </td>
@@ -212,6 +259,9 @@
           );
           tr.querySelector("[data-slack-slot]").replaceWith(
             slackCell(cleaner, slackByUser.get(cleaner.cleaner_id) ?? null),
+          );
+          tr.querySelector("[data-buddy-slot]").replaceWith(
+            buddyCell(cleaner, srBuddyByUser.get(cleaner.cleaner_id) === true),
           );
           tr.querySelector("[data-delete]").addEventListener("click", () =>
             deleteCleaner(cleaner.cleaner_id, cleaner.username),

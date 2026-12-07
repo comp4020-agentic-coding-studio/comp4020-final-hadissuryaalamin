@@ -457,6 +457,7 @@ describe("admin API — slack mapping", () => {
     const ann = insertCleaner(db, "ann");
     const bob = insertCleaner(db, "bob");
     db.prepare("UPDATE cleaners SET slack_user_id = ? WHERE user_id = ?").run("U0123ABCD", ann);
+    db.prepare("INSERT INTO tool_access (user_id, tool_slug, tool_role) VALUES (?, 'stocktake-delivery', 'sr_buddy')").run(bob);
     const app = buildApp(db);
 
     const response = await app.inject({
@@ -467,8 +468,8 @@ describe("admin API — slack mapping", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual([
-      { user_id: ann, username: "ann", slack_user_id: "U0123ABCD" },
-      { user_id: bob, username: "bob", slack_user_id: null },
+      { user_id: ann, username: "ann", slack_user_id: "U0123ABCD", sr_buddy: false },
+      { user_id: bob, username: "bob", slack_user_id: null, sr_buddy: true },
     ]);
   });
 
