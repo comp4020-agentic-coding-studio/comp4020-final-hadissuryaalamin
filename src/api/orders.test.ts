@@ -40,3 +40,22 @@ it("returns a draft when Slack is unavailable and allows a granted user to resen
   await app.close();
   db.close();
 });
+
+it("lets admins place orders and granted users receive them", async () => {
+  const { app, db, headers } = await world();
+  db.exec(`INSERT INTO purchase_orders (id, reference, supplier) VALUES (1, 'ST-1', 'Local');
+    INSERT INTO purchase_order_lines (id, order_id, item_id, item_name, counted, requested) VALUES (1, 1, 1, 'Foam', 0, 4);`);
+  const place = { method: "PATCH", url: "/api/orders/1", payload: { status: "placed", lines: [{ order_line_id: 1, ordered: 3 }] } } as const;
+  expect((await app.inject({ ...place, headers: headers(2) })).statusCode).toBe(403);
+  expect((await app.inject({ ...place, headers: headers(1) })).json()).toMatchObject({ order: { status: "placed", placed_by: 1, outstanding: 3 } });
+  const delivery = { method: "POST", url: "/api/orders/1/deliveries", payload: { received_by: 1, lines: [{ order_line_id: 1, quantity: 3 }] } } as const;
+  expect((await app.inject(delivery)).statusCode).toBe(401);
+  expect((await app.inject({ ...delivery, headers: headers(3) })).statusCode).toBe(403);
+  const received = await app.inject({ ...delivery, headers: headers(2) });
+  expect(received.statusCode).toBe(201);
+  expect(received.json()).toMatchObject({ order: { status: "received", received: 3, outstanding: 0 }, delivery: { received_by: 2 } });
+  expect((await app.inject({ url: "/api/orders", headers: headers(3) })).statusCode).toBe(403);
+  expect((await app.inject({ url: "/api/orders?status=received", headers: headers(2) })).json()).toMatchObject({ orders: [{ id: 1, status: "received" }] });
+  await app.close();
+  db.close();
+});

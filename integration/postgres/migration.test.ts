@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEvalFixture } from "../../evals/fixtures.ts";
 import { createConnection } from "../../src/db/connection.ts";
 import { PostgresDatabase } from "../../src/db/postgres.ts";
@@ -34,8 +34,9 @@ import { CALIBRATION_CONTROLS, INDONESIAN_RETRIEVAL_CASES } from "../../evals/st
 import { MIN_RELEVANCE_LOGIT, RELEVANCE_ID } from "../../src/rag/relevance.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { createItem, listItems, updateItem } from "../../src/stock/catalogue.ts";
-import { finishSession, openSession, saveCount, startSession } from "../../src/stock/sessions.ts";
-import { buildRequestOrders, orderLines } from "../../src/stock/orders.ts";
+import { finishSession, finishSessionAndRequest, openSession, saveCount, startSession } from "../../src/stock/sessions.ts";
+import { buildRequestOrders, editOrder, orderLines } from "../../src/stock/orders.ts";
+import { orderWithTotals, recordDelivery } from "../../src/stock/deliveries.ts";
 
 let owner: PostgresDatabase;
 let runtime: PostgresDatabase;
@@ -170,6 +171,30 @@ describe("PostgreSQL migration and read parity", () => {
 });
 
 describe("PostgreSQL stocktake", () => {
+  it("sends once when finishing concurrently, then refuses concurrent over-receiving", async () => {
+    vi.stubEnv("SLACK_TEST_STUB", "1");
+    vi.stubEnv("SLACK_CHANNEL_ID", "CSTOCKTEST");
+    try {
+      const { session } = await startSession(runtime, { type: "stock", userId: 1 });
+      await createItem(runtime, { name: "Mop", category: "Cleaning", par: 6 });
+      const finished = await Promise.all([finishSessionAndRequest(runtime, session.id, 1), finishSessionAndRequest(peer, session.id, 2)]);
+      expect(finished.filter((result) => result?.newlyFinished)).toHaveLength(1);
+      expect(finished.flatMap((result) => result?.requests ?? [])).toEqual([expect.objectContaining({ ok: true })]);
+      const order = finished.find((result) => result?.newlyFinished)!.orders[0]!;
+      const [line] = await orderLines(runtime, order.id);
+      expect(await editOrder(runtime, order.id, { lines: [{ order_line_id: line!.id, ordered: 6 }], place: true, userId: 1 })).toEqual({ ok: true });
+      const input = { receivedBy: 2, lines: [{ order_line_id: line!.id, quantity: 4 }] };
+      const results = await Promise.all([recordDelivery(runtime, order.id, input), recordDelivery(peer, order.id, input)]);
+      expect(results.filter((result) => result.ok)).toHaveLength(1);
+      expect(results.find((result) => !result.ok)).toMatchObject({ reason: "over-receive", line: { outstanding: 2 } });
+      expect(await orderWithTotals(runtime, order.id)).toMatchObject({ status: "placed", received: 4, outstanding: 2 });
+      expect(await recordDelivery(runtime, order.id, { receivedBy: 2, lines: [{ order_line_id: line!.id, quantity: 2 }] })).toMatchObject({ ok: true });
+      expect(await orderWithTotals(peer, order.id)).toMatchObject({ status: "received", received: 6, outstanding: 0 });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("builds a single set of supplier drafts under concurrent requests", async () => {
     const { session } = await startSession(runtime, { type: "stock", userId: 1 });
     const item = await createItem(runtime, { name: "Foam", category: "Cleaning", par: 40 });
@@ -405,7 +430,7 @@ describe("database access boundaries and constraints", () => {
   });
   it("enables RLS on every table and gives non-backend readers no rows", async () => {
     const tables = (await owner.query("SELECT relrowsecurity FROM pg_class WHERE relnamespace = 'staycrew'::regnamespace AND relkind = 'r'")).rows;
-    expect(tables).toHaveLength(15);
+    expect(tables).toHaveLength(17);
     expect(tables.every((row) => row.relrowsecurity)).toBe(true);
     await owner.transaction(async (client) => {
       await client.query("GRANT USAGE ON SCHEMA staycrew TO staycrew_probe; GRANT SELECT ON staycrew.users TO staycrew_probe");
@@ -594,7 +619,7 @@ describe("durable state across PostgreSQL instances", () => {
     await jobs.cleanup();expect((await owner.query("SELECT * FROM staycrew.slack_jobs")).rows).toEqual([]);
   });
   it("keeps durable payload tables inaccessible to all Data API roles", async () => {
-    for (const role of ["anon","authenticated","service_role"]) for (const table of ["pending_proposals","slack_jobs","tool_access","stock_items","stocktake_sessions","stock_counts","purchase_orders","purchase_order_lines"]) {
+    for (const role of ["anon","authenticated","service_role"]) for (const table of ["pending_proposals","slack_jobs","tool_access","stock_items","stocktake_sessions","stock_counts","purchase_orders","purchase_order_lines","deliveries","delivery_lines"]) {
       await expect(owner.transaction(async (client) => {
         await client.query(`SET LOCAL ROLE ${role}`);await client.query(`SELECT * FROM staycrew.${table}`);
       })).rejects.toMatchObject({ code:"42501" });

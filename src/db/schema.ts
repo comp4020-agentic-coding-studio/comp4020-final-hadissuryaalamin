@@ -140,6 +140,23 @@ const MIGRATIONS: readonly string[] = [
     UNIQUE (order_id, item_id)
   )`,
   `CREATE INDEX IF NOT EXISTS purchase_order_lines_item_idx ON purchase_order_lines(item_id)`,
+  `CREATE TABLE IF NOT EXISTS deliveries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+    received_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  )`,
+  `CREATE INDEX IF NOT EXISTS deliveries_order_idx ON deliveries(order_id)`,
+  `CREATE INDEX IF NOT EXISTS deliveries_receiver_idx ON deliveries(received_by)`,
+  `CREATE TABLE IF NOT EXISTS delivery_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    delivery_id INTEGER NOT NULL REFERENCES deliveries(id) ON DELETE CASCADE,
+    order_line_id INTEGER NOT NULL REFERENCES purchase_order_lines(id),
+    quantity INTEGER NOT NULL CHECK (typeof(quantity) = 'integer' AND quantity BETWEEN 1 AND 2147483647),
+    UNIQUE (delivery_id, order_line_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS delivery_lines_order_line_idx ON delivery_lines(order_line_id)`,
 ];
 
 /** Runs every CREATE TABLE/INDEX statement. Safe to call repeatedly. */

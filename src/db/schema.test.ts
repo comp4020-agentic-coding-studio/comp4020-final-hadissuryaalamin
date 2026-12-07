@@ -41,6 +41,8 @@ describe("db schema", () => {
     expect(tables).toEqual([
       "assistant_usage",
       "cleaners",
+      "deliveries",
+      "delivery_lines",
       "pending_proposals",
       "picks",
       "properties",

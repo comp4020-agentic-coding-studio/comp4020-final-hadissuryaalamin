@@ -2,7 +2,8 @@ import { PostgresDatabase, type ApplicationDatabase } from "../db/postgres.ts";
 import { SHORTFALL_SQL, shortfallFor, toShortfall, type Shortfall } from "./shortfall.ts";
 import type { StocktakeSession } from "./sessions.ts";
 
-export type OrderStatus = "draft" | "requested" | "placed" | "received" | "cancelled";
+export const ORDER_STATUSES = ["draft", "requested", "placed", "received", "cancelled"] as const;
+export type OrderStatus = typeof ORDER_STATUSES[number];
 
 export interface PurchaseOrder {
   id: number;
@@ -47,6 +48,55 @@ export function outstanding(line: { ordered: number; received: number }): number
 
 export function received(order: { lines: { received: number }[] }): number {
   return order.lines.reduce((total, line) => total + line.received, 0);
+}
+
+export function isOrderLineQuantity(value: unknown, minimum: number): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= 2_147_483_647;
+}
+
+export interface OrderedQuantity { order_line_id: number; ordered: number }
+
+type OrderEditResult = { ok: true } | { ok: false; status: 400 | 404 | 409; error: string };
+type OrderEdit = { lines: OrderedQuantity[]; place: boolean; userId: number };
+type EditableOrder = { status: OrderStatus; slack_attempt_id: string | null };
+
+function validateOrderEdit(order: EditableOrder | undefined, lines: PurchaseOrderLine[], patch: OrderEdit): OrderEditResult {
+  if (!order) return { ok: false, status: 404, error: "That order does not exist." };
+  if ((order.status !== "draft" && order.status !== "requested") || order.slack_attempt_id !== null) {
+    return { ok: false, status: 409, error: "Only draft or requested orders with no Slack update in progress can be edited or placed." };
+  }
+  const edits = new Map(patch.lines.map(({ order_line_id, ordered }) => [order_line_id, ordered]));
+  const ids = new Set(lines.map(({ id }) => id));
+  if (edits.size !== patch.lines.length || patch.lines.some(({ order_line_id, ordered }) => !ids.has(order_line_id) || !isOrderLineQuantity(ordered, 0))) {
+    return { ok: false, status: 400, error: "Send each order line only once with a valid ordered quantity." };
+  }
+  if (patch.place && !lines.some((line) => (edits.get(line.id) ?? line.ordered) > 0)) {
+    return { ok: false, status: 400, error: "Set a positive ordered quantity on at least one line before placing the order." };
+  }
+  return { ok: true };
+}
+
+export async function editOrder(db: ApplicationDatabase, orderId: number, patch: OrderEdit): Promise<OrderEditResult> {
+  const orderSql = "SELECT status, slack_attempt_id FROM purchase_orders WHERE id = ?";
+  const linesSql = "SELECT * FROM purchase_order_lines WHERE order_id = ?";
+  const updateSql = "UPDATE purchase_order_lines SET ordered = ? WHERE id = ?";
+  const placeSql = "UPDATE purchase_orders SET status = 'placed', placed_by = ?, placed_at = ? WHERE id = ?";
+  if (db instanceof PostgresDatabase) return db.transaction(async () => {
+    const order = await db.prepare(`${orderSql} FOR NO KEY UPDATE`).get(orderId) as EditableOrder | undefined;
+    const checked = validateOrderEdit(order, await db.prepare(linesSql).all(orderId) as PurchaseOrderLine[], patch);
+    if (!checked.ok) return checked;
+    for (const line of patch.lines) await db.prepare(updateSql).run(line.ordered, line.order_line_id);
+    if (patch.place) await db.prepare(placeSql).run(patch.userId, new Date().toISOString(), orderId);
+    return { ok: true };
+  });
+  return db.transaction((): OrderEditResult => {
+    const order = db.prepare(orderSql).get(orderId) as EditableOrder | undefined;
+    const checked = validateOrderEdit(order, db.prepare(linesSql).all(orderId) as PurchaseOrderLine[], patch);
+    if (!checked.ok) return checked;
+    for (const line of patch.lines) db.prepare(updateSql).run(line.ordered, line.order_line_id);
+    if (patch.place) db.prepare(placeSql).run(patch.userId, new Date().toISOString(), orderId);
+    return { ok: true };
+  }).immediate();
 }
 
 function draftStatements(sessionId: number, shortfall: Shortfall[]) {
