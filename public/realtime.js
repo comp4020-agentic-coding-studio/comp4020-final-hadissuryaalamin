@@ -26,8 +26,10 @@
     try {
       const stockType = document.body?.dataset.stocktakeType;
       const stock = document.body?.dataset.page === "stock" && (stockType === "stock" || stockType === "capital_linen");
+      const orders = document.body?.dataset.page === "orders";
       const startedAt = Date.now();
-      const urls = stock ? [`/api/stock/items?type=${stockType}`, `/api/stock/sessions/current?type=${stockType}`] : ["/api/properties", "/api/leaderboard"];
+      const urls = stock ? [`/api/stock/items?type=${stockType}`, `/api/stock/sessions/current?type=${stockType}`]
+        : orders ? ["/api/orders", "/api/soiled-linen"] : ["/api/properties", "/api/leaderboard"];
       const responses = await Promise.all(urls.map((url) =>
         fetch(url, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(8000) })));
       if (responses.some((response) => !response.ok)) throw new Error("refresh unavailable");
@@ -39,6 +41,11 @@
         const finished = lastStockSession?.type === stockType && lastStockSession.id != null && session === null;
         lastStockSession = { type: stockType, id: session?.id };
         dispatch(finished ? "stock-order" : "stock-count", { type: stockType, items, session, startedAt });
+        return;
+      }
+      if (orders) {
+        const [orderData, { reports }] = data;
+        dispatch("stock-order", { orders: orderData.orders, reports, startedAt });
         return;
       }
       const current = JSON.stringify(data);

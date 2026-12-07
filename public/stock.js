@@ -305,9 +305,9 @@
   (async () => {
     try {
       me = await request("/api/me?profile=1");
-      StayCrew.setRole(me.role);
       StayCrew.setUser(me.username, me.role, me.rank);
       await reload();
+      StayCrew.setRole(me.role);
     } catch (error) {
       $("stock-session-status").textContent = "The stock catalogue is unavailable.";
       showError(error.message);

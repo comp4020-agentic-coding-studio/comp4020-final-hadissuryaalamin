@@ -64,7 +64,10 @@
         ["stock", "/stock.html", "Stocktake", "box"],
         ["orders", "/orders.html", "Orders", "file"],
       ],
-      cleaner: [["stock", "/stock.html", "Stocktake", "box"]],
+      cleaner: [
+        ["stock", "/stock.html", "Stocktake", "box"],
+        ["orders", "/orders.html", "Orders", "file"],
+      ],
     },
   };
 
