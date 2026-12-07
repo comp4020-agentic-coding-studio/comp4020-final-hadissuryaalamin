@@ -182,7 +182,7 @@
         box.addEventListener("change", async () => {
           const granted = box.checked;
           box.disabled = true;
-          setStatus(msg, "Saving…", "");
+          setStatus(msg, "Saving\u2026", "");
           try {
             const res = await api("/api/tools/stocktake-delivery/access", {
               method: "PUT",

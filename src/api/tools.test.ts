@@ -7,6 +7,12 @@ import { grantTool, hasToolAccess } from "../tools/access.ts";
 
 vi.mock("../realtime/broadcast.ts", () => ({ broadcast: vi.fn(), registerClient: vi.fn() }));
 import { broadcast } from "../realtime/broadcast.ts";
+
+vi.mock("../audit.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../audit.ts")>();
+  return { ...original, audit: vi.fn() };
+});
+import { audit } from "../audit.ts";
 import toolsRoutes, { requireTool } from "./tools.ts";
 
 beforeAll(() => {
@@ -14,6 +20,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   vi.mocked(broadcast).mockClear();
+  vi.mocked(audit).mockClear();
 });
 
 function buildApp(db: Database.Database) {
@@ -130,6 +137,21 @@ describe("requireTool", () => {
     const res = await buildApp(db).inject({ method: "GET", url: "/guarded", headers: { cookie: cookieFor(sam, "cleaner") } });
     expect(res.statusCode).toBe(403);
     expect(res.json().error).toMatch(/access/i);
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({
+      actor: "sam", action: "GET /guarded", outcome: "refused", detail: "needs access to stocktake-delivery",
+    }));
+  });
+
+  it("fails closed: a failing access lookup ends 500 and never reaches the handler", async () => {
+    const db = createConnection(":memory:");
+    const sam = insertUser(db, "sam", "cleaner");
+    db.exec("DROP TABLE tool_access");
+    const reached = vi.fn(async () => ({ ok: true }));
+    const app = fastify();
+    app.get("/guarded", { preHandler: requireTool(db, "stocktake-delivery") }, reached);
+    const res = await app.inject({ method: "GET", url: "/guarded", headers: { cookie: cookieFor(sam, "cleaner") } });
+    expect(res.statusCode).toBe(500);
+    expect(reached).not.toHaveBeenCalled();
   });
 
   it("lets a grant holder and an admin through", async () => {
