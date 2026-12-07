@@ -114,6 +114,32 @@ const MIGRATIONS: readonly string[] = [
     UNIQUE (session_id, item_id)
   )`,
   `CREATE INDEX IF NOT EXISTS stock_counts_item_idx ON stock_counts(item_id)`,
+  `CREATE TABLE IF NOT EXISTS purchase_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reference TEXT NOT NULL UNIQUE,
+    supplier TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'requested', 'placed', 'received', 'cancelled')),
+    created_from_session_id INTEGER REFERENCES stocktake_sessions(id),
+    requested_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    requested_at TEXT,
+    slack_channel TEXT,
+    slack_message_ts TEXT,
+    placed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    placed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    UNIQUE (created_from_session_id, supplier)
+  )`,
+  `CREATE TABLE IF NOT EXISTS purchase_order_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+    item_id INTEGER NOT NULL REFERENCES stock_items(id),
+    item_name TEXT NOT NULL,
+    counted INTEGER NOT NULL CHECK (typeof(counted) = 'integer' AND counted >= 0),
+    requested INTEGER NOT NULL CHECK (typeof(requested) = 'integer' AND requested > 0),
+    ordered INTEGER NOT NULL DEFAULT 0 CHECK (typeof(ordered) = 'integer' AND ordered BETWEEN 0 AND 2147483647),
+    UNIQUE (order_id, item_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS purchase_order_lines_item_idx ON purchase_order_lines(item_id)`,
 ];
 
 /** Runs every CREATE TABLE/INDEX statement. Safe to call repeatedly. */

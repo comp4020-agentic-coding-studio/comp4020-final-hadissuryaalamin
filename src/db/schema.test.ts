@@ -44,6 +44,8 @@ describe("db schema", () => {
       "pending_proposals",
       "picks",
       "properties",
+      "purchase_order_lines",
+      "purchase_orders",
       "reviews",
       "slack_jobs",
       "stock_counts",

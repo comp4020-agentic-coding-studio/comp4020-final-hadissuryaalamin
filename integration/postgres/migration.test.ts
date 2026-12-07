@@ -35,6 +35,7 @@ import { MIN_RELEVANCE_LOGIT, RELEVANCE_ID } from "../../src/rag/relevance.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { createItem, listItems, updateItem } from "../../src/stock/catalogue.ts";
 import { finishSession, openSession, saveCount, startSession } from "../../src/stock/sessions.ts";
+import { buildRequestOrders, orderLines } from "../../src/stock/orders.ts";
 
 let owner: PostgresDatabase;
 let runtime: PostgresDatabase;
@@ -86,7 +87,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   for (const id of [1, 2, 3, 4]) await clearProposal(runtime, id);
-  await owner.query("TRUNCATE staycrew.slack_jobs, staycrew.doc_chunks, staycrew.stock_items, staycrew.stocktake_sessions, staycrew.stock_counts");
+  await owner.query("TRUNCATE staycrew.slack_jobs, staycrew.doc_chunks, staycrew.stock_items, staycrew.stocktake_sessions CASCADE");
   await owner.query(`TRUNCATE ${IMPORT_TABLES.map((table) => `staycrew.${table.name}`).join(", ")} RESTART IDENTITY CASCADE`);
   await importSqliteToPostgres({ source, manifest, target: owner });
 });
@@ -169,6 +170,18 @@ describe("PostgreSQL migration and read parity", () => {
 });
 
 describe("PostgreSQL stocktake", () => {
+  it("builds a single set of supplier drafts under concurrent requests", async () => {
+    const { session } = await startSession(runtime, { type: "stock", userId: 1 });
+    const item = await createItem(runtime, { name: "Foam", category: "Cleaning", par: 40 });
+    await createItem(runtime, { name: "No par", category: "Cleaning" });
+    await saveCount(runtime, session.id, item.id, 38);
+    await finishSession(runtime, session.id);
+    const [a, b] = await Promise.all([buildRequestOrders(runtime, session.id), buildRequestOrders(peer, session.id)]);
+    expect(a).toEqual(b);
+    expect(a).toEqual([expect.objectContaining({ status: "draft", supplier: "Unassigned" })]);
+    expect(await orderLines(peer, a[0]!.id)).toEqual([expect.objectContaining({ item_name: "Foam", requested: 2, counted: 38 })]);
+  });
+
   it("stores the catalogue par ceiling and can clear a Capital Linen par", async () => {
     const item = await createItem(runtime, { name: "Bath towel", category: "Capital Linen", par: 1_000_000, par_unit: "bundles" });
     expect(await listItems(runtime, { type: "capital_linen" })).toEqual([item]);
@@ -392,7 +405,7 @@ describe("database access boundaries and constraints", () => {
   });
   it("enables RLS on every table and gives non-backend readers no rows", async () => {
     const tables = (await owner.query("SELECT relrowsecurity FROM pg_class WHERE relnamespace = 'staycrew'::regnamespace AND relkind = 'r'")).rows;
-    expect(tables).toHaveLength(13);
+    expect(tables).toHaveLength(15);
     expect(tables.every((row) => row.relrowsecurity)).toBe(true);
     await owner.transaction(async (client) => {
       await client.query("GRANT USAGE ON SCHEMA staycrew TO staycrew_probe; GRANT SELECT ON staycrew.users TO staycrew_probe");
@@ -581,7 +594,7 @@ describe("durable state across PostgreSQL instances", () => {
     await jobs.cleanup();expect((await owner.query("SELECT * FROM staycrew.slack_jobs")).rows).toEqual([]);
   });
   it("keeps durable payload tables inaccessible to all Data API roles", async () => {
-    for (const role of ["anon","authenticated","service_role"]) for (const table of ["pending_proposals","slack_jobs","tool_access","stock_items","stocktake_sessions","stock_counts"]) {
+    for (const role of ["anon","authenticated","service_role"]) for (const table of ["pending_proposals","slack_jobs","tool_access","stock_items","stocktake_sessions","stock_counts","purchase_orders","purchase_order_lines"]) {
       await expect(owner.transaction(async (client) => {
         await client.query(`SET LOCAL ROLE ${role}`);await client.query(`SELECT * FROM staycrew.${table}`);
       })).rejects.toMatchObject({ code:"42501" });
