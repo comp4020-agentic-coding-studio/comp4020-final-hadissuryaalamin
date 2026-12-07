@@ -36,7 +36,7 @@
 | File | Responsibility |
 | --- | --- |
 | `src/tools/registry.ts` | The tool list (slug, name, description, status, icon, roles, entry) and `toolsFor(role, grants)` |
-| `src/tools/access.ts` | Read/write `tool_access`, `hasToolAccess(db, userId, slug)`, the `requireTool(slug)` guard |
+| `src/tools/access.ts` | Read/write `tool_access`, `hasToolAccess(db, userId, slug)`, the `requireTool(db, slug)` guard |
 | `src/api/tools.ts` | `GET /api/tools`, admin grant routes |
 | `src/stock/catalogue.ts` | Items: list, create, update, par and supplier |
 | `src/stock/sessions.ts` | Sessions and counts: start, upsert count, finish |
@@ -93,7 +93,7 @@ it("revoking a grant that does not exist is not an error", ...)
 
 **Interfaces:**
 - Consumes: Task 1's `toolsFor`, `grantsFor`, `grantTool`, `revokeTool`.
-- Produces: `GET /api/tools` → `{ tools: Tool[] }` for the signed-in role; `PUT /api/tools/:slug/access` (admin) body `{ user_id, granted }` → `{ granted: boolean }`; exported `requireTool(slug)` preHandler.
+- Produces: `GET /api/tools` → `{ tools: Tool[] }` for the signed-in role; `PUT /api/tools/:slug/access` (admin) body `{ user_id, granted }` → `{ granted: boolean }`; exported `requireTool(db, slug)` preHandler (the guard needs the database handle; a Fastify preHandler has no other route to it).
 
 - [ ] **Step 1: Write the failing tests** — `GET /api/tools` 401 with no session; a cleaner without the grant gets one tool; after `PUT`, two; `PUT` from a cleaner is 403 and leaves the grant unchanged.
 - [ ] **Step 2: Run them and watch them fail.**
@@ -130,7 +130,7 @@ it("revoking a grant that does not exist is not an error", ...)
 - Modify: `src/db/schema.ts`, `src/db/postgres.ts`, `src/db/postgres-repository.ts`, `src/build-app.ts`
 
 **Interfaces:**
-- Consumes: `requireTool("stocktake-delivery")` from Task 2.
+- Consumes: `requireTool(db, "stocktake-delivery")` from Task 2, on every route in this task.
 - Produces: `StockItem = { id: number; name: string; category: string; unit: string | null; par: number | null; par_unit: string | null; supplier: string | null; stocktake_type: "stock" | "capital_linen"; active: boolean }`; `listItems(db, filter?: { type?, category? })`; `createItem(db, input)`; `updateItem(db, id, patch)`. Routes `GET /api/stock/items`, `POST /api/stock/items` (admin), `PATCH /api/stock/items/:id` (admin).
 
 - [ ] **Step 1: Write the failing tests** — list filters by type and category; create rejects a blank name and a negative par; update can clear a par to null; `POST` from an SR Buddy who is not an admin is 403; `GET` from an account with no grant is 403.
