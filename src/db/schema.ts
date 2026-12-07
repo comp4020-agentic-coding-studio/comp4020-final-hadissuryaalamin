@@ -154,6 +154,11 @@ export function migrate(db: Database.Database): void {
     if (!columns.some((c) => c.name === "slack_user_id")) {
       db.exec("ALTER TABLE cleaners ADD COLUMN slack_user_id TEXT");
     }
+    const orderColumns = db.prepare("PRAGMA table_info(purchase_orders)").all() as { name: string }[];
+    if (!orderColumns.some((column) => column.name === "slack_attempt_id")) {
+      db.exec("ALTER TABLE purchase_orders ADD COLUMN slack_attempt_id TEXT");
+      db.exec("ALTER TABLE purchase_orders ADD COLUMN slack_attempt_at TEXT");
+    }
     // ALTER TABLE cannot add a UNIQUE column, so enforce it with an index.
     // NULLs are distinct in SQLite, so any number of unmapped cleaners is fine.
     db.exec(

@@ -4,7 +4,7 @@ import { requireRole } from "../auth/index.ts";
 import type { ApplicationDatabase } from "../db/postgres.ts";
 import { broadcast } from "../realtime/broadcast.ts";
 import { createItem, listItems, StockValidationError, updateItem, type ItemInput, type ItemPatch, type StocktakeType } from "../stock/catalogue.ts";
-import { openSession, saveCount, startSession, type SaveCountResult } from "../stock/sessions.ts";
+import { finishSessionAndRequest, openSession, saveCount, startSession, type SaveCountResult } from "../stock/sessions.ts";
 import { requireTool } from "./tools.ts";
 
 const TOOL = "stocktake-delivery";
@@ -101,6 +101,35 @@ export default async function stockRoutes(app: FastifyInstance, opts: { db: Appl
     const { type } = request.query;
     if (!isStocktakeType(type)) return reply.code(400).send({ error: TYPE_ERROR });
     return reply.send({ session: await openSession(db, type) ?? null });
+  });
+
+  app.post<{ Params: { id: string } }>("/api/stock/sessions/:id/finish", toolOnly, async (request, reply) => {
+    const action = "finish-stock-session";
+    const sessionId = Number(request.params.id);
+    if (!Number.isSafeInteger(sessionId) || sessionId <= 0) {
+      const error = "That is not a valid stocktake session number.";
+      await log(request, action, "refused", error);
+      return reply.code(400).send({ error });
+    }
+    const result = await finishSessionAndRequest(db, sessionId, request.session!.user_id);
+    if (!result) {
+      const error = "That stocktake session does not exist.";
+      await log(request, action, "refused", `session #${sessionId}: ${error}`);
+      return reply.code(404).send({ error });
+    }
+    if (result.newlyFinished) {
+      await log(request, action, "ok", `session #${sessionId}, ${result.orders.length} order(s)`);
+      for (const sent of result.requests) {
+        await log(request, "send-stock-request", sent.ok ? "ok" : "refused", `order #${sent.orderId}`);
+      }
+      broadcast({ type: "stock-session" });
+      if (result.orders.length) broadcast({ type: "stock-order" });
+    }
+    const message = !result.newlyFinished ? "This stocktake was already finished."
+      : !result.orders.length ? "Stocktake finished. Nothing is below par."
+        : result.requests.some((sent) => !sent.ok) ? "Stocktake finished. Unsent requests are saved as drafts in Orders."
+          : "Stocktake finished. Requests sent to Slack.";
+    return reply.send({ ...result, message });
   });
 
   app.put<{ Params: { id: string }; Body: { item_id?: unknown; quantity?: unknown } }>(

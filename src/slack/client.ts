@@ -9,7 +9,19 @@ const POST_MESSAGE_URL = "https://slack.com/api/chat.postMessage";
 
 export async function postThreadReply(channel: string, threadTs: string, text: string): Promise<void> {
   if (process.env.SLACK_TEST_STUB === "1") return;
+  await sendMessage({ channel, thread_ts: threadTs, text });
+}
 
+export async function postMessage(channel: string, text: string): Promise<string> {
+  if (process.env.SLACK_TEST_STUB === "1") return `${Math.floor(Date.now() / 1000)}.${String(++stubSequence).padStart(6, "0")}`;
+  const result = await sendMessage({ channel, text, mrkdwn: false, unfurl_links: false, unfurl_media: false });
+  if (!result.ts) throw new Error("Slack did not return a message timestamp.");
+  return result.ts;
+}
+
+let stubSequence = 0;
+
+async function sendMessage(message: { channel: string; text: string; thread_ts?: string; mrkdwn?: boolean; unfurl_links?: boolean; unfurl_media?: boolean }) {
   const response = await fetch(POST_MESSAGE_URL, {
     method: "POST",
     signal: AbortSignal.timeout(10_000),
@@ -17,11 +29,12 @@ export async function postThreadReply(channel: string, threadTs: string, text: s
       Authorization: `Bearer ${process.env.SLACK_BOT_TOKEN}`,
       "Content-Type": "application/json; charset=utf-8",
     },
-    body: JSON.stringify({ channel, thread_ts: threadTs, text }),
+    body: JSON.stringify(message),
   });
 
-  const result = (await response.json()) as { ok?: boolean; error?: string };
+  const result = (await response.json()) as { ok?: boolean; error?: string; ts?: string };
   if (!response.ok || !result.ok) {
     throw new Error(`slack chat.postMessage failed: ${result.error ?? "unknown_error"}`);
   }
+  return result;
 }

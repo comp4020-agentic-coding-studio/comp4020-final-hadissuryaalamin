@@ -10,6 +10,7 @@ import assistantRoutes from "./api/assistant.ts";
 import cleanerRoutes from "./api/cleaner.ts";
 import slackRoutes from "./api/slack.ts";
 import stockRoutes from "./api/stock.ts";
+import orderRoutes from "./api/orders.ts";
 import toolsRoutes from "./api/tools.ts";
 import type { ManagedTelemetry } from "./assistant/telemetry.ts";
 import { actorLabel, audit } from "./audit.ts";
@@ -168,6 +169,7 @@ ${body}
   app.register(cleanerRoutes, { db });
   app.register(toolsRoutes, { db });
   app.register(stockRoutes, { db });
+  app.register(orderRoutes, { db });
   app.register(assistantRoutes, { db, telemetry: opts.telemetry });
   app.register(slackRoutes, { db, deps: opts.telemetry ? { telemetry: opts.telemetry } : undefined });
   if (opts.telemetry) app.addHook("onClose", async () => {

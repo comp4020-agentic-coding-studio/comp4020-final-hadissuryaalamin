@@ -1,6 +1,8 @@
 import { PostgresDatabase, type ApplicationDatabase } from "../db/postgres.ts";
 import { PostgresRepository } from "../db/postgres-repository.ts";
 import type { StocktakeType } from "./catalogue.ts";
+import { stageRequestOrders } from "./orders.ts";
+import { sendRequest } from "./slack-request.ts";
 
 export interface StocktakeSession {
   id: number;
@@ -75,4 +77,15 @@ export async function finishSession(db: ApplicationDatabase, sessionId: number):
       finished_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND status = 'open' RETURNING *`).get(sessionId);
     return (finished ?? db.prepare("SELECT * FROM stocktake_sessions WHERE id = ?").get(sessionId)) as StocktakeSession | undefined;
   }).immediate();
+}
+
+export async function finishSessionAndRequest(db: ApplicationDatabase, sessionId: number, userId: number) {
+  const staged = await stageRequestOrders(db, sessionId, true);
+  if (!staged) return undefined;
+  const requests = [];
+  for (const order of staged.newlyFinished ? staged.orders : []) {
+    requests.push({ orderId: order.id, ...await sendRequest(db, order.id, userId) });
+  }
+  const sent = new Map(requests.flatMap((request) => request.ok ? [[request.orderId, request.order] as const] : []));
+  return { ...staged, requests, orders: staged.orders.map((order) => sent.get(order.id) ?? order) };
 }

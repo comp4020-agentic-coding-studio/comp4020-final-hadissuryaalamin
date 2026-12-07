@@ -96,6 +96,7 @@ describe("stock session routes", () => {
     { method: "POST", url: "/api/stock/sessions" },
     { method: "GET", url: "/api/stock/sessions/current?type=stock" },
     { method: "PUT", url: "/api/stock/sessions/1/counts" },
+    { method: "POST", url: "/api/stock/sessions/1/finish" },
   ] as const)("protects $method $url", async (route) => {
     const { app, outsider } = world();
     expect((await app.inject(route)).statusCode).toBe(401);
