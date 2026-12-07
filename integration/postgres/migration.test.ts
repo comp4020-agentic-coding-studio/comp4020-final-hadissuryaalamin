@@ -33,6 +33,8 @@ import { RETRIEVAL_CASES, SOP_DOCUMENTS } from "../../evals/stage1/cases.ts";
 import { CALIBRATION_CONTROLS, INDONESIAN_RETRIEVAL_CASES } from "../../evals/stage1/multilingual.ts";
 import { MIN_RELEVANCE_LOGIT, RELEVANCE_ID } from "../../src/rag/relevance.ts";
 import { createHash, randomUUID } from "node:crypto";
+import { createItem, listItems, updateItem } from "../../src/stock/catalogue.ts";
+import { finishSession, openSession, saveCount, startSession } from "../../src/stock/sessions.ts";
 
 let owner: PostgresDatabase;
 let runtime: PostgresDatabase;
@@ -84,7 +86,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   for (const id of [1, 2, 3, 4]) await clearProposal(runtime, id);
-  await owner.query("TRUNCATE staycrew.slack_jobs, staycrew.doc_chunks");
+  await owner.query("TRUNCATE staycrew.slack_jobs, staycrew.doc_chunks, staycrew.stock_items, staycrew.stocktake_sessions, staycrew.stock_counts");
   await owner.query(`TRUNCATE ${IMPORT_TABLES.map((table) => `staycrew.${table.name}`).join(", ")} RESTART IDENTITY CASCADE`);
   await importSqliteToPostgres({ source, manifest, target: owner });
 });
@@ -163,6 +165,40 @@ describe("PostgreSQL migration and read parity", () => {
     await importSqliteToPostgres({ source: backup.output, manifest: backup.manifestPath, target: owner });
     expect((await repo.createCleaner("first", password)).user_id).toBe(1);
     expect(await repo.getReviewsSummary()).toEqual({ period: null, total_reviews: 0, cleaners_reviewed: 0, average_stars: null });
+  });
+});
+
+describe("PostgreSQL stocktake", () => {
+  it("stores the catalogue par ceiling and can clear a Capital Linen par", async () => {
+    const item = await createItem(runtime, { name: "Bath towel", category: "Capital Linen", par: 1_000_000, par_unit: "bundles" });
+    expect(await listItems(runtime, { type: "capital_linen" })).toEqual([item]);
+    await expect(runtime.query("UPDATE staycrew.stock_items SET par = 1000001 WHERE id = $1", [item.id])).rejects.toMatchObject({ code: "23514" });
+    expect(await updateItem(runtime, item.id, { par: null })).toMatchObject({ par: null, par_unit: "bundles" });
+  });
+
+  it("returns the winning session under concurrent starts and serializes corrections with finishing", async () => {
+    const starts = await Promise.all([
+      startSession(runtime, { type: "stock", userId: 1 }),
+      startSession(peer, { type: "stock", userId: 2 }),
+    ]);
+    expect(starts.filter(({ ok }) => ok)).toHaveLength(1);
+    const session = starts[0].session;
+    expect(starts[1].session).toEqual(session);
+    expect(await startSession(peer, { type: "capital_linen", userId: 2 })).toMatchObject({ ok: true });
+
+    const item = await createItem(runtime, { name: "Foam handwash", category: "Consumables" });
+    expect(await saveCount(runtime, session.id, item.id, 3)).toMatchObject({ ok: true });
+    expect((await openSession(peer, "stock"))?.counts).toEqual([expect.objectContaining({ item_id: item.id, quantity: 3 })]);
+    const [finish, correction] = await Promise.all([
+      finishSession(runtime, session.id),
+      saveCount(peer, session.id, item.id, 5),
+    ]);
+    expect(finish).toMatchObject({ status: "finished" });
+    if (!correction.ok) expect(correction.reason).toBe("finished");
+    expect((await runtime.query("SELECT quantity FROM staycrew.stock_counts WHERE session_id = $1", [session.id])).rows)
+      .toEqual([{ quantity: correction.ok ? 5 : 3 }]);
+    expect(await saveCount(peer, session.id, item.id, 6)).toEqual({ ok: false, reason: "finished" });
+    expect(await openSession(runtime, "stock")).toBeUndefined();
   });
 });
 
@@ -356,7 +392,7 @@ describe("database access boundaries and constraints", () => {
   });
   it("enables RLS on every table and gives non-backend readers no rows", async () => {
     const tables = (await owner.query("SELECT relrowsecurity FROM pg_class WHERE relnamespace = 'staycrew'::regnamespace AND relkind = 'r'")).rows;
-    expect(tables).toHaveLength(11);
+    expect(tables).toHaveLength(13);
     expect(tables.every((row) => row.relrowsecurity)).toBe(true);
     await owner.transaction(async (client) => {
       await client.query("GRANT USAGE ON SCHEMA staycrew TO staycrew_probe; GRANT SELECT ON staycrew.users TO staycrew_probe");
@@ -545,7 +581,7 @@ describe("durable state across PostgreSQL instances", () => {
     await jobs.cleanup();expect((await owner.query("SELECT * FROM staycrew.slack_jobs")).rows).toEqual([]);
   });
   it("keeps durable payload tables inaccessible to all Data API roles", async () => {
-    for (const role of ["anon","authenticated","service_role"]) for (const table of ["pending_proposals","slack_jobs","tool_access","stock_items"]) {
+    for (const role of ["anon","authenticated","service_role"]) for (const table of ["pending_proposals","slack_jobs","tool_access","stock_items","stocktake_sessions","stock_counts"]) {
       await expect(owner.transaction(async (client) => {
         await client.query(`SET LOCAL ROLE ${role}`);await client.query(`SELECT * FROM staycrew.${table}`);
       })).rejects.toMatchObject({ code:"42501" });

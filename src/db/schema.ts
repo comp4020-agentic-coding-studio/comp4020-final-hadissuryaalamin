@@ -87,6 +87,33 @@ const MIGRATIONS: readonly string[] = [
     active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
   )`,
   `CREATE INDEX IF NOT EXISTS stock_items_type_category_idx ON stock_items(stocktake_type, category)`,
+  // SQLite's INTEGER affinity accepts fractions, and an existing catalogue can still have REAL affinity.
+  `CREATE TRIGGER IF NOT EXISTS stock_items_par_insert BEFORE INSERT ON stock_items
+    WHEN NEW.par NOT BETWEEN 0 AND 1000000 OR NEW.par != CAST(NEW.par AS INTEGER)
+    BEGIN SELECT RAISE(ABORT, 'Par must be a whole number from 0 to 1000000.'); END`,
+  `CREATE TRIGGER IF NOT EXISTS stock_items_par_update BEFORE UPDATE OF par ON stock_items
+    WHEN NEW.par NOT BETWEEN 0 AND 1000000 OR NEW.par != CAST(NEW.par AS INTEGER)
+    BEGIN SELECT RAISE(ABORT, 'Par must be a whole number from 0 to 1000000.'); END`,
+  `CREATE TABLE IF NOT EXISTS stocktake_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL CHECK (type IN ('stock', 'capital_linen')),
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'finished')),
+    counted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    finished_at TEXT,
+    CHECK ((status = 'open') = (finished_at IS NULL))
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS stocktake_sessions_open_type_idx ON stocktake_sessions(type) WHERE status = 'open'`,
+  `CREATE INDEX IF NOT EXISTS stocktake_sessions_counter_idx ON stocktake_sessions(counted_by)`,
+  `CREATE TABLE IF NOT EXISTS stock_counts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL REFERENCES stocktake_sessions(id),
+    item_id INTEGER NOT NULL REFERENCES stock_items(id),
+    quantity INTEGER NOT NULL CHECK (typeof(quantity) = 'integer' AND quantity BETWEEN 0 AND 2147483647),
+    counted_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    UNIQUE (session_id, item_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS stock_counts_item_idx ON stock_counts(item_id)`,
 ];
 
 /** Runs every CREATE TABLE/INDEX statement. Safe to call repeatedly. */

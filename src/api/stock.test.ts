@@ -75,12 +75,72 @@ describe("GET /api/stock/items", () => {
     expect(res.statusCode).toBe(400);
   });
 
+  it("400s repeated category filters with a message", async () => {
+    const { app, admin } = world();
+    const res = await app.inject({ url: "/api/stock/items?category=Cleaning&category=Consumables", headers: cookieFor(admin, "admin") });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toMatch(/category/i);
+  });
+
   it("shows retired items only to someone who asks for them", async () => {
     const { app, admin } = world();
     const made = await app.inject({ method: "POST", url: "/api/stock/items", headers: cookieFor(admin, "admin"), payload: { name: "Old mop", category: "Cleaning" } });
     await app.inject({ method: "PATCH", url: `/api/stock/items/${made.json().id}`, headers: cookieFor(admin, "admin"), payload: { active: false } });
     expect((await app.inject({ method: "GET", url: "/api/stock/items", headers: cookieFor(admin, "admin") })).json().items).toEqual([]);
     expect((await app.inject({ method: "GET", url: "/api/stock/items?include_inactive=true", headers: cookieFor(admin, "admin") })).json().items).toHaveLength(1);
+  });
+});
+
+describe("stock session routes", () => {
+  it.each([
+    { method: "POST", url: "/api/stock/sessions" },
+    { method: "GET", url: "/api/stock/sessions/current?type=stock" },
+    { method: "PUT", url: "/api/stock/sessions/1/counts" },
+  ] as const)("protects $method $url", async (route) => {
+    const { app, outsider } = world();
+    expect((await app.inject(route)).statusCode).toBe(401);
+    expect((await app.inject({ ...route, headers: cookieFor(outsider, "cleaner") })).statusCode).toBe(403);
+  });
+
+  it("uses the signed-in counter, names a conflicting session and returns corrected counts", async () => {
+    const { app, db, admin, buddy, granted } = world();
+    await granted;
+    const itemId = db.prepare("INSERT INTO stock_items (name, category, stocktake_type) VALUES ('Handwash', 'Cleaning', 'stock')").run().lastInsertRowid;
+    const headers = cookieFor(buddy, "cleaner");
+    const start = { method: "POST", url: "/api/stock/sessions", headers, payload: { type: "stock", counted_by: admin, name: "Someone else" } } as const;
+    const opened = await app.inject(start);
+    expect(opened.statusCode).toBe(201);
+    const session = opened.json().session;
+    expect(session).toMatchObject({ counted_by: buddy, type: "stock", status: "open" });
+    expect(session).not.toHaveProperty("name");
+    const conflict = await app.inject(start);
+    expect(conflict.statusCode).toBe(409);
+    expect(conflict.json()).toMatchObject({ error: expect.stringContaining(`#${session.id}`), session: { id: session.id } });
+
+    for (const quantity of [3, 0]) {
+      const saved = await app.inject({ method: "PUT", url: `/api/stock/sessions/${session.id}/counts`, headers, payload: { item_id: itemId, quantity } });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json().count).toMatchObject({ quantity });
+    }
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "save-stock-count", outcome: "ok" }));
+    expect(vi.mocked(broadcast).mock.calls.filter(([event]) => event.type === "stock-count")).toHaveLength(2);
+    const current = await app.inject({ url: "/api/stock/sessions/current?type=stock", headers });
+    expect(current.json().session.counts).toEqual([expect.objectContaining({ item_id: itemId, quantity: 0 })]);
+    expect((await app.inject({ url: "/api/stock/sessions/current?type=capital_linen", headers })).json()).toEqual({ session: null });
+  });
+
+  it("rejects an invalid count and a mismatched item without broadcasting a save", async () => {
+    const { app, db, admin } = world();
+    const headers = cookieFor(admin, "admin");
+    const itemId = db.prepare("INSERT INTO stock_items (name, category, stocktake_type) VALUES ('Towel', 'Capital Linen', 'capital_linen')").run().lastInsertRowid;
+    const opened = await app.inject({ method: "POST", url: "/api/stock/sessions", headers, payload: { type: "stock" } });
+    const url = `/api/stock/sessions/${opened.json().session.id}/counts`;
+    for (const quantity of [-1, 1.5, "2", 2_147_483_648, 2]) {
+      const res = await app.inject({ method: "PUT", url, headers, payload: { item_id: itemId, quantity } });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toBeTruthy();
+    }
+    expect(broadcast).not.toHaveBeenCalledWith(expect.objectContaining({ type: "stock-count" }));
   });
 });
 
