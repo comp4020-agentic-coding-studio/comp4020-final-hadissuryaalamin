@@ -50,6 +50,7 @@ describe("db schema", () => {
       "purchase_orders",
       "reviews",
       "slack_jobs",
+      "soiled_linen_reports",
       "stock_counts",
       "stock_items",
       "stocktake_sessions",

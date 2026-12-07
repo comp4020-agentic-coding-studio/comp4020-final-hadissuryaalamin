@@ -157,6 +157,17 @@ const MIGRATIONS: readonly string[] = [
     UNIQUE (delivery_id, order_line_id)
   )`,
   `CREATE INDEX IF NOT EXISTS delivery_lines_order_line_idx ON delivery_lines(order_line_id)`,
+  `CREATE TABLE IF NOT EXISTS soiled_linen_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reported_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    arrival_date TEXT NOT NULL CHECK (length(arrival_date) = 10 AND date(arrival_date, '+0 days') IS arrival_date),
+    sheet_type TEXT NOT NULL CHECK (sheet_type IN ('plain', 'top', 'single-fitted', 'single-top')),
+    pieces INTEGER NOT NULL CHECK (typeof(pieces) = 'integer' AND pieces BETWEEN 1 AND 2147483647),
+    delivery_reference TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  )`,
+  `CREATE INDEX IF NOT EXISTS soiled_linen_reports_reporter_idx ON soiled_linen_reports(reported_by)`,
 ];
 
 /** Runs every CREATE TABLE/INDEX statement. Safe to call repeatedly. */

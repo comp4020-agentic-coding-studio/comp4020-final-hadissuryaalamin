@@ -23,6 +23,21 @@ async function world() {
   return { app, db, headers };
 }
 
+it("lets a granted SR Buddy file and list soiled linen reports using their signed-in identity", async () => {
+  const { app, db, headers } = await world();
+  const route = { method: "POST", url: "/api/soiled-linen", payload: { arrival_date: "2026-12-08", sheet_type: "top", pieces: 2, reported_by: 1 } } as const;
+  expect((await app.inject(route)).statusCode).toBe(401);
+  expect((await app.inject({ ...route, headers: headers(3) })).statusCode).toBe(403);
+  expect((await app.inject({ url: route.url, headers: headers(3) })).statusCode).toBe(403);
+  expect((await app.inject({ ...route, headers: headers(2), payload: { ...route.payload, pieces: 0 } })).statusCode).toBe(400);
+  const filed = await app.inject({ ...route, headers: headers(2) });
+  expect(filed.statusCode).toBe(201);
+  expect(filed.json().report).toMatchObject({ reported_by: 2, pieces: 2 });
+  expect((await app.inject({ url: route.url, headers: headers(2) })).json()).toEqual({ reports: [filed.json().report] });
+  await app.close();
+  db.close();
+});
+
 it("returns a draft when Slack is unavailable and allows a granted user to resend", async () => {
   const { app, db, headers } = await world();
   vi.stubEnv("SLACK_CHANNEL_ID", "");

@@ -10,7 +10,7 @@ export type ApplicationDatabase = Sqlite.Database | PostgresDatabase;
  * Values remain driver parameters; quoted text/comments are never rewritten. */
 export function compileApplicationSql(sql: string): string {
   let parameter = 0;
-  return sql.replace(/('(?:''|[^'])*'|"(?:""|[^"])*"|--[^\n]*|\/\*[\s\S]*?\*\/)|\b(FROM|JOIN|INTO|UPDATE)\s+(users|cleaners|reviews|properties|picks|assistant_usage|tool_access|stock_items|stocktake_sessions|stock_counts|purchase_orders|purchase_order_lines|deliveries|delivery_lines)\b|\?/gi,
+  return sql.replace(/('(?:''|[^'])*'|"(?:""|[^"])*"|--[^\n]*|\/\*[\s\S]*?\*\/)|\b(FROM|JOIN|INTO|UPDATE)\s+(users|cleaners|reviews|properties|picks|assistant_usage|tool_access|stock_items|stocktake_sessions|stock_counts|purchase_orders|purchase_order_lines|deliveries|delivery_lines|soiled_linen_reports)\b|\?/gi,
     (token, quoted: string | undefined, operation: string | undefined, table: string | undefined) => {
       if (quoted) return token;
       if (operation && table) return `${operation} staycrew.${table.toLowerCase()}`;

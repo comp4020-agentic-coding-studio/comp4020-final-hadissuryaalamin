@@ -6,6 +6,7 @@ import { broadcast } from "../realtime/broadcast.ts";
 import { listOrdersWithTotals, orderWithTotals, recordDelivery, type DeliveryLineInput } from "../stock/deliveries.ts";
 import { editOrder, isOrderLineQuantity, ORDER_STATUSES, type OrderedQuantity } from "../stock/orders.ts";
 import { cancelRequest, RECOUNT_REPLY, sendRequest } from "../stock/slack-request.ts";
+import { fileReport, LinenReportError, listReports } from "../stock/soiled-linen.ts";
 import { requireTool } from "./tools.ts";
 
 const REQUEST_ERROR_STATUS = { "not-found": 404, "wrong-status": 409, busy: 409, slack: 502 };
@@ -41,6 +42,24 @@ export default async function orderRoutes(app: FastifyInstance, { db }: { db: Ap
     if (request.query.status !== undefined && !status) return reply.code(400).send({ error: "Choose a valid order status." });
     return reply.send({ orders: await listOrdersWithTotals(db, status) });
   });
+
+  app.get("/api/soiled-linen", toolOnly, async (_request, reply) => reply.send({ reports: await listReports(db) }));
+
+  app.post<{ Body: { arrival_date?: unknown; sheet_type?: unknown; pieces?: unknown; delivery_reference?: unknown; notes?: unknown } }>(
+    "/api/soiled-linen", toolOnly, async (request, reply) => {
+      const action = "file-soiled-linen-report";
+      const { arrival_date, sheet_type, pieces, delivery_reference, notes } = request.body ?? {};
+      try {
+        const report = await fileReport(db, { reportedBy: request.session!.user_id, arrivalDate: arrival_date, sheetType: sheet_type, pieces,
+          deliveryReference: delivery_reference, notes });
+        await log(request, action, "ok", `report #${report.id}, ${report.pieces} ${report.sheet_type} sheet(s)`);
+        broadcast({ type: "soiled-linen" });
+        return reply.code(201).send({ report });
+      } catch (error) {
+        if (!(error instanceof LinenReportError)) throw error;
+        return refuse(request, reply, action, 400, error.message);
+      }
+    });
 
   app.post<{ Params: { id: string } }>("/api/orders/:id/request", toolOnly, async (request, reply) => {
     const id = Number(request.params.id);

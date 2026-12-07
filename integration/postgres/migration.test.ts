@@ -37,6 +37,7 @@ import { createItem, listItems, updateItem } from "../../src/stock/catalogue.ts"
 import { finishSession, finishSessionAndRequest, openSession, saveCount, startSession } from "../../src/stock/sessions.ts";
 import { buildRequestOrders, editOrder, orderLines } from "../../src/stock/orders.ts";
 import { orderWithTotals, recordDelivery } from "../../src/stock/deliveries.ts";
+import { fileReport, listReports } from "../../src/stock/soiled-linen.ts";
 
 let owner: PostgresDatabase;
 let runtime: PostgresDatabase;
@@ -171,6 +172,11 @@ describe("PostgreSQL migration and read parity", () => {
 });
 
 describe("PostgreSQL stocktake", () => {
+  it("round-trips a standalone soiled-linen report across pools", async () => {
+    const result = await fileReport(runtime, { reportedBy: 2, arrivalDate: "2026-12-08", sheetType: "single-fitted", pieces: 4, notes: "Marked on arrival" });
+    expect(result).toMatchObject({ arrival_date: "2026-12-08", reported_by: 2, pieces: 4, delivery_reference: null });
+    expect(await listReports(peer)).toEqual([result]);
+  });
   it("sends once when finishing concurrently, then refuses concurrent over-receiving", async () => {
     vi.stubEnv("SLACK_TEST_STUB", "1");
     vi.stubEnv("SLACK_CHANNEL_ID", "CSTOCKTEST");
@@ -430,7 +436,7 @@ describe("database access boundaries and constraints", () => {
   });
   it("enables RLS on every table and gives non-backend readers no rows", async () => {
     const tables = (await owner.query("SELECT relrowsecurity FROM pg_class WHERE relnamespace = 'staycrew'::regnamespace AND relkind = 'r'")).rows;
-    expect(tables).toHaveLength(17);
+    expect(tables).toHaveLength(18);
     expect(tables.every((row) => row.relrowsecurity)).toBe(true);
     await owner.transaction(async (client) => {
       await client.query("GRANT USAGE ON SCHEMA staycrew TO staycrew_probe; GRANT SELECT ON staycrew.users TO staycrew_probe");
@@ -619,7 +625,7 @@ describe("durable state across PostgreSQL instances", () => {
     await jobs.cleanup();expect((await owner.query("SELECT * FROM staycrew.slack_jobs")).rows).toEqual([]);
   });
   it("keeps durable payload tables inaccessible to all Data API roles", async () => {
-    for (const role of ["anon","authenticated","service_role"]) for (const table of ["pending_proposals","slack_jobs","tool_access","stock_items","stocktake_sessions","stock_counts","purchase_orders","purchase_order_lines","deliveries","delivery_lines"]) {
+    for (const role of ["anon","authenticated","service_role"]) for (const table of ["pending_proposals","slack_jobs","tool_access","stock_items","stocktake_sessions","stock_counts","purchase_orders","purchase_order_lines","deliveries","delivery_lines","soiled_linen_reports"]) {
       await expect(owner.transaction(async (client) => {
         await client.query(`SET LOCAL ROLE ${role}`);await client.query(`SELECT * FROM staycrew.${table}`);
       })).rejects.toMatchObject({ code:"42501" });
