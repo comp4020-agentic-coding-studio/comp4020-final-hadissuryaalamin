@@ -142,6 +142,24 @@ export class PostgresRepository {
       min(created_at) AS since FROM staycrew.assistant_usage`)).rows[0];
   }
 
+  async hasToolAccess(userId: number, slug: string): Promise<boolean> {
+    return (await this.db.query("SELECT 1 FROM staycrew.tool_access WHERE user_id = $1 AND tool_slug = $2", [userId, slug])).rows.length > 0;
+  }
+
+  async grantTool(userId: number, slug: string, toolRole: string): Promise<void> {
+    await this.db.query(`INSERT INTO staycrew.tool_access (user_id, tool_slug, tool_role) VALUES ($1, $2, $3)
+      ON CONFLICT (user_id, tool_slug) DO UPDATE SET tool_role = EXCLUDED.tool_role`, [userId, slug, toolRole]);
+  }
+
+  async revokeTool(userId: number, slug: string): Promise<void> {
+    await this.db.query("DELETE FROM staycrew.tool_access WHERE user_id = $1 AND tool_slug = $2", [userId, slug]);
+  }
+
+  async grantsFor(userId: number): Promise<string[]> {
+    return (await this.db.query<{ tool_slug: string }>(
+      "SELECT tool_slug FROM staycrew.tool_access WHERE user_id = $1 ORDER BY tool_slug", [userId])).rows.map((row) => row.tool_slug);
+  }
+
   async findSlackCleaner(slackUserId: string): Promise<CleanerRow | undefined> {
     return (await this.db.query<CleanerRow>("SELECT * FROM staycrew.cleaners WHERE slack_user_id = $1", [slackUserId])).rows[0];
   }

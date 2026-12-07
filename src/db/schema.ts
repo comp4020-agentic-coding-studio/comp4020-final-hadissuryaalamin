@@ -12,6 +12,7 @@ import type Database from "better-sqlite3";
 // - properties: id, name, address
 // - picks: id, cleaner_id (FK), property_id (FK, unique), slot (1-5, unique per cleaner_id)
 // - assistant_usage: id, user_id (FK -> users.id), input_tokens, output_tokens, created_at
+// - tool_access: per-user grant to one hub tool (src/tools/); separate from users.role on purpose
 const MIGRATIONS: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -65,6 +66,14 @@ const MIGRATIONS: readonly string[] = [
   `CREATE INDEX IF NOT EXISTS slack_jobs_ready_idx ON slack_jobs(available_at) WHERE status IN ('pending','processing')`,
   `CREATE INDEX IF NOT EXISTS slack_jobs_expiry_idx ON slack_jobs(expires_at)`,
   `CREATE INDEX IF NOT EXISTS slack_jobs_actor_idx ON slack_jobs(actor_key,created_at,event_id) WHERE status IN ('pending','processing')`,
+  `CREATE TABLE IF NOT EXISTS tool_access (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    tool_slug TEXT NOT NULL,
+    tool_role TEXT NOT NULL,
+    granted_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    UNIQUE (user_id, tool_slug)
+  )`,
 ];
 
 /** Runs every CREATE TABLE/INDEX statement. Safe to call repeatedly. */
