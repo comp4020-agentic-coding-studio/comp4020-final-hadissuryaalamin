@@ -38,6 +38,7 @@ import { finishSession, finishSessionAndRequest, openSession, saveCount, startSe
 import { buildRequestOrders, editOrder, orderLines } from "../../src/stock/orders.ts";
 import { orderWithTotals, recordDelivery } from "../../src/stock/deliveries.ts";
 import { fileReport, listReports } from "../../src/stock/soiled-linen.ts";
+import { importItems, parseItems } from "../../src/stock/import.ts";
 
 let owner: PostgresDatabase;
 let runtime: PostgresDatabase;
@@ -172,6 +173,12 @@ describe("PostgreSQL migration and read parity", () => {
 });
 
 describe("PostgreSQL stocktake", () => {
+  it("imports each catalogue key once even when two pools import concurrently", async () => {
+    const parsed = parseItems("name\tcategory\tpar\thas_photo\nSheet\tCapital Linen\t100 bundles\tyes\n", "name\tsupplier\tunit\nSheet\tLocal\t1 bundle\n");
+    const results = await Promise.all([importItems(runtime, parsed), importItems(peer, parsed)]);
+    expect(results.map((result) => result.created).sort()).toEqual([0, 1]);
+    expect(await listItems(runtime)).toEqual([expect.objectContaining({ par: 100, par_unit: "bundles", supplier: "Local" })]);
+  });
   it("round-trips a standalone soiled-linen report across pools", async () => {
     const result = await fileReport(runtime, { reportedBy: 2, arrivalDate: "2026-12-08", sheetType: "single-fitted", pieces: 4, notes: "Marked on arrival" });
     expect(result).toMatchObject({ arrival_date: "2026-12-08", reported_by: 2, pieces: 4, delivery_reference: null });

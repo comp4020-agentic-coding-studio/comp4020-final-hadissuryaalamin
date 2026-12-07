@@ -21,6 +21,7 @@
     "db:rehearse": "node scripts/rehearse-postgres-import.ts",
     "test": "vitest run",
     "test:unit": "vitest run --config vitest.unit.config.ts",
+    "stock:import": "node scripts/import-stock-items.ts",
     "start": "node src/server.ts"
   },
   "devDependencies": {

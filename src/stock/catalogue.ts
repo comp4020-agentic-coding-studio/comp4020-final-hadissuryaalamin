@@ -75,7 +75,7 @@ function parValue(value: unknown): number | null {
 }
 
 /** Checks a whole item and derives its type. Used for create and, after merging, for update. */
-function toRecord(input: ItemInput): ItemRecord {
+export function toRecord(input: ItemInput): ItemRecord {
   const category = requiredText(input.category, "Category");
   const stocktake_type = typeForCategory(category);
   const par_unit = optionalText(input.par_unit, "Par unit");
