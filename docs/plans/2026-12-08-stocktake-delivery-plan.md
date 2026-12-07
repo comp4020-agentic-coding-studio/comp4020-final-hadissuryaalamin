@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Every new table goes in **both** backends: the idempotent `MIGRATIONS` list in `src/db/schema.ts` and the PostgreSQL path in `src/db/postgres.ts` / `src/db/postgres-repository.ts`. `pnpm check` and `pnpm check:postgres` must both pass.
+- Every new table goes in **both** backends: the idempotent `MIGRATIONS` list in `src/db/schema.ts` (SQLite), **a new dated file in `supabase/migrations/*.sql`** (PostgreSQL — this is where the hosted schema lives, not `src/db/postgres.ts`), and the matching methods on `PostgresRepository` in `src/db/postgres-repository.ts`. The new table must also be revoked from the Supabase Data API roles (`anon`, `authenticated`, `service_role`) the way the existing migrations do, and added to the expected-table list in `src/db/schema.test.ts`. `pnpm check` and `pnpm check:postgres` must both pass.
 - SQLite cannot `ADD COLUMN IF NOT EXISTS`; follow the existing `PRAGMA table_info` pattern for any column added to an existing table.
 - Account roles stay `admin` and `cleaner`. Tool permission is `tool_access(user_id, tool_slug, tool_role)`; for this tool `tool_role` is `sr_buddy`.
 - Every write calls `audit({ actor, role, via: "web", action, outcome, detail })` from `src/audit.ts` (stdout JSON line, not a table) and broadcasts with `broadcast({ type, payload })` from `src/realtime/broadcast.ts`.
