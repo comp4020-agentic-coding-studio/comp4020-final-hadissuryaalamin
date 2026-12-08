@@ -63,8 +63,15 @@ beforeAll(async () => {
   owner = new PostgresDatabase(url);
   await owner.query("CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS; CREATE ROLE staycrew_probe NOLOGIN");
   for (const file of readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql")).sort()) {
+    if (file === "20261208090000_tool_access.sql") {
+      // Give the API roles default grants so this fixture exercises the migrations' revokes.
+      await owner.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA staycrew GRANT ALL ON TABLES TO anon, authenticated, service_role;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA staycrew GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;`);
+    }
     await owner.transaction(async (client) => { await client.query(readFileSync(join("supabase/migrations", file), "utf8")); });
   }
+  await owner.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA staycrew REVOKE ALL ON TABLES FROM anon, authenticated, service_role;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA staycrew REVOKE ALL ON SEQUENCES FROM anon, authenticated, service_role;`);
   const runtimePassword = randomBytes(24).toString("hex");
   await owner.query(`CREATE ROLE staycrew_test_runtime LOGIN PASSWORD '${runtimePassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; GRANT staycrew_backend TO staycrew_test_runtime`);
   const runtimeUrl = new URL(url);
@@ -437,6 +444,31 @@ describe("Stage 1 property documents (real CPU embeddings and pgvector)", () => 
 });
 
 describe("database access boundaries and constraints", () => {
+  it("keeps the stock tables in SQLite parity and revokes Data API access to tables and sequences", async () => {
+    const tables = ["tool_access", "stock_items", "stocktake_sessions", "stock_counts", "purchase_orders",
+      "purchase_order_lines", "deliveries", "delivery_lines", "soiled_linen_reports"];
+    const roles = ["anon", "authenticated", "service_role"];
+    const { rows: columns } = await owner.query<{ table_name: string; column_name: string; udt_name: string; is_nullable: string }>(`
+      SELECT table_name, column_name, udt_name, is_nullable FROM information_schema.columns
+      WHERE table_schema = 'staycrew' AND table_name = ANY($1::text[]) ORDER BY ordinal_position`, [tables]);
+    const typeMap: Record<string, string> = { int4: "INTEGER", int8: "INTEGER", bool: "INTEGER", text: "TEXT", date: "TEXT", timestamptz: "TEXT" };
+    for (const table of tables) {
+      const sqlite = fixture.prepare("SELECT name, type, [notnull] OR pk AS required FROM pragma_table_info(?) ORDER BY cid")
+        .all(table) as { name: string; type: string; required: number }[];
+      expect(sqlite.length, table).toBeGreaterThan(0);
+      expect(columns.filter((column) => column.table_name === table).map((column) => ({
+        name: column.column_name, type: typeMap[column.udt_name] ?? column.udt_name, required: column.is_nullable === "NO" ? 1 : 0,
+      })), table).toEqual(sqlite);
+      expect((await owner.query("SELECT relrowsecurity FROM pg_class WHERE oid = $1::regclass", [`staycrew.${table}`])).rows)
+        .toEqual([{ relrowsecurity: true }]);
+      const privileges = await owner.query(`SELECT role,
+          has_table_privilege(role::name, $1, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN') AS table_access,
+          has_sequence_privilege(role::name, $2, 'USAGE, SELECT, UPDATE') AS sequence_access
+        FROM unnest($3::text[]) AS roles(role)`, [`staycrew.${table}`, `staycrew.${table}_id_seq`, roles]);
+      expect(privileges.rows, table).toEqual(roles.map((role) => ({ role, table_access: false, sequence_access: false })));
+    }
+  });
+
   it("denies Data API roles even when they can bypass RLS", async () => {
     for (const role of ["anon", "authenticated", "service_role"]) {
       await expect(owner.transaction(async (client) => {
