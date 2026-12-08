@@ -6,7 +6,7 @@ import { hashPassword, verifyPassword } from "../auth/password.ts";
 import type { ClaimResult, ReleaseResult } from "../claims/index.ts";
 import type { ReviewBatchItem } from "../reviews/index.ts";
 import type { RecordUsageArgs, UsageSummary } from "../assistant/usage.ts";
-import type { ItemFilter, ItemRecord, StockItem, StocktakeType } from "../stock/catalogue.ts";
+import { STOCK_ITEM_COLUMNS, type ItemFilter, type ItemRecord, type StockItem, type StocktakeType } from "../stock/catalogue.ts";
 import type { OpenStocktakeSession, SaveCountResult, StartSessionResult, StockCount, StocktakeSession } from "../stock/sessions.ts";
 
 function pgError(error: unknown, code: string, constraint?: string): boolean {
@@ -169,24 +169,24 @@ export class PostgresRepository {
     if (filter.type) { args.push(filter.type); where.push(`stocktake_type = $${args.length}`); }
     if (filter.category) { args.push(filter.category); where.push(`category = $${args.length}`); }
     return (await this.db.query<StockItem>(
-      `SELECT * FROM staycrew.stock_items ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY lower(category), lower(name), id`, args)).rows;
+      `SELECT ${STOCK_ITEM_COLUMNS} FROM staycrew.stock_items ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY lower(category), lower(name), id`, args)).rows;
   }
 
   async getStockItem(id: number): Promise<StockItem | undefined> {
-    return (await this.db.query<StockItem>("SELECT * FROM staycrew.stock_items WHERE id = $1", [id])).rows[0];
+    return (await this.db.query<StockItem>(`SELECT ${STOCK_ITEM_COLUMNS} FROM staycrew.stock_items WHERE id = $1`, [id])).rows[0];
   }
 
   async createStockItem(item: ItemRecord): Promise<StockItem> {
     return (await this.db.query<StockItem>(
       `INSERT INTO staycrew.stock_items (name, category, unit, par, par_unit, supplier, stocktake_type, active)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${STOCK_ITEM_COLUMNS}`,
       [item.name, item.category, item.unit, item.par, item.par_unit, item.supplier, item.stocktake_type, item.active])).rows[0]!;
   }
 
   async updateStockItem(id: number, item: ItemRecord): Promise<StockItem | undefined> {
     return (await this.db.query<StockItem>(
       `UPDATE staycrew.stock_items SET name = $1, category = $2, unit = $3, par = $4, par_unit = $5, supplier = $6,
-         stocktake_type = $7, active = $8 WHERE id = $9 RETURNING *`,
+         stocktake_type = $7, active = $8 WHERE id = $9 RETURNING ${STOCK_ITEM_COLUMNS}`,
       [item.name, item.category, item.unit, item.par, item.par_unit, item.supplier, item.stocktake_type, item.active, id])).rows[0];
   }
 

@@ -19,9 +19,11 @@ function rows(tsv: string, columns: string, label: string) {
   });
 }
 
-function itemKey({ name, category, par }: Pick<StockItem, "name" | "category" | "par">): string {
+function rowSignature({ name, category, par }: Pick<StockItem, "name" | "category" | "par">): string {
   return JSON.stringify([name, category, par]);
 }
+
+type ImportedRow = StockItem & { import_key: string | null };
 
 export function parseItems(tsv: string, suppliersTsv: string): ParsedCatalogue {
   const suppliers = new Map<string, { supplier: string | null; unit: string | null; location: string }>();
@@ -48,7 +50,7 @@ export function parseItems(tsv: string, suppliersTsv: string): ParsedCatalogue {
     }
     if (names.has(item.name)) collisions.add(item.name);
     names.add(item.name);
-    const key = itemKey(item);
+    const key = rowSignature(item);
     if (!items.has(key)) items.set(key, { ...item, has_photo: photo === "yes" });
   }
   for (const [name, { location }] of suppliers) {
@@ -57,39 +59,59 @@ export function parseItems(tsv: string, suppliersTsv: string): ParsedCatalogue {
   return { items: [...items.values()], collisions: [...collisions].sort() };
 }
 
-function changesFor(items: ParsedCatalogue["items"], existing: StockItem[]) {
-  const byKey = new Map(existing.map((item) => [itemKey(item), item]));
-  const inserts: ItemRecord[] = [];
-  const updates: { id: number; supplier: string | null; unit: string | null; parUnit: string | null }[] = [];
-  for (const item of items) {
-    const current = byKey.get(itemKey(item));
-    if (!current) { inserts.push(item); continue; }
-    const supplier = item.supplier ?? current.supplier;
-    const unit = item.unit ?? current.unit;
-    const parUnit = item.par_unit ?? current.par_unit;
-    if (supplier !== current.supplier || unit !== current.unit || parUnit !== current.par_unit) {
-      updates.push({ id: current.id, supplier, unit, parUnit });
+function importStatements(items: ParsedCatalogue["items"], existing: ImportedRow[]) {
+  const linked = new Map(existing.filter((row) => row.import_key !== null).map((row) => [row.import_key, row]));
+  const legacy = new Set(existing.filter((row) => row.import_key === null));
+  const occurrences = new Map<string, number>();
+  // Match exact legacy rows before looking for a changed par in the same category.
+  const matches = items.map((item) => {
+    // The export has no row IDs, so duplicate names in one category use their relative file order.
+    const group = JSON.stringify([item.name, item.category]);
+    const occurrence = (occurrences.get(group) ?? 0) + 1;
+    occurrences.set(group, occurrence);
+    const key = JSON.stringify([item.name, item.category, occurrence]);
+    const current = linked.get(key) ?? [...legacy].find((row) => rowSignature(row) === rowSignature(item));
+    if (current) legacy.delete(current);
+    return { item, key, current };
+  });
+  const sameItem = (a: ItemRecord, b: ItemRecord) => a.name === b.name && a.category === b.category;
+  return matches.map(({ item, key, current }) => {
+    if (!current && matches.filter((match) => !match.current && sameItem(match.item, item)).length === 1) {
+      const candidates = [...legacy].filter((row) => sameItem(row, item));
+      if (candidates.length === 1) current = candidates[0];
     }
-  }
-  return { inserts, updates };
+    if (!current) return {
+      sql: `INSERT INTO stock_items (name, category, par, par_unit, supplier, unit, stocktake_type, import_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [item.name, item.category, item.par, item.par_unit, item.supplier, item.unit, item.stocktake_type, key],
+      created: 1, updated: 0,
+    };
+    const supplier = current.supplier ?? item.supplier;
+    const unit = current.unit ?? item.unit;
+    const parUnit = current.par_unit ?? (current.stocktake_type === item.stocktake_type ? item.par_unit : null);
+    const updated = Number(supplier !== current.supplier || unit !== current.unit || parUnit !== current.par_unit);
+    return updated || current.import_key === null ? {
+      sql: "UPDATE stock_items SET supplier = ?, unit = ?, par_unit = ?, import_key = ? WHERE id = ?",
+      args: [supplier, unit, parUnit, key, current.id], created: 0, updated,
+    } : null;
+  }).filter((statement) => statement !== null);
 }
 
 export async function importItems(db: ApplicationDatabase, parsed: ParsedCatalogue): Promise<{ created: number; updated: number; collisions: string[] }> {
-  const read = "SELECT * FROM stock_items ORDER BY id DESC";
-  const insert = `INSERT INTO stock_items (name, category, par, par_unit, supplier, unit, stocktake_type) VALUES (?, ?, ?, ?, ?, ?, ?)`;
-  const update = "UPDATE stock_items SET supplier = ?, unit = ?, par_unit = ? WHERE id = ?";
+  const read = "SELECT * FROM stock_items ORDER BY id";
+  const result = (statements: ReturnType<typeof importStatements>) => ({
+    created: statements.reduce((sum, statement) => sum + statement.created, 0),
+    updated: statements.reduce((sum, statement) => sum + statement.updated, 0), collisions: parsed.collisions,
+  });
   if (db instanceof PostgresDatabase) return db.transaction(async (client) => {
     // Serialize imports with other catalogue writers while matching rows to source keys.
     await client.query("LOCK TABLE staycrew.stock_items IN SHARE ROW EXCLUSIVE MODE");
-    const { inserts, updates } = changesFor(parsed.items, await db.prepare(read).all() as StockItem[]);
-    for (const item of inserts) await db.prepare(insert).run(item.name, item.category, item.par, item.par_unit, item.supplier, item.unit, item.stocktake_type);
-    for (const item of updates) await db.prepare(update).run(item.supplier, item.unit, item.parUnit, item.id);
-    return { created: inserts.length, updated: updates.length, collisions: parsed.collisions };
+    const statements = importStatements(parsed.items, await db.prepare(read).all() as ImportedRow[]);
+    for (const { sql, args } of statements) await db.prepare(sql).run(...args);
+    return result(statements);
   });
   return db.transaction(() => {
-    const { inserts, updates } = changesFor(parsed.items, db.prepare(read).all() as StockItem[]);
-    for (const item of inserts) db.prepare(insert).run(item.name, item.category, item.par, item.par_unit, item.supplier, item.unit, item.stocktake_type);
-    for (const item of updates) db.prepare(update).run(item.supplier, item.unit, item.parUnit, item.id);
-    return { created: inserts.length, updated: updates.length, collisions: parsed.collisions };
+    const statements = importStatements(parsed.items, db.prepare(read).all() as ImportedRow[]);
+    for (const { sql, args } of statements) db.prepare(sql).run(...args);
+    return result(statements);
   }).immediate();
 }

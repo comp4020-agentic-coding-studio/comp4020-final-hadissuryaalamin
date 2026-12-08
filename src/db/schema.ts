@@ -182,6 +182,11 @@ export function migrate(db: Database.Database): void {
     if (!columns.some((c) => c.name === "slack_user_id")) {
       db.exec("ALTER TABLE cleaners ADD COLUMN slack_user_id TEXT");
     }
+    const itemColumns = db.prepare("PRAGMA table_info(stock_items)").all() as { name: string }[];
+    if (!itemColumns.some((column) => column.name === "import_key")) {
+      db.exec("ALTER TABLE stock_items ADD COLUMN import_key TEXT");
+    }
+    db.exec("CREATE UNIQUE INDEX IF NOT EXISTS stock_items_import_key_idx ON stock_items(import_key)");
     const orderColumns = db.prepare("PRAGMA table_info(purchase_orders)").all() as { name: string }[];
     if (!orderColumns.some((column) => column.name === "slack_attempt_id")) {
       db.exec("ALTER TABLE purchase_orders ADD COLUMN slack_attempt_id TEXT");

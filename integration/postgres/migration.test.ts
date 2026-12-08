@@ -177,7 +177,11 @@ describe("PostgreSQL stocktake", () => {
     const parsed = parseItems("name\tcategory\tpar\thas_photo\nSheet\tCapital Linen\t100 bundles\tyes\n", "name\tsupplier\tunit\nSheet\tLocal\t1 bundle\n");
     const results = await Promise.all([importItems(runtime, parsed), importItems(peer, parsed)]);
     expect(results.map((result) => result.created).sort()).toEqual([0, 1]);
-    expect(await listItems(runtime)).toEqual([expect.objectContaining({ par: 100, par_unit: "bundles", supplier: "Local" })]);
+    const [item] = await listItems(runtime);
+    expect(item).toMatchObject({ par: 100, par_unit: "bundles", supplier: "Local" });
+    await updateItem(peer, item!.id, { name: "Renamed sheet", par: 90, supplier: "Edited supplier" });
+    expect(await importItems(runtime, parsed)).toMatchObject({ created: 0, updated: 0 });
+    expect(await listItems(peer)).toEqual([expect.objectContaining({ id: item!.id, name: "Renamed sheet", par: 90, supplier: "Edited supplier" })]);
   });
   it("round-trips a standalone soiled-linen report across pools", async () => {
     const result = await fileReport(runtime, { reportedBy: 2, arrivalDate: "2026-12-08", sheetType: "single-fitted", pieces: 4, notes: "Marked on arrival" });

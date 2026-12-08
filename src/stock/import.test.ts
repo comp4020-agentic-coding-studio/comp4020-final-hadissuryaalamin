@@ -16,15 +16,37 @@ it("parses bundle targets and nullable fields and reports duplicate names withou
   ]);
 });
 
-it("is idempotent and preserves manual assignments when the export is blank", async () => {
+it("reuses imported rows after renames and par edits, and only fills missing fields", async () => {
   const db = createConnection(":memory:");
   const parsed = parseItems(items, suppliers);
   expect(await importItems(db, parsed)).toEqual({ created: 4, updated: 0, collisions: ["Double Tape"] });
-  const foam = (await listItems(db)).find((item) => item.name === "Foam")!;
+  const catalogue = await listItems(db);
+  const foam = catalogue.find((item) => item.name === "Foam")!;
+  const tape = catalogue.find((item) => item.name === "Double Tape" && item.par === 2)!;
+  const sheet = catalogue.find((item) => item.name === "Sheet")!;
   await updateItem(db, foam.id, { supplier: "Hand-entered", active: false });
+  await updateItem(db, tape.id, { name: "Double Tape (standard)", par: 9, supplier: "Different shop", unit: "box" });
+  await updateItem(db, sheet.id, { par: 110, unit: null });
+  expect(await importItems(db, parsed)).toEqual({ created: 0, updated: 1, collisions: ["Double Tape"] });
   expect(await importItems(db, parsed)).toEqual({ created: 0, updated: 0, collisions: ["Double Tape"] });
-  expect((await listItems(db, { includeInactive: true })).find((item) => item.id === foam.id)).toMatchObject({ supplier: "Hand-entered", active: false });
-  expect(await importItems(db, parseItems(items, suppliers.replace("Linen Co", "New supplier")))).toMatchObject({ created: 0, updated: 1 });
+  expect(await importItems(db, parseItems(items.replace("100 bundles", "120 bundles"), suppliers)))
+    .toEqual({ created: 0, updated: 0, collisions: ["Double Tape"] });
+  const after = await listItems(db, { includeInactive: true });
+  expect(after).toHaveLength(4);
+  expect(after.find((item) => item.id === tape.id)).toMatchObject({ name: "Double Tape (standard)", par: 9, supplier: "Different shop", unit: "box" });
+  expect(after.find((item) => item.id === sheet.id)).toMatchObject({ par: 110, unit: "1 bundle" });
+  expect(after.find((item) => item.id === foam.id)).toMatchObject({ supplier: "Hand-entered", active: false });
+  db.close();
+});
+
+it("adopts rows from a legacy import even when an admin has changed their par", async () => {
+  const db = createConnection(":memory:");
+  db.exec("INSERT INTO stock_items (name, category, stocktake_type, par) VALUES ('Sheet', 'Capital Linen', 'capital_linen', 110)");
+  const parsed = parseItems(items, suppliers);
+  expect(await importItems(db, parsed)).toMatchObject({ created: 3, updated: 1 });
+  await updateItem(db, 1, { name: "Linen sheet" });
+  expect(await importItems(db, parsed)).toMatchObject({ created: 0, updated: 0 });
+  expect(await listItems(db)).toContainEqual(expect.objectContaining({ id: 1, name: "Linen sheet", par: 110 }));
   db.close();
 });
 

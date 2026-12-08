@@ -93,6 +93,7 @@ export function toRecord(input: ItemInput): ItemRecord {
 }
 
 type Row = Omit<StockItem, "active"> & { active: number | boolean };
+export const STOCK_ITEM_COLUMNS = "id, name, category, unit, par, par_unit, supplier, stocktake_type, active";
 const fromRow = (row: Row): StockItem => ({ ...row, active: Boolean(row.active) });
 
 export async function listItems(db: ApplicationDatabase, filter: ItemFilter = {}): Promise<StockItem[]> {
@@ -103,14 +104,14 @@ export async function listItems(db: ApplicationDatabase, filter: ItemFilter = {}
   if (filter.type) { where.push("stocktake_type = ?"); args.push(filter.type); }
   if (filter.category) { where.push("category = ?"); args.push(filter.category); }
   const rows = db.prepare(
-    `SELECT * FROM stock_items ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY lower(category), lower(name), id`,
+    `SELECT ${STOCK_ITEM_COLUMNS} FROM stock_items ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY lower(category), lower(name), id`,
   ).all(...args) as Row[];
   return rows.map(fromRow);
 }
 
 export async function getItem(db: ApplicationDatabase, id: number): Promise<StockItem | undefined> {
   if (db instanceof PostgresDatabase) return new PostgresRepository(db).getStockItem(id);
-  const row = db.prepare("SELECT * FROM stock_items WHERE id = ?").get(id) as Row | undefined;
+  const row = db.prepare(`SELECT ${STOCK_ITEM_COLUMNS} FROM stock_items WHERE id = ?`).get(id) as Row | undefined;
   return row && fromRow(row);
 }
 
