@@ -124,6 +124,8 @@ describe("runAssistant — plain text, no tool use", () => {
       "get_my_status",
       "get_leaderboard",
       "get_properties",
+      "get_low_stock",
+      "get_open_orders",
       "search_manuals",
       "propose_claim_property",
       "propose_release_property",
