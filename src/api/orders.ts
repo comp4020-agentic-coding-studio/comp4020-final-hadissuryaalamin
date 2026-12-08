@@ -10,7 +10,7 @@ import { cancelRequest, RECOUNT_REPLY, requestAuditDetail, sendRequest } from ".
 import { fileReport, LinenReportError, listReports } from "../stock/soiled-linen.ts";
 import { requireTool } from "./tools.ts";
 
-const REQUEST_ERROR_STATUS = { "not-found": 404, "wrong-status": 409, busy: 409, slack: 502 };
+const REQUEST_ERROR_STATUS = { "not-found": 404, "wrong-status": 409, "empty-order": 409, busy: 409, slack: 502 };
 const ORDER_NUMBER_ERROR = "That is not a valid order number.";
 
 const validId = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value > 0;

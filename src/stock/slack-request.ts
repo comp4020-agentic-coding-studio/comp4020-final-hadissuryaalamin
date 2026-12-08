@@ -9,7 +9,7 @@ const DRAFT_ERROR = "Slack did not confirm the request. The order is still a dra
 export const RECOUNT_REPLY = "Request cancelled — recount in progress";
 
 type RequestSession = { type: StocktakeType; finished_at: string | null; counter: string | null };
-type RequestFailure = { ok: false; reason: "not-found" | "wrong-status" | "busy" | "slack"; error: string; slackCode?: string };
+type RequestFailure = { ok: false; reason: "not-found" | "wrong-status" | "empty-order" | "busy" | "slack"; error: string; slackCode?: string };
 export type SendRequestResult = RequestFailure | { ok: true; ts: string; text: string; url: string; order: PurchaseOrder };
 
 const hasSlackToken = () => process.env.SLACK_TEST_STUB === "1" || Boolean(process.env.SLACK_BOT_TOKEN?.trim());
@@ -51,12 +51,14 @@ export async function sendRequest(db: ApplicationDatabase, orderId: number, user
   const order = await getOrder(db, orderId);
   if (!order) return { ok: false, reason: "not-found", error: "That order does not exist." };
   if (order.status !== "draft") return { ok: false, reason: "wrong-status", error: "Only a draft order can be sent to Slack." };
+  const lines = await orderLines(db, orderId);
+  if (!lines.length) return { ok: false, reason: "empty-order", error: "This order has nothing in it to request." };
   const channel = process.env.SLACK_CHANNEL_ID?.trim();
   if (!channel || !hasSlackToken()) return { ok: false, reason: "slack", slackCode: "not_configured", error: "Slack is not configured. The order is still a draft." };
 
   const session = order.created_from_session_id === null ? undefined : await db.prepare(`SELECT s.type, s.finished_at, u.username AS counter
     FROM stocktake_sessions s LEFT JOIN users u ON u.id = s.counted_by WHERE s.id = ?`).get(order.created_from_session_id) as RequestSession | undefined;
-  const text = composeRequest({ ...order, lines: await orderLines(db, orderId) }, session);
+  const text = composeRequest({ ...order, lines }, session);
   const attemptId = await claimSlackAttempt(db, order);
   if (!attemptId) return { ok: false, reason: "busy", error: "That order changed or another Slack request is in progress." };
 

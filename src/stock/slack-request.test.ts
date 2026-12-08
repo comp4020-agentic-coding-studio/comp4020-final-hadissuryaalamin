@@ -9,16 +9,37 @@ import { postMessage, postThreadReply } from "../slack/client.ts";
 
 afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); });
 
+async function draftWithLine(db: ReturnType<typeof createConnection>) {
+  const item = await createItem(db, { name: "Foam", category: "Cleaning" });
+  const orderId = Number(db.prepare("INSERT INTO purchase_orders (reference, supplier) VALUES ('ST-1', 'Local')").run().lastInsertRowid);
+  db.prepare("INSERT INTO purchase_order_lines (order_id, item_id, item_name, counted, requested) VALUES (?, ?, ?, 0, 4)").run(orderId, item.id, item.name);
+  return orderId;
+}
+
+it("keeps an empty order in draft without posting to Slack", async () => {
+  vi.stubEnv("SLACK_TEST_STUB", "1");
+  vi.stubEnv("SLACK_CHANNEL_ID", "CSTOCK");
+  vi.mocked(postMessage).mockResolvedValueOnce("1700000000.000001");
+  const db = createConnection(":memory:");
+  try {
+    db.exec("INSERT INTO purchase_orders (id, reference, supplier) VALUES (1, 'ST-1', 'Local')");
+    const result = await sendRequest(db, 1);
+    expect(result).toMatchObject({ ok: false, error: "This order has nothing in it to request." });
+    expect(postMessage).not.toHaveBeenCalled();
+    expect(db.prepare("SELECT status FROM purchase_orders WHERE id = 1").get()).toEqual({ status: "draft" });
+  } finally { db.close(); }
+});
+
 it("keeps a draft without calling Slack when the bot token is missing", async () => {
   vi.stubEnv("SLACK_CHANNEL_ID", "CSTOCK");
   vi.stubEnv("SLACK_TEST_STUB", "");
   vi.stubEnv("SLACK_BOT_TOKEN", "");
   const db = createConnection(":memory:");
   try {
-    db.exec("INSERT INTO purchase_orders (id, reference, supplier) VALUES (1, 'ST-1', 'Local')");
-    expect(await sendRequest(db, 1)).toMatchObject({ ok: false, reason: "slack", slackCode: "not_configured", error: expect.stringContaining("not configured") });
+    const orderId = await draftWithLine(db);
+    expect(await sendRequest(db, orderId)).toMatchObject({ ok: false, reason: "slack", slackCode: "not_configured", error: expect.stringContaining("not configured") });
     expect(postMessage).not.toHaveBeenCalled();
-    expect(db.prepare("SELECT status, slack_attempt_id FROM purchase_orders WHERE id = 1").get()).toEqual({ status: "draft", slack_attempt_id: null });
+    expect(db.prepare("SELECT status, slack_attempt_id FROM purchase_orders WHERE id = ?").get(orderId)).toEqual({ status: "draft", slack_attempt_id: null });
   } finally { db.close(); }
 });
 
@@ -78,7 +99,7 @@ it("lets only one overlapping resend post and refuses cancellation after placeme
   vi.stubEnv("SLACK_CHANNEL_ID", "CSTOCK");
   const db = createConnection(":memory:");
   db.exec("INSERT INTO users (id, username, password_hash, role) VALUES (1, 'Dani', 'hash', 'admin')");
-  const orderId = Number(db.prepare("INSERT INTO purchase_orders (reference, supplier) VALUES ('ST-1', 'Local')").run().lastInsertRowid);
+  const orderId = await draftWithLine(db);
   let posted!: () => void;
   const sending = new Promise<void>((resolve) => { posted = resolve; });
   let finishPost!: (ts: string) => void;

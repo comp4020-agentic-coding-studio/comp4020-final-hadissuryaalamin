@@ -219,16 +219,29 @@ describe("PostgreSQL stocktake", () => {
     }
   });
 
-  it("builds a single set of supplier drafts under concurrent requests", async () => {
-    const { session } = await startSession(runtime, { type: "stock", userId: 1 });
-    const item = await createItem(runtime, { name: "Foam", category: "Cleaning", par: 40 });
-    await createItem(runtime, { name: "No par", category: "Cleaning" });
-    await saveCount(runtime, session.id, item.id, 38);
-    await finishSession(runtime, session.id);
-    const [a, b] = await Promise.all([buildRequestOrders(runtime, session.id), buildRequestOrders(peer, session.id)]);
-    expect(a).toEqual(b);
-    expect(a).toEqual([expect.objectContaining({ status: "draft", supplier: "Unassigned" })]);
-    expect(await orderLines(peer, a[0]!.id)).toEqual([expect.objectContaining({ item_name: "Foam", requested: 2, counted: 38 })]);
+  it("creates one draft per supplier when two pools finish the same session concurrently", async () => {
+    vi.stubEnv("SLACK_CHANNEL_ID", "");
+    try {
+      const { session } = await startSession(runtime, { type: "stock", userId: 1 });
+      const item = await createItem(runtime, { name: "Foam", category: "Cleaning", par: 40, supplier: "Local" });
+      await createItem(runtime, { name: "Mop", category: "Cleaning", par: 6 });
+      await createItem(runtime, { name: "No par", category: "Cleaning" });
+      await saveCount(runtime, session.id, item.id, 38);
+
+      const results = await Promise.all([finishSessionAndRequest(runtime, session.id, 1), finishSessionAndRequest(peer, session.id, 2)]);
+      expect(results.map((result) => result?.newlyFinished).sort()).toEqual([false, true]);
+      const orders = await buildRequestOrders(peer, session.id);
+      expect(orders).toHaveLength(2);
+      expect(orders).toEqual(expect.arrayContaining([
+        expect.objectContaining({ status: "draft", supplier: "Local" }),
+        expect.objectContaining({ status: "draft", supplier: "Unassigned" }),
+      ]));
+      expect(results.map((result) => result?.orders)).toEqual([orders, orders]);
+      const local = orders.find((order) => order.supplier === "Local")!;
+      expect(await orderLines(peer, local.id)).toEqual([expect.objectContaining({ item_name: "Foam", requested: 2, counted: 38 })]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("stores the catalogue par ceiling and can clear a Capital Linen par", async () => {

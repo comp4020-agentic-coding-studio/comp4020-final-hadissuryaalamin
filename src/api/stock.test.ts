@@ -109,6 +109,24 @@ describe("stock session routes", () => {
     } finally { vi.useRealTimers(); await app.close(); db.close(); }
   });
 
+  it("lets a granted SR Buddy start a stock count on an unscheduled Sydney Friday", async () => {
+    const { app, db, buddy, granted } = world();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-11T00:00:00Z"));
+      await granted;
+      const headers = cookieFor(buddy, "cleaner");
+      const started = await app.inject({ method: "POST", url: "/api/stock/sessions", headers, payload: { type: "stock" } });
+      expect(started.statusCode).toBe(201);
+      const current = await app.inject({ url: "/api/stock/sessions/current?type=stock", headers });
+      expect(current.statusCode).toBe(200);
+      expect(current.json()).toMatchObject({
+        schedule: null,
+        session: { id: started.json().session.id, type: "stock", status: "open" },
+      });
+    } finally { vi.useRealTimers(); await app.close(); db.close(); }
+  });
+
   it.each([
     { method: "POST", url: "/api/stock/sessions" },
     { method: "GET", url: "/api/stock/sessions/current?type=stock" },

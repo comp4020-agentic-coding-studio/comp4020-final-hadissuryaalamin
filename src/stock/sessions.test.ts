@@ -10,17 +10,32 @@ function world() {
 }
 
 describe("stocktake sessions", () => {
-  it("identifies the existing open session and allows another type alongside it", async () => {
+  it("refuses a second start of the same type and identifies the open session", async () => {
     const db = world();
-    const [first, second] = await Promise.all([
-      startSession(db, { type: "stock", userId: 1 }),
-      startSession(db, { type: "stock", userId: 1 }),
-    ]);
+    const first = await startSession(db, { type: "stock", userId: 1 });
+    const second = await startSession(db, { type: "stock", userId: 1 });
     expect(first).toMatchObject({ ok: true, session: { counted_by: 1, status: "open", finished_at: null } });
     expect(second).toEqual({ ok: false, reason: "already-open", session: first.session });
     expect(await startSession(db, { type: "capital_linen", userId: 1 })).toMatchObject({ ok: true });
     expect(await openSession(db, "stock")).toEqual({ ...first.session, counts: [] });
     expect(await openSession(db, "capital_linen")).toMatchObject({ type: "capital_linen", counts: [] });
+  });
+
+  it("enforces one open session per type with the partial unique index", () => {
+    const db = world();
+    try {
+      const insert = db.prepare("INSERT INTO stocktake_sessions (type, status, counted_by, finished_at) VALUES (?, ?, 1, ?)");
+      insert.run("stock", "open", null);
+      expect(() => insert.run("stock", "open", null)).toThrow(expect.objectContaining({
+        code: "SQLITE_CONSTRAINT_UNIQUE",
+        message: "UNIQUE constraint failed: stocktake_sessions.type",
+      }));
+      expect(db.pragma("index_list(stocktake_sessions)")).toContainEqual(expect.objectContaining({
+        name: "stocktake_sessions_open_type_idx", unique: 1, partial: 1,
+      }));
+      expect(insert.run("capital_linen", "open", null).changes).toBe(1);
+      expect(insert.run("stock", "finished", "2026-12-08T00:00:00.000Z").changes).toBe(1);
+    } finally { db.close(); }
   });
 
   it("replaces a count for an item without a par and freezes it when finished", async () => {

@@ -41,6 +41,19 @@ it("only lets an admin create an empty standalone draft", async () => {
   } finally { await app.close(); db.close(); }
 });
 
+it("returns a conflict when an SR Buddy requests an empty order", async () => {
+  const { app, db, headers } = await world();
+  vi.stubEnv("SLACK_CHANNEL_ID", "CSTOCK");
+  try {
+    const created = await app.inject({ method: "POST", url: "/api/orders", headers: headers(1) });
+    expect(created.statusCode).toBe(201);
+    const { id } = created.json().order;
+    const requested = await app.inject({ method: "POST", url: `/api/orders/${id}/request`, headers: headers(2) });
+    expect(requested.statusCode).toBe(409);
+    expect(requested.json()).toEqual({ error: "This order has nothing in it to request." });
+  } finally { await app.close(); db.close(); }
+});
+
 it("lets a granted SR Buddy file and list soiled linen reports using their signed-in identity", async () => {
   const { app, db, headers } = await world();
   const route = { method: "POST", url: "/api/soiled-linen", payload: { arrival_date: "2026-12-08", sheet_type: "top", pieces: 2, reported_by: 1 } } as const;
