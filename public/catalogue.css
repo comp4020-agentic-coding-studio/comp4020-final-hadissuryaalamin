@@ -1,0 +1,34 @@
+.catalogue-page { display: grid; gap: 1.25rem; }
+.catalogue-page h1, .catalogue-page p { margin: 0; }
+.catalogue-page > button { justify-self: start; }
+.catalogue-toolbar, .catalogue-form-actions {
+  display: flex; align-items: end; flex-wrap: wrap; gap: 0.75rem;
+}
+.catalogue-page fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+#catalogue-filters {
+  display: flex; align-items: end; flex-wrap: wrap; gap: 0.75rem;
+  flex: 1 1 auto;
+}
+#catalogue-filters label { flex: 1 1 9rem; }
+#catalogue-filters :is(select, input[type="search"]), .catalogue-fields input:not([type="checkbox"]) {
+  width: 100%; min-width: 0;
+}
+.catalogue-checkbox { display: flex; align-items: center; min-height: 2.5rem; }
+.catalogue-checkbox input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--green-800); }
+.catalogue-table { container-type: inline-size; }
+.catalogue-table table { min-width: 38rem; overflow-wrap: anywhere; }
+.catalogue-table tbody th { font-weight: 700; }
+.catalogue-form { padding: 1rem; background: var(--surface-tint); border-radius: var(--radius); }
+.catalogue-table .catalogue-form { max-width: calc(100cqi - 1.7rem); }
+.catalogue-form legend { padding: 0; font-weight: 700; margin-bottom: 0.75rem; }
+.catalogue-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0.75rem; align-items: end; }
+.catalogue-form .catalogue-error, .catalogue-form-actions { margin-top: 0.75rem; }
+.catalogue-error { color: var(--danger); }
+#catalogue-feedback:empty { position: absolute; }
+
+@media (max-width: 56rem) {
+  body[data-page="catalogue"] .app { background: none; }
+}
+
+/* Keep row buttons on one line: a narrow Actions column otherwise breaks "Edit" mid-word. */
+.catalogue-table td button { white-space: nowrap; }

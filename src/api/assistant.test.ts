@@ -61,6 +61,26 @@ describe("POST /api/assistant", () => {
     expect(runAssistant).not.toHaveBeenCalled();
   });
 
+  it.each(["/api/assistant", "/api/assistant/sources"])("clears a deleted user's cookie on %s", async (url) => {
+    const db = createConnection(":memory:");
+    const app = buildApp(db);
+    const userId = insertCleaner(db, "deleted-cleaner");
+    const cookie = cookieHeader(userId, "cleaner");
+    db.prepare("DELETE FROM cleaners WHERE user_id = ?").run(userId);
+    db.prepare("DELETE FROM users WHERE id = ?").run(userId);
+
+    const res = await app.inject({
+      method: "POST",
+      url,
+      headers: { cookie },
+      payload: { message: "What is low on stock?" },
+    });
+    expect(res.statusCode).toBe(401);
+    expect(res.headers["set-cookie"]).toContain(`${SESSION_COOKIE_NAME}=;`);
+    expect(res.headers["set-cookie"]).toContain("Max-Age=0");
+    expect(runAssistant).not.toHaveBeenCalled();
+  });
+
   it("400s a missing message", async () => {
     const db = createConnection(":memory:");
     const app = buildApp(db);
@@ -117,16 +137,16 @@ describe("POST /api/assistant", () => {
     expect(runAssistant).not.toHaveBeenCalled();
   });
 
-  it("200s with { reply } on success, scoped to role cleaner", async () => {
+  it.each([true, false])("uses the stored cleaner role (has cleaner profile: %s)", async (hasProfile) => {
     const db = createConnection(":memory:");
     const app = buildApp(db);
-    const cleanerId = insertCleaner(db, "cleaner-5");
+    const cleanerId = hasProfile ? insertCleaner(db, "cleaner-5") : insertUser(db, "cleaner-5", "cleaner");
     vi.mocked(runAssistant).mockResolvedValue("you are rank normal");
 
     const res = await app.inject({
       method: "POST",
       url: "/api/assistant",
-      headers: { cookie: cookieHeader(cleanerId, "cleaner") },
+      headers: { cookie: cookieHeader(cleanerId, hasProfile ? "cleaner" : "admin") },
       payload: { message: "what's my rank?" },
     });
     expect(res.statusCode).toBe(200);

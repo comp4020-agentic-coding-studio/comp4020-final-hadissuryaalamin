@@ -6,6 +6,8 @@ import { hashPassword, verifyPassword } from "../auth/password.ts";
 import type { ClaimResult, ReleaseResult } from "../claims/index.ts";
 import type { ReviewBatchItem } from "../reviews/index.ts";
 import type { RecordUsageArgs, UsageSummary } from "../assistant/usage.ts";
+import { STOCK_ITEM_COLUMNS, type ItemFilter, type ItemRecord, type StockItem, type StocktakeType } from "../stock/catalogue.ts";
+import type { OpenStocktakeSession, SaveCountResult, StartSessionResult, StockCount, StocktakeSession } from "../stock/sessions.ts";
 
 function pgError(error: unknown, code: string, constraint?: string): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === code &&
@@ -140,6 +142,95 @@ export class PostgresRepository {
     return (await this.db.query<UsageSummary>(`SELECT count(*) AS "totalRequests",
       coalesce(sum(input_tokens), 0) AS "totalInputTokens", coalesce(sum(output_tokens), 0) AS "totalOutputTokens",
       min(created_at) AS since FROM staycrew.assistant_usage`)).rows[0];
+  }
+
+  async hasToolAccess(userId: number, slug: string): Promise<boolean> {
+    return (await this.db.query("SELECT 1 FROM staycrew.tool_access WHERE user_id = $1 AND tool_slug = $2", [userId, slug])).rows.length > 0;
+  }
+
+  async grantTool(userId: number, slug: string, toolRole: string): Promise<void> {
+    await this.db.query(`INSERT INTO staycrew.tool_access (user_id, tool_slug, tool_role) VALUES ($1, $2, $3)
+      ON CONFLICT (user_id, tool_slug) DO UPDATE SET tool_role = EXCLUDED.tool_role`, [userId, slug, toolRole]);
+  }
+
+  async revokeTool(userId: number, slug: string): Promise<void> {
+    await this.db.query("DELETE FROM staycrew.tool_access WHERE user_id = $1 AND tool_slug = $2", [userId, slug]);
+  }
+
+  async grantsFor(userId: number): Promise<string[]> {
+    return (await this.db.query<{ tool_slug: string }>(
+      "SELECT tool_slug FROM staycrew.tool_access WHERE user_id = $1 ORDER BY tool_slug", [userId])).rows.map((row) => row.tool_slug);
+  }
+
+  async listStockItems(filter: ItemFilter): Promise<StockItem[]> {
+    const where: string[] = [];
+    const args: unknown[] = [];
+    if (!filter.includeInactive) where.push("active");
+    if (filter.type) { args.push(filter.type); where.push(`stocktake_type = $${args.length}`); }
+    if (filter.category) { args.push(filter.category); where.push(`category = $${args.length}`); }
+    return (await this.db.query<StockItem>(
+      `SELECT ${STOCK_ITEM_COLUMNS} FROM staycrew.stock_items ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY lower(category), lower(name), id`, args)).rows;
+  }
+
+  async getStockItem(id: number, { lockForUpdate = false } = {}): Promise<StockItem | undefined> {
+    return (await this.db.query<StockItem>(
+      `SELECT ${STOCK_ITEM_COLUMNS} FROM staycrew.stock_items WHERE id = $1${lockForUpdate ? " FOR NO KEY UPDATE" : ""}`, [id])).rows[0];
+  }
+
+  async createStockItem(item: ItemRecord): Promise<StockItem> {
+    return (await this.db.query<StockItem>(
+      `INSERT INTO staycrew.stock_items (name, category, unit, par, par_unit, supplier, stocktake_type, active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${STOCK_ITEM_COLUMNS}`,
+      [item.name, item.category, item.unit, item.par, item.par_unit, item.supplier, item.stocktake_type, item.active])).rows[0]!;
+  }
+
+  async updateStockItem(id: number, item: ItemRecord): Promise<StockItem | undefined> {
+    return (await this.db.query<StockItem>(
+      `UPDATE staycrew.stock_items SET name = $1, category = $2, unit = $3, par = $4, par_unit = $5, supplier = $6,
+         stocktake_type = $7, active = $8 WHERE id = $9 RETURNING ${STOCK_ITEM_COLUMNS}`,
+      [item.name, item.category, item.unit, item.par, item.par_unit, item.supplier, item.stocktake_type, item.active, id])).rows[0];
+  }
+
+  async startStockSession(type: StocktakeType, userId: number): Promise<StartSessionResult> {
+    while (true) {
+      const inserted = (await this.db.query<StocktakeSession>(
+        `INSERT INTO staycrew.stocktake_sessions (type, counted_by) VALUES ($1, $2)
+         ON CONFLICT (type) WHERE status = 'open' DO NOTHING RETURNING *`, [type, userId])).rows[0];
+      if (inserted) return { ok: true, session: inserted };
+      // A separate statement can see the winning insert after a concurrent start.
+      const open = (await this.db.query<StocktakeSession>(
+        "SELECT * FROM staycrew.stocktake_sessions WHERE type = $1 AND status = 'open'", [type])).rows[0];
+      if (open) return { ok: false, reason: "already-open", session: open };
+      // The winner finished before the lookup. Try to start a new session.
+    }
+  }
+
+  async getOpenStockSession(type: StocktakeType): Promise<OpenStocktakeSession | undefined> {
+    const session = (await this.db.query<OpenStocktakeSession>(
+      `SELECT s.*, COALESCE((SELECT json_agg(c ORDER BY c.item_id) FROM staycrew.stock_counts c
+         WHERE c.session_id = s.id), '[]') AS counts
+       FROM staycrew.stocktake_sessions s WHERE s.type = $1 AND s.status = 'open'`, [type])).rows[0];
+    if (session) for (const count of session.counts) count.counted_at = new Date(count.counted_at).toISOString();
+    return session;
+  }
+
+  async saveStockCount(sessionId: number, itemId: number, quantity: number): Promise<SaveCountResult> {
+    return this.db.transaction(async (client) => {
+      // Keep the session open and the item's type stable until the upsert commits.
+      const session = (await client.query<Pick<StocktakeSession, "type" | "status">>(
+        "SELECT type, status FROM staycrew.stocktake_sessions WHERE id = $1 FOR SHARE", [sessionId])).rows[0];
+      if (!session) return { ok: false, reason: "session-not-found" };
+      if (session.status === "finished") return { ok: false, reason: "finished" };
+      const item = (await client.query<{ stocktake_type: StocktakeType }>(
+        "SELECT stocktake_type FROM staycrew.stock_items WHERE id = $1 FOR SHARE", [itemId])).rows[0];
+      if (!item) return { ok: false, reason: "item-not-found" };
+      if (item.stocktake_type !== session.type) return { ok: false, reason: "wrong-type" };
+      const count = (await client.query<StockCount>(
+        `INSERT INTO staycrew.stock_counts (session_id, item_id, quantity) VALUES ($1, $2, $3)
+         ON CONFLICT (session_id, item_id) DO UPDATE SET quantity = EXCLUDED.quantity, counted_at = clock_timestamp()
+         RETURNING *`, [sessionId, itemId, quantity])).rows[0]!;
+      return { ok: true, count };
+    });
   }
 
   async findSlackCleaner(slackUserId: string): Promise<CleanerRow | undefined> {

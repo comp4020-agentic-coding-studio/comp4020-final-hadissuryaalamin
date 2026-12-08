@@ -11,6 +11,23 @@ function freshDb() {
 }
 
 describe("db schema", () => {
+  it.each(["fresh", "legacy"])("enforces whole, bounded pars on a %s SQLite catalogue", (schema) => {
+    const db = new Database(":memory:");
+    if (schema === "legacy") db.exec(`CREATE TABLE stock_items (
+      id INTEGER PRIMARY KEY, name TEXT, category TEXT, stocktake_type TEXT, par REAL CHECK (par >= 0)
+    )`);
+    migrate(db);
+    const insert = db.prepare("INSERT INTO stock_items (name, category, stocktake_type, par) VALUES ('Mop', 'Cleaning', 'stock', ?)");
+    const id = insert.run(1_000_000).lastInsertRowid;
+    const update = db.prepare("UPDATE stock_items SET par = ? WHERE id = ?");
+    for (const invalid of [2.5, -1, 1_000_001]) {
+      expect(() => insert.run(invalid)).toThrow();
+      expect(() => update.run(invalid, id)).toThrow();
+    }
+    expect(() => update.run(null, id)).not.toThrow();
+    db.close();
+  });
+
   it("creates all tables and is safe to migrate twice", () => {
     const db = freshDb();
     // sqlite_sequence is SQLite's own bookkeeping table for AUTOINCREMENT
@@ -24,11 +41,20 @@ describe("db schema", () => {
     expect(tables).toEqual([
       "assistant_usage",
       "cleaners",
+      "deliveries",
+      "delivery_lines",
       "pending_proposals",
       "picks",
       "properties",
+      "purchase_order_lines",
+      "purchase_orders",
       "reviews",
       "slack_jobs",
+      "soiled_linen_reports",
+      "stock_counts",
+      "stock_items",
+      "stocktake_sessions",
+      "tool_access",
       "users",
     ]);
 

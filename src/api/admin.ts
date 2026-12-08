@@ -229,8 +229,12 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Appl
         "SELECT c.user_id AS user_id, u.username AS username, c.slack_user_id AS slack_user_id " +
           "FROM cleaners c JOIN users u ON u.id = c.user_id ORDER BY u.username",
       )
-      .all();
-    return reply.send(rows);
+      .all() as { user_id: number; username: string; slack_user_id: string | null }[];
+    // Separate query rather than a join: keeps the page to one request and the
+    // boolean the same on both database backends.
+    const holders = await db.prepare("SELECT user_id FROM tool_access WHERE tool_slug = ?").all("stocktake-delivery") as { user_id: number }[];
+    const srBuddy = new Set(holders.map((row) => row.user_id));
+    return reply.send(rows.map((row) => ({ ...row, sr_buddy: srBuddy.has(row.user_id) })));
   });
 
   app.post<{ Params: { id: string }; Body: { slack_user_id?: string | null } }>(

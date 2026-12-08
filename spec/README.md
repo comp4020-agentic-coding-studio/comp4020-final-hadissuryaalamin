@@ -1,7 +1,7 @@
 # HTTP and real-time contracts
 
 These tests exercise a running StayCrew app: authentication, role boundaries,
-property claims, assistant actions, Slack requests, and real-time updates.
+property claims, assistant actions, Slack requests, stocktake and delivery, and real-time updates.
 Application and tooling unit tests live beside their implementations.
 
 Start a disposable test app with `SESSION_SECRET`, `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD`,

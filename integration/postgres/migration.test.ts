@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEvalFixture } from "../../evals/fixtures.ts";
 import { createConnection } from "../../src/db/connection.ts";
 import { PostgresDatabase } from "../../src/db/postgres.ts";
@@ -33,6 +33,12 @@ import { RETRIEVAL_CASES, SOP_DOCUMENTS } from "../../evals/stage1/cases.ts";
 import { CALIBRATION_CONTROLS, INDONESIAN_RETRIEVAL_CASES } from "../../evals/stage1/multilingual.ts";
 import { MIN_RELEVANCE_LOGIT, RELEVANCE_ID } from "../../src/rag/relevance.ts";
 import { createHash, randomUUID } from "node:crypto";
+import { createItem, listItems, updateItem } from "../../src/stock/catalogue.ts";
+import { finishSession, finishSessionAndRequest, openSession, saveCount, startSession } from "../../src/stock/sessions.ts";
+import { buildRequestOrders, editOrder, orderLines } from "../../src/stock/orders.ts";
+import { orderWithTotals, recordDelivery } from "../../src/stock/deliveries.ts";
+import { fileReport, listReports } from "../../src/stock/soiled-linen.ts";
+import { importItems, parseItems } from "../../src/stock/import.ts";
 
 let owner: PostgresDatabase;
 let runtime: PostgresDatabase;
@@ -57,8 +63,15 @@ beforeAll(async () => {
   owner = new PostgresDatabase(url);
   await owner.query("CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS; CREATE ROLE staycrew_probe NOLOGIN");
   for (const file of readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql")).sort()) {
+    if (file === "20261208090000_tool_access.sql") {
+      // Give the API roles default grants so this fixture exercises the migrations' revokes.
+      await owner.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA staycrew GRANT ALL ON TABLES TO anon, authenticated, service_role;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA staycrew GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;`);
+    }
     await owner.transaction(async (client) => { await client.query(readFileSync(join("supabase/migrations", file), "utf8")); });
   }
+  await owner.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA staycrew REVOKE ALL ON TABLES FROM anon, authenticated, service_role;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA staycrew REVOKE ALL ON SEQUENCES FROM anon, authenticated, service_role;`);
   const runtimePassword = randomBytes(24).toString("hex");
   await owner.query(`CREATE ROLE staycrew_test_runtime LOGIN PASSWORD '${runtimePassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; GRANT staycrew_backend TO staycrew_test_runtime`);
   const runtimeUrl = new URL(url);
@@ -84,7 +97,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   for (const id of [1, 2, 3, 4]) await clearProposal(runtime, id);
-  await owner.query("TRUNCATE staycrew.slack_jobs, staycrew.doc_chunks");
+  await owner.query("TRUNCATE staycrew.slack_jobs, staycrew.doc_chunks, staycrew.stock_items, staycrew.stocktake_sessions CASCADE");
   await owner.query(`TRUNCATE ${IMPORT_TABLES.map((table) => `staycrew.${table.name}`).join(", ")} RESTART IDENTITY CASCADE`);
   await importSqliteToPostgres({ source, manifest, target: owner });
 });
@@ -163,6 +176,104 @@ describe("PostgreSQL migration and read parity", () => {
     await importSqliteToPostgres({ source: backup.output, manifest: backup.manifestPath, target: owner });
     expect((await repo.createCleaner("first", password)).user_id).toBe(1);
     expect(await repo.getReviewsSummary()).toEqual({ period: null, total_reviews: 0, cleaners_reviewed: 0, average_stars: null });
+  });
+});
+
+describe("PostgreSQL stocktake", () => {
+  it("imports each catalogue key once even when two pools import concurrently", async () => {
+    const parsed = parseItems("name\tcategory\tpar\thas_photo\nSheet\tCapital Linen\t100 bundles\tyes\n", "name\tsupplier\tunit\nSheet\tLocal\t1 bundle\n");
+    const results = await Promise.all([importItems(runtime, parsed), importItems(peer, parsed)]);
+    expect(results.map((result) => result.created).sort()).toEqual([0, 1]);
+    const [item] = await listItems(runtime);
+    expect(item).toMatchObject({ par: 100, par_unit: "bundles", supplier: "Local" });
+    await updateItem(peer, item!.id, { name: "Renamed sheet", par: 90, supplier: "Edited supplier" });
+    expect(await importItems(runtime, parsed)).toMatchObject({ created: 0, updated: 0 });
+    expect(await listItems(peer)).toEqual([expect.objectContaining({ id: item!.id, name: "Renamed sheet", par: 90, supplier: "Edited supplier" })]);
+  });
+  it("round-trips a standalone soiled-linen report across pools", async () => {
+    const result = await fileReport(runtime, { reportedBy: 2, arrivalDate: "2026-12-08", sheetType: "single-fitted", pieces: 4, notes: "Marked on arrival" });
+    expect(result).toMatchObject({ arrival_date: "2026-12-08", reported_by: 2, pieces: 4, delivery_reference: null });
+    expect(await listReports(peer)).toEqual([result]);
+  });
+  it("sends once when finishing concurrently, then refuses concurrent over-receiving", async () => {
+    vi.stubEnv("SLACK_TEST_STUB", "1");
+    vi.stubEnv("SLACK_CHANNEL_ID", "CSTOCKTEST");
+    try {
+      const { session } = await startSession(runtime, { type: "stock", userId: 1 });
+      await createItem(runtime, { name: "Mop", category: "Cleaning", par: 6 });
+      const finished = await Promise.all([finishSessionAndRequest(runtime, session.id, 1), finishSessionAndRequest(peer, session.id, 2)]);
+      expect(finished.filter((result) => result?.newlyFinished)).toHaveLength(1);
+      expect(finished.flatMap((result) => result?.requests ?? [])).toEqual([expect.objectContaining({ ok: true })]);
+      const order = finished.find((result) => result?.newlyFinished)!.orders[0]!;
+      const [line] = await orderLines(runtime, order.id);
+      expect(await editOrder(runtime, order.id, { lines: [{ order_line_id: line!.id, ordered: 6 }], place: true, userId: 1 })).toEqual({ ok: true });
+      const input = { receivedBy: 2, lines: [{ order_line_id: line!.id, quantity: 4 }] };
+      const results = await Promise.all([recordDelivery(runtime, order.id, input), recordDelivery(peer, order.id, input)]);
+      expect(results.filter((result) => result.ok)).toHaveLength(1);
+      expect(results.find((result) => !result.ok)).toMatchObject({ reason: "over-receive", line: { outstanding: 2 } });
+      expect(await orderWithTotals(runtime, order.id)).toMatchObject({ status: "placed", received: 4, outstanding: 2 });
+      expect(await recordDelivery(runtime, order.id, { receivedBy: 2, lines: [{ order_line_id: line!.id, quantity: 2 }] })).toMatchObject({ ok: true });
+      expect(await orderWithTotals(peer, order.id)).toMatchObject({ status: "received", received: 6, outstanding: 0 });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("creates one draft per supplier when two pools finish the same session concurrently", async () => {
+    vi.stubEnv("SLACK_CHANNEL_ID", "");
+    try {
+      const { session } = await startSession(runtime, { type: "stock", userId: 1 });
+      const item = await createItem(runtime, { name: "Foam", category: "Cleaning", par: 40, supplier: "Local" });
+      await createItem(runtime, { name: "Mop", category: "Cleaning", par: 6 });
+      await createItem(runtime, { name: "No par", category: "Cleaning" });
+      await saveCount(runtime, session.id, item.id, 38);
+
+      const results = await Promise.all([finishSessionAndRequest(runtime, session.id, 1), finishSessionAndRequest(peer, session.id, 2)]);
+      expect(results.map((result) => result?.newlyFinished).sort()).toEqual([false, true]);
+      const orders = await buildRequestOrders(peer, session.id);
+      expect(orders).toHaveLength(2);
+      expect(orders).toEqual(expect.arrayContaining([
+        expect.objectContaining({ status: "draft", supplier: "Local" }),
+        expect.objectContaining({ status: "draft", supplier: "Unassigned" }),
+      ]));
+      expect(results.map((result) => result?.orders)).toEqual([orders, orders]);
+      const local = orders.find((order) => order.supplier === "Local")!;
+      expect(await orderLines(peer, local.id)).toEqual([expect.objectContaining({ item_name: "Foam", requested: 2, counted: 38 })]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("stores the catalogue par ceiling and can clear a Capital Linen par", async () => {
+    const item = await createItem(runtime, { name: "Bath towel", category: "Capital Linen", par: 1_000_000, par_unit: "bundles" });
+    expect(await listItems(runtime, { type: "capital_linen" })).toEqual([item]);
+    await expect(runtime.query("UPDATE staycrew.stock_items SET par = 1000001 WHERE id = $1", [item.id])).rejects.toMatchObject({ code: "23514" });
+    expect(await updateItem(runtime, item.id, { par: null })).toMatchObject({ par: null, par_unit: "bundles" });
+  });
+
+  it("returns the winning session under concurrent starts and serializes corrections with finishing", async () => {
+    const starts = await Promise.all([
+      startSession(runtime, { type: "stock", userId: 1 }),
+      startSession(peer, { type: "stock", userId: 2 }),
+    ]);
+    expect(starts.filter(({ ok }) => ok)).toHaveLength(1);
+    const session = starts[0].session;
+    expect(starts[1].session).toEqual(session);
+    expect(await startSession(peer, { type: "capital_linen", userId: 2 })).toMatchObject({ ok: true });
+
+    const item = await createItem(runtime, { name: "Foam handwash", category: "Consumables" });
+    expect(await saveCount(runtime, session.id, item.id, 3)).toMatchObject({ ok: true });
+    expect((await openSession(peer, "stock"))?.counts).toEqual([expect.objectContaining({ item_id: item.id, quantity: 3 })]);
+    const [finish, correction] = await Promise.all([
+      finishSession(runtime, session.id),
+      saveCount(peer, session.id, item.id, 5),
+    ]);
+    expect(finish).toMatchObject({ status: "finished" });
+    if (!correction.ok) expect(correction.reason).toBe("finished");
+    expect((await runtime.query("SELECT quantity FROM staycrew.stock_counts WHERE session_id = $1", [session.id])).rows)
+      .toEqual([{ quantity: correction.ok ? 5 : 3 }]);
+    expect(await saveCount(peer, session.id, item.id, 6)).toEqual({ ok: false, reason: "finished" });
+    expect(await openSession(runtime, "stock")).toBeUndefined();
   });
 });
 
@@ -346,6 +457,31 @@ describe("Stage 1 property documents (real CPU embeddings and pgvector)", () => 
 });
 
 describe("database access boundaries and constraints", () => {
+  it("keeps the stock tables in SQLite parity and revokes Data API access to tables and sequences", async () => {
+    const tables = ["tool_access", "stock_items", "stocktake_sessions", "stock_counts", "purchase_orders",
+      "purchase_order_lines", "deliveries", "delivery_lines", "soiled_linen_reports"];
+    const roles = ["anon", "authenticated", "service_role"];
+    const { rows: columns } = await owner.query<{ table_name: string; column_name: string; udt_name: string; is_nullable: string }>(`
+      SELECT table_name, column_name, udt_name, is_nullable FROM information_schema.columns
+      WHERE table_schema = 'staycrew' AND table_name = ANY($1::text[]) ORDER BY ordinal_position`, [tables]);
+    const typeMap: Record<string, string> = { int4: "INTEGER", int8: "INTEGER", bool: "INTEGER", text: "TEXT", date: "TEXT", timestamptz: "TEXT" };
+    for (const table of tables) {
+      const sqlite = fixture.prepare("SELECT name, type, [notnull] OR pk AS required FROM pragma_table_info(?) ORDER BY cid")
+        .all(table) as { name: string; type: string; required: number }[];
+      expect(sqlite.length, table).toBeGreaterThan(0);
+      expect(columns.filter((column) => column.table_name === table).map((column) => ({
+        name: column.column_name, type: typeMap[column.udt_name] ?? column.udt_name, required: column.is_nullable === "NO" ? 1 : 0,
+      })), table).toEqual(sqlite);
+      expect((await owner.query("SELECT relrowsecurity FROM pg_class WHERE oid = $1::regclass", [`staycrew.${table}`])).rows)
+        .toEqual([{ relrowsecurity: true }]);
+      const privileges = await owner.query(`SELECT role,
+          has_table_privilege(role::name, $1, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN') AS table_access,
+          has_sequence_privilege(role::name, $2, 'USAGE, SELECT, UPDATE') AS sequence_access
+        FROM unnest($3::text[]) AS roles(role)`, [`staycrew.${table}`, `staycrew.${table}_id_seq`, roles]);
+      expect(privileges.rows, table).toEqual(roles.map((role) => ({ role, table_access: false, sequence_access: false })));
+    }
+  });
+
   it("denies Data API roles even when they can bypass RLS", async () => {
     for (const role of ["anon", "authenticated", "service_role"]) {
       await expect(owner.transaction(async (client) => {
@@ -356,7 +492,7 @@ describe("database access boundaries and constraints", () => {
   });
   it("enables RLS on every table and gives non-backend readers no rows", async () => {
     const tables = (await owner.query("SELECT relrowsecurity FROM pg_class WHERE relnamespace = 'staycrew'::regnamespace AND relkind = 'r'")).rows;
-    expect(tables).toHaveLength(9);
+    expect(tables).toHaveLength(18);
     expect(tables.every((row) => row.relrowsecurity)).toBe(true);
     await owner.transaction(async (client) => {
       await client.query("GRANT USAGE ON SCHEMA staycrew TO staycrew_probe; GRANT SELECT ON staycrew.users TO staycrew_probe");
@@ -545,7 +681,7 @@ describe("durable state across PostgreSQL instances", () => {
     await jobs.cleanup();expect((await owner.query("SELECT * FROM staycrew.slack_jobs")).rows).toEqual([]);
   });
   it("keeps durable payload tables inaccessible to all Data API roles", async () => {
-    for (const role of ["anon","authenticated","service_role"]) for (const table of ["pending_proposals","slack_jobs"]) {
+    for (const role of ["anon","authenticated","service_role"]) for (const table of ["pending_proposals","slack_jobs","tool_access","stock_items","stocktake_sessions","stock_counts","purchase_orders","purchase_order_lines","deliveries","delivery_lines","soiled_linen_reports"]) {
       await expect(owner.transaction(async (client) => {
         await client.query(`SET LOCAL ROLE ${role}`);await client.query(`SELECT * FROM staycrew.${table}`);
       })).rejects.toMatchObject({ code:"42501" });

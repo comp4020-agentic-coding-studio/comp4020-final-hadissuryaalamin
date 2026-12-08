@@ -4,6 +4,7 @@ import { cancelPendingAction, executePendingAction } from "./confirmations.ts";
 import type { RunToolContext } from "./context.ts";
 import { proposeClaimProperty, proposeCreateCleaner, proposeCreateCleanersFromFile, proposeCreateProperties, proposeCreatePropertiesFromFile, proposeReleaseProperty, proposeReviewBatchFromFile } from "./proposals.ts";
 import { runReadTool } from "./reads.ts";
+import { getLowStock, getOpenOrders } from "./stock-reads.ts";
 import { TOOLS_FOR_ROLE } from "./schemas.ts";
 
 export type { RunToolContext } from "./context.ts";
@@ -25,7 +26,8 @@ export async function runTool(
     scope.recordDemoIO({ input: { tool: name, arguments: input ?? {} } });
     let outcome: TraceOutcome | undefined;
     const result = await dispatchTool(name, { ...ctx, telemetry: scope }, input, (value) => { outcome = value; });
-    scope.update({ status: name === "search_manuals" ? (result as { status: string }).status : "completed", ...(outcome ? { outcome } : {}) });
+    const refused = (result as { status?: unknown } | null)?.status === "forbidden";
+    scope.update({ status: name === "search_manuals" ? (result as { status: string }).status : refused ? "forbidden" : "completed", ...(outcome ? { outcome } : {}) });
     scope.recordDemoIO({ output: result });
     return result;
   });
@@ -51,6 +53,10 @@ async function dispatchTool(name: string, ctx: RunToolContext, input: Record<str
     case "get_properties":
     case "get_reviews_summary":
       return runReadTool(name, ctx);
+    case "get_low_stock":
+      return getLowStock(ctx);
+    case "get_open_orders":
+      return getOpenOrders(ctx);
     case "propose_claim_property":
       return proposeClaimProperty(ctx, input, outcome);
     case "propose_release_property":

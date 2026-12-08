@@ -1,14 +1,10 @@
-// Assistant route: epic.md "assistant" section and task 004. Routing only —
-// role inference mirrors GET /api/me (task 001's getMyStatus/cleaner row
-// lookup), the actual Anthropic tool-use loop is task 003's
-// src/assistant/client.ts (runAssistant). Same plugin shape as
-// src/api/admin.ts/src/api/cleaner.ts: `(app, { db }) => Promise<void>`.
+// Web assistant routes. The model and tool-use loop lives in src/assistant/client.ts.
 
 import type { ApplicationDatabase } from "../db/postgres.ts";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { requireAuth } from "../auth/index.ts";
+import { buildClearSessionCookieHeader, requireAuth } from "../auth/index.ts";
 import { runAssistant, type HistoryTurn } from "../assistant/client.ts";
-import type { CleanerRow } from "../db/types.ts";
+import type { UserRow } from "../db/types.ts";
 import { searchManuals } from "../rag/search.ts";
 import type { ManualAnswerSource } from "../rag/answers.ts";
 import type { ManagedTelemetry } from "../assistant/telemetry.ts";
@@ -38,7 +34,17 @@ export default async function assistantRoutes(
   opts: { db: ApplicationDatabase; telemetry?: ManagedTelemetry },
 ): Promise<void> {
   const { db } = opts;
-  const authed = { preHandler: requireAuth };
+  const authed = { preHandler: [requireAuth, async (request: FastifyRequest, reply: FastifyReply) => {
+    const session = request.session!;
+    const user = await db.prepare("SELECT role FROM users WHERE id = ?").get(session.user_id) as
+      | Pick<UserRow, "role">
+      | undefined;
+    if (!user) {
+      await reply.header("set-cookie", buildClearSessionCookieHeader()).code(401).send({ error: "Unauthorized" });
+      return;
+    }
+    session.role = user.role;
+  }] };
   const tasks = new BackgroundTasks();
   if (opts.telemetry) {
     app.addHook("onResponse", async () => {
@@ -90,11 +96,7 @@ export default async function assistantRoutes(
         history = parsed;
       }
 
-      const userId = request.session!.user_id;
-      const cleaner = await db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(userId) as
-        | CleanerRow
-        | undefined;
-      const role = cleaner ? "cleaner" : "admin";
+      const { user_id: userId, role } = request.session!;
 
       try {
         let sources: ManualAnswerSource[] = [];
