@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Catalogue · StayCrew</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/staycrew-icon-32.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/catalogue.css" />
+  </head>
+  <body data-page="catalogue" data-tool="stocktake-delivery" data-role="auto">
+    <div class="catalogue-page">
+      <header>
+        <span class="eyebrow">Stocktake and delivery</span>
+        <h1 id="catalogue-heading">Catalogue</h1>
+      </header>
+      <p id="catalogue-loading" class="muted" role="status">Loading the catalogue…</p>
+      <p id="catalogue-error" class="catalogue-error" role="alert" hidden></p>
+      <button id="catalogue-retry" type="button" hidden>Retry</button>
+
+      <section id="catalogue-workspace" class="card" aria-labelledby="catalogue-heading" hidden>
+        <div class="catalogue-toolbar">
+          <fieldset id="catalogue-filters">
+            <label>Stocktake type
+              <select id="catalogue-type">
+                <option value="stock">Stock</option>
+                <option value="capital_linen">Capital Linen</option>
+              </select>
+            </label>
+            <label>Category
+              <select id="catalogue-category"><option value="">All categories</option></select>
+            </label>
+            <label>Find an item<input id="catalogue-search" type="search" /></label>
+            <label class="catalogue-checkbox"><input id="catalogue-unassigned" type="checkbox" /> Supplier not set</label>
+          </fieldset>
+          <button id="catalogue-add" class="primary" type="button" data-catalogue-open>Add item</button>
+        </div>
+        <div id="catalogue-add-form" hidden></div>
+        <p id="catalogue-feedback" class="muted" role="status"></p>
+        <p id="catalogue-empty" class="muted" hidden></p>
+        <div class="table-wrap catalogue-table" role="region" aria-label="Catalogue items" tabindex="0">
+          <table aria-label="Catalogue items">
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col">Category</th>
+                <th scope="col">Par</th>
+                <th scope="col">Supplier</th>
+                <th scope="col">Unit</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="catalogue-items"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <template id="catalogue-editor">
+      <form class="catalogue-form">
+        <fieldset>
+          <legend></legend>
+          <div class="catalogue-fields">
+            <label>Item name<input name="name" type="text" required /></label>
+            <label>Category<input name="category" type="text" required /></label>
+            <label>Par<input name="par" type="number" step="any" /></label>
+            <label hidden>Par unit<input name="par_unit" type="text" /></label>
+            <label>Supplier<input name="supplier" type="text" /></label>
+            <label>Unit<input name="unit" type="text" /></label>
+            <label class="catalogue-checkbox"><input name="active" type="checkbox" /> Active</label>
+          </div>
+          <p class="catalogue-error" role="alert" hidden></p>
+          <div class="catalogue-form-actions">
+            <button class="primary" type="submit">Save changes</button>
+            <button type="button">Cancel</button>
+          </div>
+        </fieldset>
+      </form>
+    </template>
+    <script src="/shell.js"></script>
+    <script src="/catalogue.js"></script>
+  </body>
+</html>

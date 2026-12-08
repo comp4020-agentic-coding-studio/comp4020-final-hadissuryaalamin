@@ -63,6 +63,7 @@
       admin: [
         ["stock", "/stock.html", "Stocktake", "box"],
         ["orders", "/orders.html", "Orders", "file"],
+        ["catalogue", "/catalogue.html", "Catalogue", "sliders"],
       ],
       cleaner: [
         ["stock", "/stock.html", "Stocktake", "box"],

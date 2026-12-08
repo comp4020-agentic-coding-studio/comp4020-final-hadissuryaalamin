@@ -40,7 +40,13 @@ export default async function toolsRoutes(app: FastifyInstance, opts: { db: Appl
 
   app.get("/api/tools", { preHandler: requireAuth }, async (request, reply) => {
     const { user_id, role } = request.session!;
-    return reply.send({ tools: toolsFor(role, await grantsFor(db, user_id)) });
+    let grants: string[] = [];
+    try {
+      grants = await grantsFor(db, user_id);
+    } catch (err) {
+      app.log.warn({ err }, "Could not load tool grants for the hub");
+    }
+    return reply.send({ tools: toolsFor(role, grants) });
   });
 
   app.put<{ Params: { slug: string }; Body: { user_id?: unknown; granted?: unknown } }>(

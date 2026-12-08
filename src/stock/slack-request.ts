@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { ApplicationDatabase } from "../db/postgres.ts";
 import { postMessage, postThreadReply, SlackPostError } from "../slack/client.ts";
-import { getOrder, ORDER_COLUMNS, orderLines, type PurchaseOrder, type PurchaseOrderLine } from "./orders.ts";
+import { getOrder, ORDER_COLUMNS, orderLines, SLACK_ATTEMPT_AVAILABLE_SQL, slackAttemptCutoff, type PurchaseOrder, type PurchaseOrderLine } from "./orders.ts";
 import type { StocktakeType } from "./catalogue.ts";
 
-const SLACK_LEASE_MS = 60_000;
 const DRAFT_ERROR = "Slack did not confirm the request. The order is still a draft. You can retry it from Orders.";
 export const RECOUNT_REPLY = "Request cancelled — recount in progress";
 
@@ -37,8 +36,8 @@ async function claimSlackAttempt(db: ApplicationDatabase, order: PurchaseOrder):
   const attemptId = randomUUID();
   const now = Date.now();
   const claimed = await db.prepare(`UPDATE purchase_orders SET slack_attempt_id = ?, slack_attempt_at = ?
-    WHERE id = ? AND status = ? AND (slack_attempt_id IS NULL OR slack_attempt_at <= ?)`).run(
-    attemptId, new Date(now).toISOString(), order.id, order.status, new Date(now - SLACK_LEASE_MS).toISOString(),
+    WHERE id = ? AND status = ? AND ${SLACK_ATTEMPT_AVAILABLE_SQL}`).run(
+    attemptId, new Date(now).toISOString(), order.id, order.status, slackAttemptCutoff(now),
   );
   return claimed.changes === 1 ? attemptId : undefined;
 }

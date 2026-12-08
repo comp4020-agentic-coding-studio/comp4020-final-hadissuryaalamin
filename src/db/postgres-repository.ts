@@ -172,8 +172,9 @@ export class PostgresRepository {
       `SELECT ${STOCK_ITEM_COLUMNS} FROM staycrew.stock_items ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY lower(category), lower(name), id`, args)).rows;
   }
 
-  async getStockItem(id: number): Promise<StockItem | undefined> {
-    return (await this.db.query<StockItem>(`SELECT ${STOCK_ITEM_COLUMNS} FROM staycrew.stock_items WHERE id = $1`, [id])).rows[0];
+  async getStockItem(id: number, { lockForUpdate = false } = {}): Promise<StockItem | undefined> {
+    return (await this.db.query<StockItem>(
+      `SELECT ${STOCK_ITEM_COLUMNS} FROM staycrew.stock_items WHERE id = $1${lockForUpdate ? " FOR NO KEY UPDATE" : ""}`, [id])).rows[0];
   }
 
   async createStockItem(item: ItemRecord): Promise<StockItem> {

@@ -70,6 +70,18 @@ describe("createItem", () => {
 });
 
 describe("updateItem", () => {
+  it("preserves disjoint edits to the same item when they overlap", async () => {
+    const db = await seed();
+    try {
+      const [paper] = await listItems(db, { category: "Consumables" });
+      await Promise.all([
+        updateItem(db, paper!.id, { supplier: "Local" }),
+        updateItem(db, paper!.id, { par: 45 }),
+      ]);
+      expect((await listItems(db, { category: "Consumables" }))[0]).toMatchObject({ supplier: "Local", par: 45 });
+    } finally { db.close(); }
+  });
+
   it("changes only the fields given", async () => {
     const db = await seed();
     const [glass] = await listItems(db, { category: "Cleaning" });

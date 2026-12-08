@@ -74,6 +74,24 @@ describe("GET /api/tools", () => {
     const res = await buildApp(db).inject({ method: "GET", url: "/api/tools", headers: { cookie: cookieFor(admin, "admin") } });
     expect(res.json().tools).toHaveLength(2);
   });
+
+  it.each([
+    { role: "cleaner", slugs: ["cleaner-performance"] },
+    { role: "admin", slugs: ["cleaner-performance", "stocktake-delivery"] },
+  ] as const)("shows only role-based tools to $role when grants are unavailable", async ({ role, slugs }) => {
+    const db = createConnection(":memory:");
+    const userId = insertUser(db, "user", role);
+    db.exec("DROP TABLE tool_access");
+    const app = buildApp(db);
+    try {
+      await app.ready();
+      const warn = vi.spyOn(app.log, "warn");
+      const res = await app.inject({ url: "/api/tools", headers: { cookie: cookieFor(userId, role) } });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().tools.map((tool: { slug: string }) => tool.slug)).toEqual(slugs);
+      expect(warn).toHaveBeenCalledWith(expect.objectContaining({ err: expect.any(Error) }), expect.stringMatching(/grants/i));
+    } finally { await app.close(); db.close(); }
+  });
 });
 
 describe("PUT /api/tools/:slug/access", () => {

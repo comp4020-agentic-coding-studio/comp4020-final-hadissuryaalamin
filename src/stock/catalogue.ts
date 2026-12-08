@@ -94,6 +94,7 @@ export function toRecord(input: ItemInput): ItemRecord {
 
 type Row = Omit<StockItem, "active"> & { active: number | boolean };
 export const STOCK_ITEM_COLUMNS = "id, name, category, unit, par, par_unit, supplier, stocktake_type, active";
+const ITEM_BY_ID = `SELECT ${STOCK_ITEM_COLUMNS} FROM stock_items WHERE id = ?`;
 const fromRow = (row: Row): StockItem => ({ ...row, active: Boolean(row.active) });
 
 export async function listItems(db: ApplicationDatabase, filter: ItemFilter = {}): Promise<StockItem[]> {
@@ -111,7 +112,7 @@ export async function listItems(db: ApplicationDatabase, filter: ItemFilter = {}
 
 export async function getItem(db: ApplicationDatabase, id: number): Promise<StockItem | undefined> {
   if (db instanceof PostgresDatabase) return new PostgresRepository(db).getStockItem(id);
-  const row = db.prepare(`SELECT ${STOCK_ITEM_COLUMNS} FROM stock_items WHERE id = ?`).get(id) as Row | undefined;
+  const row = db.prepare(ITEM_BY_ID).get(id) as Row | undefined;
   return row && fromRow(row);
 }
 
@@ -126,24 +127,30 @@ export async function createItem(db: ApplicationDatabase, input: ItemInput): Pro
   return (await getItem(db, Number(result.lastInsertRowid)))!;
 }
 
-/**
- * Changes only the fields present in `patch`; `par: null` clears a par. The
- * merged item is re-checked, so a category change moves the item to the right
- * stocktake type. Returns undefined when there is no such item.
- */
-export async function updateItem(db: ApplicationDatabase, id: number, patch: ItemPatch): Promise<StockItem | undefined> {
-  const existing = await getItem(db, id);
-  if (!existing) return undefined;
+function applyItemPatch(existing: StockItem, patch: ItemPatch): ItemRecord {
   const merged: ItemInput = { ...existing };
   for (const key of ["name", "category", "unit", "par", "par_unit", "supplier", "active"] as const) {
     if (patch && Object.hasOwn(patch, key)) Object.assign(merged, { [key]: patch[key] });
   }
-  const record = toRecord(merged);
-  if (db instanceof PostgresDatabase) return new PostgresRepository(db).updateStockItem(id, record);
-  db.prepare(
-    `UPDATE stock_items SET name = ?, category = ?, unit = ?, par = ?, par_unit = ?, supplier = ?,
-       stocktake_type = ?, active = ? WHERE id = ?`,
-  ).run(record.name, record.category, record.unit, record.par, record.par_unit, record.supplier,
-    record.stocktake_type, record.active ? 1 : 0, id);
-  return getItem(db, id);
+  return toRecord(merged);
+}
+
+/** Merge and validate the patch against the current item under a write lock. */
+export async function updateItem(db: ApplicationDatabase, id: number, patch: ItemPatch): Promise<StockItem | undefined> {
+  if (db instanceof PostgresDatabase) return db.transaction(async () => {
+    const repository = new PostgresRepository(db);
+    const existing = await repository.getStockItem(id, { lockForUpdate: true });
+    return existing && repository.updateStockItem(id, applyItemPatch(existing, patch));
+  });
+  return db.transaction(() => {
+    const existing = db.prepare(ITEM_BY_ID).get(id) as Row | undefined;
+    if (!existing) return undefined;
+    const record = applyItemPatch(fromRow(existing), patch);
+    const row = db.prepare(
+      `UPDATE stock_items SET name = ?, category = ?, unit = ?, par = ?, par_unit = ?, supplier = ?,
+         stocktake_type = ?, active = ? WHERE id = ? RETURNING ${STOCK_ITEM_COLUMNS}`,
+    ).get(record.name, record.category, record.unit, record.par, record.par_unit, record.supplier,
+      record.stocktake_type, record.active ? 1 : 0, id) as Row;
+    return fromRow(row);
+  }).immediate();
 }

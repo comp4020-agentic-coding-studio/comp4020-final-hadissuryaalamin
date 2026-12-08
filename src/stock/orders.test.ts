@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { createConnection } from "../db/connection.ts";
 import { createItem, updateItem } from "./catalogue.ts";
-import { buildRequestOrders, orderLines } from "./orders.ts";
+import { buildRequestOrders, editOrder, orderLines } from "./orders.ts";
 import { finishSession, saveCount, startSession } from "./sessions.ts";
 
 it("makes one durable draft per supplier, groups unassigned lines and keeps retries stable", async () => {
@@ -40,4 +40,31 @@ it("creates no order when the count meets par", async () => {
   expect(await buildRequestOrders(db, session.id)).toEqual([]);
   expect(db.prepare("SELECT count(*) AS n FROM purchase_orders").get()).toEqual({ n: 0 });
   db.close();
+});
+
+it.each([
+  { ageMs: 5_000, place: false, allowed: false },
+  { ageMs: 5_000, place: true, allowed: false },
+  { ageMs: 65_000, place: false, allowed: true },
+  { ageMs: 65_000, place: true, allowed: true },
+])("allows an edit or placement only after the Slack lease expires (%j)", async ({ ageMs, place, allowed }) => {
+  const db = createConnection(":memory:");
+  try {
+    db.exec("INSERT INTO users (id, username, password_hash, role) VALUES (1, 'counter', 'hash', 'admin')");
+    const { session } = await startSession(db, { type: "stock", userId: 1 });
+    await createItem(db, { name: "Paper", category: "Cleaning", par: 4 });
+    await finishSession(db, session.id);
+    const [order] = await buildRequestOrders(db, session.id);
+    const [line] = await orderLines(db, order!.id);
+    db.prepare("UPDATE purchase_orders SET status = 'requested', slack_attempt_id = 'send', slack_attempt_at = ? WHERE id = ?")
+      .run(new Date(Date.now() - ageMs).toISOString(), order!.id);
+
+    const result = await editOrder(db, order!.id, { place, userId: 1, lines: [{ order_line_id: line!.id, ordered: 4 }] });
+    expect(result).toMatchObject(allowed ? { ok: true } : { ok: false, status: 409 });
+    expect(await orderLines(db, order!.id)).toMatchObject([{ ordered: allowed ? 4 : 0 }]);
+    expect(db.prepare("SELECT status, slack_attempt_id FROM purchase_orders WHERE id = ?").get(order!.id)).toEqual({
+      status: allowed && place ? "placed" : "requested",
+      slack_attempt_id: allowed ? null : "send",
+    });
+  } finally { db.close(); }
 });

@@ -58,11 +58,18 @@ export interface OrderedQuantity { order_line_id: number; ordered: number }
 
 type OrderEditResult = { ok: true } | { ok: false; status: 400 | 404 | 409; error: string };
 type OrderEdit = { lines: OrderedQuantity[]; place: boolean; userId: number };
-type EditableOrder = { status: OrderStatus; slack_attempt_id: string | null };
+type EditableOrder = { status: OrderStatus; slack_attempt_id: string | null; slack_available: boolean | number | null };
+
+const SLACK_LEASE_MS = 60_000;
+export const SLACK_ATTEMPT_AVAILABLE_SQL = "(slack_attempt_id IS NULL OR slack_attempt_at <= ?)";
+
+export function slackAttemptCutoff(now: number): string {
+  return new Date(now - SLACK_LEASE_MS).toISOString();
+}
 
 function validateOrderEdit(order: EditableOrder | undefined, lines: PurchaseOrderLine[], patch: OrderEdit): OrderEditResult {
   if (!order) return { ok: false, status: 404, error: "That order does not exist." };
-  if ((order.status !== "draft" && order.status !== "requested") || order.slack_attempt_id !== null) {
+  if ((order.status !== "draft" && order.status !== "requested") || !order.slack_available) {
     return { ok: false, status: 409, error: "Only draft or requested orders with no Slack update in progress can be edited or placed." };
   }
   const edits = new Map(patch.lines.map(({ order_line_id, ordered }) => [order_line_id, ordered]));
@@ -77,22 +84,26 @@ function validateOrderEdit(order: EditableOrder | undefined, lines: PurchaseOrde
 }
 
 export async function editOrder(db: ApplicationDatabase, orderId: number, patch: OrderEdit): Promise<OrderEditResult> {
-  const orderSql = "SELECT status, slack_attempt_id FROM purchase_orders WHERE id = ?";
+  const orderSql = `SELECT status, slack_attempt_id, ${SLACK_ATTEMPT_AVAILABLE_SQL} AS slack_available FROM purchase_orders WHERE id = ?`;
   const linesSql = "SELECT * FROM purchase_order_lines WHERE order_id = ?";
   const updateSql = "UPDATE purchase_order_lines SET ordered = ? WHERE id = ?";
   const placeSql = "UPDATE purchase_orders SET status = 'placed', placed_by = ?, placed_at = ? WHERE id = ?";
+  // Fence off a late Slack completion before applying a successful edit.
+  const clearLeaseSql = "UPDATE purchase_orders SET slack_attempt_id = NULL, slack_attempt_at = NULL WHERE id = ?";
   if (db instanceof PostgresDatabase) return db.transaction(async () => {
-    const order = await db.prepare(`${orderSql} FOR NO KEY UPDATE`).get(orderId) as EditableOrder | undefined;
+    const order = await db.prepare(`${orderSql} FOR NO KEY UPDATE`).get(slackAttemptCutoff(Date.now()), orderId) as EditableOrder | undefined;
     const checked = validateOrderEdit(order, await db.prepare(linesSql).all(orderId) as PurchaseOrderLine[], patch);
     if (!checked.ok) return checked;
+    if (order?.slack_attempt_id != null) await db.prepare(clearLeaseSql).run(orderId);
     for (const line of patch.lines) await db.prepare(updateSql).run(line.ordered, line.order_line_id);
     if (patch.place) await db.prepare(placeSql).run(patch.userId, new Date().toISOString(), orderId);
     return { ok: true };
   });
   return db.transaction((): OrderEditResult => {
-    const order = db.prepare(orderSql).get(orderId) as EditableOrder | undefined;
+    const order = db.prepare(orderSql).get(slackAttemptCutoff(Date.now()), orderId) as EditableOrder | undefined;
     const checked = validateOrderEdit(order, db.prepare(linesSql).all(orderId) as PurchaseOrderLine[], patch);
     if (!checked.ok) return checked;
+    if (order?.slack_attempt_id != null) db.prepare(clearLeaseSql).run(orderId);
     for (const line of patch.lines) db.prepare(updateSql).run(line.ordered, line.order_line_id);
     if (patch.place) db.prepare(placeSql).run(patch.userId, new Date().toISOString(), orderId);
     return { ok: true };
