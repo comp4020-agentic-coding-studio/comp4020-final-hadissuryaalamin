@@ -95,12 +95,21 @@ describe("stock session routes", () => {
   it.each([
     { method: "POST", url: "/api/stock/sessions" },
     { method: "GET", url: "/api/stock/sessions/current?type=stock" },
+    { method: "GET", url: "/api/stock/shortfall?type=stock" },
     { method: "PUT", url: "/api/stock/sessions/1/counts" },
     { method: "POST", url: "/api/stock/sessions/1/finish" },
   ] as const)("protects $method $url", async (route) => {
     const { app, outsider } = world();
     expect((await app.inject(route)).statusCode).toBe(401);
     expect((await app.inject({ ...route, headers: cookieFor(outsider, "cleaner") })).statusCode).toBe(403);
+  });
+
+  it("returns no shortfall when the selected type has no finished session", async () => {
+    const { app, admin } = world();
+    const headers = cookieFor(admin, "admin");
+    await app.inject({ method: "POST", url: "/api/stock/sessions", headers, payload: { type: "stock" } });
+    expect((await app.inject({ url: "/api/stock/shortfall?type=stock", headers })).json()).toEqual({ session_id: null, shortfall: [] });
+    expect((await app.inject({ url: "/api/stock/shortfall?type=nope", headers })).statusCode).toBe(400);
   });
 
   it("uses the signed-in counter, names a conflicting session and returns corrected counts", async () => {

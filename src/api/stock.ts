@@ -5,6 +5,7 @@ import type { ApplicationDatabase } from "../db/postgres.ts";
 import { broadcast } from "../realtime/broadcast.ts";
 import { createItem, listItems, StockValidationError, updateItem, type ItemInput, type ItemPatch, type StocktakeType } from "../stock/catalogue.ts";
 import { finishSessionAndRequest, openSession, saveCount, startSession, type SaveCountResult } from "../stock/sessions.ts";
+import { shortfallFor } from "../stock/shortfall.ts";
 import { requireTool } from "./tools.ts";
 
 const TOOL = "stocktake-delivery";
@@ -103,7 +104,15 @@ export default async function stockRoutes(app: FastifyInstance, opts: { db: Appl
     const session = await openSession(db, type);
     if (!session) return reply.send({ session: null });
     const counter = session.counted_by === null ? undefined : await db.prepare("SELECT username FROM users WHERE id = ?").get(session.counted_by) as { username: string } | undefined;
-    return reply.send({ session: { ...session, counter_name: counter?.username ?? null } });
+    return reply.send({ session: { ...session, counter_name: counter?.username ?? null }, shortfall: await shortfallFor(db, session.id) });
+  });
+
+  app.get<{ Querystring: { type?: unknown } }>("/api/stock/shortfall", toolOnly, async (request, reply) => {
+    const { type } = request.query;
+    if (!isStocktakeType(type)) return reply.code(400).send({ error: TYPE_ERROR });
+    const session = await db.prepare(`SELECT id FROM stocktake_sessions WHERE type = ? AND status = 'finished'
+      ORDER BY finished_at DESC, id DESC LIMIT 1`).get(type) as { id: number } | undefined;
+    return reply.send({ session_id: session?.id ?? null, shortfall: session ? await shortfallFor(db, session.id) : [] });
   });
 
   app.post<{ Params: { id: string } }>("/api/stock/sessions/:id/finish", toolOnly, async (request, reply) => {
@@ -154,6 +163,7 @@ export default async function stockRoutes(app: FastifyInstance, opts: { db: Appl
       }
       await log(request, action, "ok", `${detail}, quantity ${result.count.quantity}`);
       broadcast({ type: "stock-count" });
-      return reply.send({ count: result.count });
+      const shortage = (await shortfallFor(db, sessionId)).find(({ item }) => item.id === itemId);
+      return reply.send({ count: result.count, shortage: shortage ?? null });
     });
 }

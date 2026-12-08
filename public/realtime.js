@@ -35,14 +35,24 @@
       if (responses.some((response) => !response.ok)) throw new Error("refresh unavailable");
       const data = await Promise.all(responses.map((response) => response.json()));
       const recovered = !connected;
-      setConnected(true);
       if (stock) {
-        const [{ items }, { session }] = data;
+        const [{ items }, current] = data;
+        const { session } = current;
+        const latest = session ? current : await fetch(`/api/stock/shortfall?type=${stockType}`, {
+          credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(8000),
+        }).then((response) => {
+          if (!response.ok) throw new Error("refresh unavailable");
+          return response.json();
+        });
         const finished = lastStockSession?.type === stockType && lastStockSession.id != null && session === null;
         lastStockSession = { type: stockType, id: session?.id };
-        dispatch(finished ? "stock-order" : "stock-count", { type: stockType, items, session, startedAt });
+        setConnected(true);
+        dispatch(finished ? "stock-order" : "stock-count", {
+          type: stockType, items, session, shortfall: latest.shortfall, shortfallSession: latest.session_id ?? null, startedAt,
+        });
         return;
       }
+      setConnected(true);
       if (orders) {
         const [orderData, { reports }] = data;
         dispatch("stock-order", { orders: orderData.orders, reports, startedAt });

@@ -42,11 +42,12 @@ describe("browser refresh across instances",() => {
     const count = vi.fn(); const order = vi.fn();
     h.api.onRealtime("stock-count", count);
     h.api.onRealtime("stock-order", order);
-    h.change({ session: { id: 4, counts: [] } });
+    h.change({ session: { id: 4, counts: [] }, shortfall: [{ counted: 2, short: 1 }] });
     await settle();
     expect(h.fetch.mock.calls.map(([url]) => url)).toEqual(["/api/stock/items?type=capital_linen", "/api/stock/sessions/current?type=capital_linen"]);
-    expect(count).toHaveBeenCalledWith(expect.objectContaining({ type: "capital_linen", session: { id: 4, counts: [] } }));
-    h.change({ session: null }); h.tick(); await settle();
-    expect(order).toHaveBeenCalledWith(expect.objectContaining({ type: "capital_linen", session: null }));
+    expect(count).toHaveBeenCalledWith(expect.objectContaining({ type: "capital_linen", session: { id: 4, counts: [] }, shortfall: [{ counted: 2, short: 1 }] }));
+    h.change({ session: null, session_id: 4, shortfall: [{ counted: 2, short: 1 }] }); h.tick(); await settle();
+    expect(h.fetch).toHaveBeenLastCalledWith("/api/stock/shortfall?type=capital_linen", expect.anything());
+    expect(order).toHaveBeenCalledWith(expect.objectContaining({ type: "capital_linen", session: null, shortfallSession: 4 }));
   });
 });

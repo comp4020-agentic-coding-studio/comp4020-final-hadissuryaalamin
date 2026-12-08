@@ -2,8 +2,48 @@ import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import { expect, it, vi } from "vitest";
 
+import fastify from "fastify";
+import stockRoutes from "./api/stock.ts";
+import { createSessionToken, SESSION_COOKIE_NAME } from "./auth/index.ts";
+import { createConnection } from "./db/connection.ts";
+
 const read = (file: string) => readFileSync(new URL(`../public/${file}`, import.meta.url), "utf8");
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+it("shows the server shortfall for the same session the route returns", async () => {
+  vi.stubEnv("SESSION_SECRET", "stock-ui-shortfall-fixture");
+  const db = createConnection(":memory:");
+  db.exec(`INSERT INTO users (id, username, password_hash, role) VALUES (7, 'Dani', 'hash', 'admin');
+    INSERT INTO stock_items (id, name, category, stocktake_type, par) VALUES
+      (1, 'Paper', 'Cleaning', 'stock', 8), (2, 'Sheet', 'Capital Linen', 'capital_linen', 10);
+    INSERT INTO stocktake_sessions (id, type, status, finished_at) VALUES
+      (1, 'stock', 'finished', '2026-12-01'), (2, 'capital_linen', 'finished', '2026-12-08'),
+      (3, 'stock', 'finished', '2026-12-07');
+    INSERT INTO stock_counts (session_id, item_id, quantity) VALUES (1, 1, 2), (2, 2, 9), (3, 1, 5);`);
+  const app = fastify();
+  app.register(stockRoutes, { db });
+  const headers = { cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(createSessionToken({ user_id: 7, role: "admin" }))}` };
+  const dom = new JSDOM(read("stock.html"), { url: "http://localhost/stock.html", runScripts: "outside-only" });
+  try {
+    const url = "/api/stock/shortfall?type=stock";
+    expect((await app.inject({ url })).statusCode).toBe(401);
+    const result = await app.inject({ url, headers });
+    expect(result.statusCode).toBe(200);
+    expect(result.json()).toMatchObject({ session_id: 3, shortfall: [{ counted: 5, short: 3 }] });
+    expect((await app.inject({ url: "/api/stock/shortfall?type=capital_linen", headers })).json()).toMatchObject({ session_id: 2 });
+    const fetch = vi.fn(async (path: string) => {
+      if (path.startsWith("/api/me")) return { ok: true, json: async () => ({ user_id: 7, username: "Dani", role: "admin" }) };
+      const res = await app.inject({ url: path, headers });
+      return { ok: res.statusCode === 200, status: res.statusCode, json: async () => res.json() };
+    });
+    Object.assign(dom.window, { fetch, onRealtime: vi.fn() });
+    dom.window.eval(read("shell.js"));
+    dom.window.eval(read("stock.js"));
+    await vi.waitFor(() => expect(dom.window.document.querySelector("#stock-shortfall li")?.textContent).toBe("Paper · 3 short (par 8, counted 5)"));
+    expect(fetch).toHaveBeenCalledWith(url, expect.anything());
+    expect(dom.window.document.querySelector<HTMLElement>("#stock-review")?.hidden).toBe(false);
+  } finally { dom.window.close(); await app.close(); db.close(); vi.unstubAllEnvs(); }
+});
 
 async function page(open: boolean) {
   const dom = new JSDOM(read("stock.html"), { url: "http://localhost/stock.html", runScripts: "outside-only" });
@@ -17,11 +57,12 @@ async function page(open: boolean) {
     let payload: unknown;
     if (url.startsWith("/api/me")) payload = { user_id: 7, username: "Dani", role: "cleaner", rank: "normal" };
     else if (url.startsWith("/api/stock/items?")) payload = { items };
-    else if (url.startsWith("/api/stock/sessions/current?")) payload = { session };
+    else if (url.startsWith("/api/stock/sessions/current?")) payload = { session, shortfall: [{ item: items[0], counted: 4, short: 4 }] };
+    else if (url.startsWith("/api/stock/shortfall?")) payload = { session_id: null, shortfall: [] };
     else if (url.endsWith("/counts")) {
       const { item_id, quantity } = JSON.parse(init!.body as string);
       session!.counts = [{ item_id, quantity }];
-      payload = { count: { item_id, quantity } };
+      payload = { count: { item_id, quantity }, shortage: { item: items[0], counted: quantity, short: 8 - quantity } };
     } else if (url.endsWith("/finish")) {
       session = null;
       payload = { session: { id: 5, status: "finished" }, message: "Stocktake finished.", orders: [], requests: [] };

@@ -12,6 +12,8 @@
   let me;
   let items = [];
   let session = null;
+  let shortfall = [];
+  let shortfallSession = null;
   let fingerprint;
   let displayedSchedule;
   let resultVersion = 0;
@@ -71,7 +73,10 @@
   function render() {
     renderSchedule();
     $("stock-workspace").hidden = !ready;
-    $("stock-review").hidden = !session;
+    $("stock-review").hidden = !ready || (!session && shortfallSession === null);
+    $("stock-review-heading").textContent = session ? "Below par" : "Below par at the last stocktake";
+    $("stock-progress").hidden = !session;
+    $("stock-finish-help").hidden = !session;
     if (ready) {
       const counter = session?.counted_by === me.user_id ? me.username : session?.counter_name;
       $("stock-session-status").textContent = session
@@ -129,14 +134,11 @@
   }
 
   function renderShortfall() {
-    if (!session) return;
     const counts = countMap();
-    const below = items.filter((item) => item.par != null && item.par > (counts.get(item.id) ?? 0));
     $("stock-progress").textContent = `${items.filter((item) => counts.has(item.id)).length} of ${items.length} items counted`;
-    const rows = below.map((item) => {
+    const rows = shortfall.map(({ item, counted, short }) => {
       const li = document.createElement("li");
-      const counted = counts.get(item.id) ?? 0;
-      li.textContent = `${item.name} · ${item.par - counted} short (par ${item.par}, counted ${counted})`;
+      li.textContent = `${item.name} · ${short} short (par ${item.par}, counted ${counted})`;
       return li;
     });
     if (!rows.length) {
@@ -148,10 +150,10 @@
   }
 
   function apply(feed) {
-    const next = JSON.stringify([feed.items, feed.session]);
+    const next = JSON.stringify([feed.items, feed.session, feed.shortfall, feed.shortfallSession]);
     if (next === fingerprint && ready) return;
     fingerprint = next;
-    ({ items, session } = feed);
+    ({ items, session, shortfall, shortfallSession } = feed);
     ready = true;
     render();
   }
@@ -169,7 +171,10 @@
     const [catalogue, current] = await Promise.all([
       request(`/api/stock/items?type=${type}`), request(`/api/stock/sessions/current?type=${type}`),
     ]);
-    if (sequence === refreshNumber && type === typePicker.value) apply({ items: catalogue.items, session: current.session });
+    const latest = current.session ? current : await request(`/api/stock/shortfall?type=${type}`);
+    if (sequence === refreshNumber && type === typePicker.value) apply({
+      items: catalogue.items, session: current.session, shortfall: latest.shortfall, shortfallSession: latest.session_id ?? null,
+    });
   }
 
   async function save(item, input) {
@@ -186,8 +191,11 @@
     controls();
     try {
       showError();
-      const { count } = await request(`/api/stock/sessions/${current.id}/counts`, "PUT", { item_id: item.id, quantity });
+      const { count, shortage } = await request(`/api/stock/sessions/${current.id}/counts`, "PUT", { item_id: item.id, quantity });
       current.counts = [...current.counts.filter((saved) => saved.item_id !== item.id), count];
+      shortfall = shortfall.filter((line) => line.item.id !== item.id);
+      if (shortage) shortfall.push(shortage);
+      fingerprint = undefined;
       renderShortfall();
     } catch (error) {
       input.value = previous ?? "";
@@ -260,9 +268,10 @@
     try {
       if (finish) {
         const result = await request(`/api/stock/sessions/${session.id}/finish`, "POST");
-        apply({ items, session: null });
+        apply({ items, session: null, shortfall, shortfallSession: result.session.id });
         resultVersion += 1;
         renderResult(result);
+        await reload();
       } else {
         await request("/api/stock/sessions", "POST", { type: typePicker.value });
         resultVersion += 1;

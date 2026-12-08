@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { actorLabel, audit, type Outcome } from "../audit.ts";
 import { requireRole } from "../auth/index.ts";
@@ -41,6 +42,17 @@ export default async function orderRoutes(app: FastifyInstance, { db }: { db: Ap
     const status = ORDER_STATUSES.find((candidate) => candidate === request.query.status);
     if (request.query.status !== undefined && !status) return reply.code(400).send({ error: "Choose a valid order status." });
     return reply.send({ orders: await listOrdersWithTotals(db, status) });
+  });
+
+  app.post<{ Body: { supplier?: unknown } }>("/api/orders", adminInTool, async (request, reply) => {
+    const action = "create-stock-order";
+    const { supplier = "Unassigned" } = request.body ?? {};
+    if (typeof supplier !== "string" || !supplier.trim()) return refuse(request, reply, action, 400, "Enter a supplier name.");
+    const { id } = await db.prepare("INSERT INTO purchase_orders (reference, supplier) VALUES (?, ?) RETURNING id")
+      .get(`PO-${randomUUID()}`, supplier.trim()) as { id: number };
+    await log(request, action, "ok", `order #${id}`);
+    broadcast({ type: "stock-order" });
+    return reply.code(201).send({ order: await orderWithTotals(db, id) });
   });
 
   app.get("/api/soiled-linen", toolOnly, async (_request, reply) => reply.send({ reports: await listReports(db) }));

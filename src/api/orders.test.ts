@@ -23,6 +23,22 @@ async function world() {
   return { app, db, headers };
 }
 
+it("only lets an admin create an empty standalone draft", async () => {
+  const { app, db, headers } = await world();
+  const route = { method: "POST", url: "/api/orders", payload: { supplier: "Local", created_from_session_id: 99 } } as const;
+  try {
+    expect((await app.inject(route)).statusCode).toBe(401);
+    for (const user of [2, 3]) expect((await app.inject({ ...route, headers: headers(user) })).statusCode).toBe(403);
+    const created = await app.inject({ ...route, headers: headers(1) });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().order).toMatchObject({ supplier: "Local", status: "draft", created_from_session_id: null, lines: [] });
+    const blank = await app.inject({ method: "POST", url: route.url, headers: headers(1) });
+    expect(blank.statusCode).toBe(201);
+    expect(blank.json().order.reference).not.toBe(created.json().order.reference);
+    expect((await app.inject({ url: route.url, headers: headers(2) })).json().orders).toHaveLength(2);
+  } finally { await app.close(); db.close(); }
+});
+
 it("lets a granted SR Buddy file and list soiled linen reports using their signed-in identity", async () => {
   const { app, db, headers } = await world();
   const route = { method: "POST", url: "/api/soiled-linen", payload: { arrival_date: "2026-12-08", sheet_type: "top", pieces: 2, reported_by: 1 } } as const;
