@@ -50,7 +50,7 @@ export async function listOrdersWithTotals(db: ApplicationDatabase, status?: Ord
   return totalsFromRows(await db.prepare(ORDER_TOTALS_SQL + where + TOTALS_ORDER).all(...(status ? [status] : [])));
 }
 
-type LinesCheck = Extract<DeliveryResult, { ok: false }> | { ok: true; complete: boolean };
+type LinesCheck = Extract<DeliveryResult, { ok: false }> | { ok: true };
 
 function checkDeliveryLines(lines: (PurchaseOrderLine & { received: number })[], delivered: DeliveryLineInput[]): LinesCheck {
   const byId = new Map(lines.map((line) => [line.id, line]));
@@ -61,7 +61,7 @@ function checkDeliveryLines(lines: (PurchaseOrderLine & { received: number })[],
     const remaining = outstanding(line);
     if (quantity > remaining) return { ok: false, reason: "over-receive", line: { ...line, outstanding: remaining } };
   }
-  return { ok: true, complete: lines.every((line) => outstanding(line) === (quantities.get(line.id) ?? 0)) };
+  return { ok: true };
 }
 
 export async function recordDelivery(db: ApplicationDatabase, orderId: number, input: DeliveryInput): Promise<DeliveryResult> {
@@ -73,7 +73,9 @@ export async function recordDelivery(db: ApplicationDatabase, orderId: number, i
   const orderSql = "SELECT status FROM purchase_orders WHERE id = ?";
   const deliverySql = "INSERT INTO deliveries (order_id, received_by, notes) VALUES (?, ?, ?) RETURNING *";
   const lineSql = "INSERT INTO delivery_lines (delivery_id, order_line_id, quantity) VALUES (?, ?, ?)";
-  const completeSql = "UPDATE purchase_orders SET status = 'received' WHERE id = ?";
+  const completeSql = `UPDATE purchase_orders SET status = 'received' WHERE id = ? AND NOT EXISTS (
+    SELECT 1 FROM purchase_order_lines l WHERE l.order_id = purchase_orders.id AND l.ordered <> ${RECEIVED_SQL}
+  )`;
   const args = [orderId, receivedBy, notes?.trim() || null];
 
   if (db instanceof PostgresDatabase) return db.transaction(async () => {
@@ -84,7 +86,7 @@ export async function recordDelivery(db: ApplicationDatabase, orderId: number, i
     if (!checked.ok) return checked;
     const delivery = await db.prepare(deliverySql).get(...args) as Delivery;
     for (const line of lines) await db.prepare(lineSql).run(delivery.id, line.order_line_id, line.quantity);
-    if (checked.complete) await db.prepare(completeSql).run(orderId);
+    await db.prepare(completeSql).run(orderId);
     return { ok: true, delivery };
   });
 
@@ -96,7 +98,7 @@ export async function recordDelivery(db: ApplicationDatabase, orderId: number, i
     if (!checked.ok) return checked;
     const delivery = db.prepare(deliverySql).get(...args) as Delivery;
     for (const line of lines) db.prepare(lineSql).run(delivery.id, line.order_line_id, line.quantity);
-    if (checked.complete) db.prepare(completeSql).run(orderId);
+    db.prepare(completeSql).run(orderId);
     return { ok: true, delivery };
   }).immediate();
 }

@@ -70,17 +70,13 @@ export async function saveCount(db: ApplicationDatabase, sessionId: number, item
   }).immediate();
 }
 
+/** Finish the count and stage its drafts in one transaction. Slack sending belongs to the request flow. */
 export async function finishSession(db: ApplicationDatabase, sessionId: number): Promise<StocktakeSession | undefined> {
-  if (db instanceof PostgresDatabase) return new PostgresRepository(db).finishStockSession(sessionId);
-  return db.transaction(() => {
-    const finished = db.prepare(`UPDATE stocktake_sessions SET status = 'finished',
-      finished_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND status = 'open' RETURNING *`).get(sessionId);
-    return (finished ?? db.prepare("SELECT * FROM stocktake_sessions WHERE id = ?").get(sessionId)) as StocktakeSession | undefined;
-  }).immediate();
+  return (await stageRequestOrders(db, sessionId))?.session;
 }
 
 export async function finishSessionAndRequest(db: ApplicationDatabase, sessionId: number, userId: number) {
-  const staged = await stageRequestOrders(db, sessionId, true);
+  const staged = await stageRequestOrders(db, sessionId);
   if (!staged) return undefined;
   const requests = [];
   for (const order of staged.newlyFinished ? staged.orders : []) {

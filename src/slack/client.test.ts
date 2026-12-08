@@ -77,6 +77,11 @@ describe("postMessage", () => {
     await expect(result).rejects.not.toThrow(/xoxb-test-token/);
   });
 
+  it("never echoes a bot token returned in a Slack error payload", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ ok: false, error: "xoxb-test-token" }));
+    await expect(postMessage("C123", "request")).rejects.toMatchObject({ code: "unknown_error" });
+  });
+
   it("rejects a success response without a message timestamp", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
     await expect(postMessage("C123", "request")).rejects.toThrow(/timestamp/);

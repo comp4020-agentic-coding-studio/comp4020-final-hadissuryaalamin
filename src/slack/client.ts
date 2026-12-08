@@ -7,6 +7,17 @@
 
 const POST_MESSAGE_URL = "https://slack.com/api/chat.postMessage";
 
+export class SlackPostError extends Error {
+  readonly code: string;
+
+  constructor(code: unknown, message?: string) {
+    const safeCode = typeof code === "string" && /^[a-z][a-z0-9_]{0,79}$/.test(code) && code !== process.env.SLACK_BOT_TOKEN
+      ? code : "unknown_error";
+    super(message ?? `slack chat.postMessage failed: ${safeCode}`);
+    this.code = safeCode;
+  }
+}
+
 export async function postThreadReply(channel: string, threadTs: string, text: string): Promise<void> {
   if (process.env.SLACK_TEST_STUB === "1") return;
   await sendMessage({ channel, thread_ts: threadTs, text });
@@ -15,7 +26,7 @@ export async function postThreadReply(channel: string, threadTs: string, text: s
 export async function postMessage(channel: string, text: string): Promise<string> {
   if (process.env.SLACK_TEST_STUB === "1") return `${Math.floor(Date.now() / 1000)}.${String(++stubSequence).padStart(6, "0")}`;
   const result = await sendMessage({ channel, text, mrkdwn: false, unfurl_links: false, unfurl_media: false });
-  if (!result.ts) throw new Error("Slack did not return a message timestamp.");
+  if (typeof result.ts !== "string" || !result.ts) throw new SlackPostError("missing_timestamp", "Slack did not return a message timestamp.");
   return result.ts;
 }
 
@@ -32,9 +43,9 @@ async function sendMessage(message: { channel: string; text: string; thread_ts?:
     body: JSON.stringify(message),
   });
 
-  const result = (await response.json()) as { ok?: boolean; error?: string; ts?: string };
-  if (!response.ok || !result.ok) {
-    throw new Error(`slack chat.postMessage failed: ${result.error ?? "unknown_error"}`);
+  const result = (await response.json().catch(() => null)) as { ok?: boolean; error?: unknown; ts?: string } | null;
+  if (!response.ok || !result?.ok) {
+    throw new SlackPostError(result?.error);
   }
   return result;
 }

@@ -10,14 +10,13 @@
   const retryButton = $("stock-reload");
   const unavailable = "The stocktake could not be updated. Try again.";
   const labels = { stock: "Stock", capital_linen: "Capital Linen" };
-  const sydneyClock = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "2-digit", hourCycle: "h23" });
   let me;
   let items = [];
   let session = null;
   let shortfall = [];
   let shortfallSession = null;
   let fingerprint;
-  let displayedSchedule;
+  let schedule = null;
   let resultVersion = 0;
   let ready = false;
   let actionRunning = false;
@@ -38,17 +37,9 @@
     }
     const response = await fetch(url, options).catch(() => { throw new Error(unavailable); });
     if (response.status === 401) location.assign("/");
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error ?? unavailable);
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) throw new Error(data?.error ?? unavailable);
     return data;
-  }
-
-  function schedule() {
-    const parts = sydneyClock.formatToParts(new Date());
-    const day = parts.find((part) => part.type === "weekday")?.value;
-    const hour = Number(parts.find((part) => part.type === "hour")?.value);
-    if (day === "Tue") return hour < 11 ? "capital_linen" : null;
-    return ["Mon", "Wed", "Thu"].includes(day) ? "stock" : null;
   }
 
   function controls() {
@@ -61,14 +52,11 @@
   }
 
   function renderSchedule() {
-    const scheduled = schedule();
-    if (displayedSchedule !== scheduled) {
-      displayedSchedule = scheduled;
-      for (const option of typePicker.options) {
-        option.textContent = labels[option.value] + (scheduled === option.value ? " — scheduled today" : "");
-      }
-      $("stock-schedule").textContent = scheduled ? `Scheduled today: ${labels[scheduled]}${scheduled === "capital_linen" ? " before 11 am" : ""}.` : "No stocktake scheduled now.";
+    const scheduled = schedule?.type;
+    for (const option of typePicker.options) {
+      option.textContent = labels[option.value] + (scheduled === option.value ? " — scheduled today" : "");
     }
+    $("stock-schedule").textContent = scheduled ? `Scheduled today: ${labels[scheduled]}${schedule.before ? ` before ${schedule.before}` : ""}.` : "No stocktake scheduled now.";
     $("stock-off-schedule").hidden = !ready || scheduled === typePicker.value;
   }
 
@@ -152,17 +140,16 @@
   }
 
   function apply(feed) {
-    const next = JSON.stringify([feed.items, feed.session, feed.shortfall, feed.shortfallSession]);
+    const next = JSON.stringify([feed.items, feed.session, feed.shortfall, feed.shortfallSession, feed.schedule]);
     if (next === fingerprint && ready) return;
     fingerprint = next;
-    ({ items, session, shortfall, shortfallSession } = feed);
+    ({ items, session, shortfall, shortfallSession, schedule } = feed);
     ready = true;
     render();
   }
 
   function applyPoll(feed) {
     if (!me || !feed || feed.type !== typePicker.value) return;
-    renderSchedule();
     if (feed.startedAt <= lastWriteAt || actionRunning || saving || itemsList.contains(document.activeElement)) return;
     apply(feed);
   }
@@ -175,7 +162,7 @@
     ]);
     const latest = current.session ? current : await request(`/api/stock/shortfall?type=${type}`);
     if (sequence === refreshNumber && type === typePicker.value) apply({
-      items: catalogue.items, session: current.session, shortfall: latest.shortfall, shortfallSession: latest.session_id ?? null,
+      items: catalogue.items, session: current.session, shortfall: latest.shortfall, shortfallSession: latest.session_id ?? null, schedule: current.schedule,
     });
   }
 
@@ -270,7 +257,7 @@
     try {
       if (finish) {
         const result = await request(`/api/stock/sessions/${session.id}/finish`, "POST");
-        apply({ items, session: null, shortfall, shortfallSession: result.session.id });
+        apply({ items, session: null, shortfall, shortfallSession: result.session.id, schedule });
         resultVersion += 1;
         renderResult(result);
         await reload();

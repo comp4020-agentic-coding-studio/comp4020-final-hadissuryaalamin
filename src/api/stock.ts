@@ -4,8 +4,10 @@ import { requireRole } from "../auth/index.ts";
 import type { ApplicationDatabase } from "../db/postgres.ts";
 import { broadcast } from "../realtime/broadcast.ts";
 import { createItem, listItems, StockValidationError, updateItem, type ItemInput, type ItemPatch, type StocktakeType } from "../stock/catalogue.ts";
+import { scheduledStocktake } from "../stock/schedule.ts";
 import { finishSessionAndRequest, openSession, saveCount, startSession, type SaveCountResult } from "../stock/sessions.ts";
 import { shortfallFor } from "../stock/shortfall.ts";
+import { requestAuditDetail } from "../stock/slack-request.ts";
 import { requireTool } from "./tools.ts";
 
 const TOOL = "stocktake-delivery";
@@ -101,10 +103,11 @@ export default async function stockRoutes(app: FastifyInstance, opts: { db: Appl
   app.get<{ Querystring: { type?: unknown } }>("/api/stock/sessions/current", toolOnly, async (request, reply) => {
     const { type } = request.query;
     if (!isStocktakeType(type)) return reply.code(400).send({ error: TYPE_ERROR });
+    const schedule = scheduledStocktake();
     const session = await openSession(db, type);
-    if (!session) return reply.send({ session: null });
+    if (!session) return reply.send({ session: null, schedule });
     const counter = session.counted_by === null ? undefined : await db.prepare("SELECT username FROM users WHERE id = ?").get(session.counted_by) as { username: string } | undefined;
-    return reply.send({ session: { ...session, counter_name: counter?.username ?? null }, shortfall: await shortfallFor(db, session.id) });
+    return reply.send({ session: { ...session, counter_name: counter?.username ?? null }, shortfall: await shortfallFor(db, session.id), schedule });
   });
 
   app.get<{ Querystring: { type?: unknown } }>("/api/stock/shortfall", toolOnly, async (request, reply) => {
@@ -132,7 +135,7 @@ export default async function stockRoutes(app: FastifyInstance, opts: { db: Appl
     if (result.newlyFinished) {
       await log(request, action, "ok", `session #${sessionId}, ${result.orders.length} order(s)`);
       for (const sent of result.requests) {
-        await log(request, "send-stock-request", sent.ok ? "ok" : "refused", `order #${sent.orderId}`);
+        await log(request, "send-stock-request", sent.ok ? "ok" : "refused", requestAuditDetail(sent.orderId, sent));
       }
       broadcast({ type: "stock-session" });
       if (result.orders.length) broadcast({ type: "stock-order" });

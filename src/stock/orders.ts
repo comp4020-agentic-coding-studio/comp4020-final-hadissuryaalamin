@@ -100,18 +100,25 @@ export async function editOrder(db: ApplicationDatabase, orderId: number, patch:
 }
 
 function draftStatements(sessionId: number, shortfall: Shortfall[]) {
-  const suppliers = new Map<string, Shortfall[]>();
+  const suppliers = new Map<string | null, { name: string; lines: Shortfall[] }>();
   for (const line of shortfall) {
-    const supplier = line.item.supplier ?? "Unassigned";
-    const group = suppliers.get(supplier) ?? [];
-    group.push(line);
-    suppliers.set(supplier, group);
+    const key = line.item.supplier?.toLowerCase() ?? null;
+    const group = suppliers.get(key) ?? { name: line.item.supplier ?? "Unassigned", lines: [] };
+    group.lines.push(line);
+    suppliers.set(key, group);
   }
-  return [...suppliers.keys()].sort().flatMap((supplier, index) => {
+  const unassigned = suppliers.get(null);
+  if (unassigned && suppliers.has("unassigned")) {
+    unassigned.name = "Unassigned (no supplier)";
+    for (let suffix = 2; suppliers.has(unassigned.name.toLowerCase()); suffix += 1) {
+      unassigned.name = `Unassigned (no supplier ${suffix})`;
+    }
+  }
+  return [...suppliers.values()].sort((a, b) => a.name.localeCompare(b.name, "en-AU")).flatMap(({ name: supplier, lines }, index) => {
     const reference = `ST-${sessionId}-${index + 1}`;
     return [
       { sql: "INSERT INTO purchase_orders (reference, supplier, created_from_session_id) VALUES (?, ?, ?)", args: [reference, supplier, sessionId] },
-      ...suppliers.get(supplier)!.map(({ item, counted, short }) => ({
+      ...lines.map(({ item, counted, short }) => ({
         sql: `INSERT INTO purchase_order_lines (order_id, item_id, item_name, counted, requested)
           VALUES ((SELECT id FROM purchase_orders WHERE reference = ?), ?, ?, ?, ?)`,
         args: [reference, item.id, item.name, counted, short],
@@ -121,33 +128,33 @@ function draftStatements(sessionId: number, shortfall: Shortfall[]) {
 }
 
 export async function buildRequestOrders(db: ApplicationDatabase, sessionId: number): Promise<PurchaseOrder[]> {
-  return (await stageRequestOrders(db, sessionId, false))?.orders ?? [];
+  return await db.prepare(ORDERS_FOR_SESSION).all(sessionId) as PurchaseOrder[];
 }
 
-export async function stageRequestOrders(db: ApplicationDatabase, sessionId: number, finish: boolean): Promise<{
+export async function stageRequestOrders(db: ApplicationDatabase, sessionId: number): Promise<{
   session: StocktakeSession; newlyFinished: boolean; orders: PurchaseOrder[];
 } | undefined> {
   const sessionSql = "SELECT * FROM stocktake_sessions WHERE id = ?";
   const finishSql = "UPDATE stocktake_sessions SET status = 'finished', finished_at = ? WHERE id = ? RETURNING *";
   if (db instanceof PostgresDatabase) return db.transaction(async () => {
     let session = await db.prepare(`${sessionSql} FOR NO KEY UPDATE`).get(sessionId) as StocktakeSession | undefined;
-    if (!session || (!finish && session.status !== "finished")) return undefined;
-    const newlyFinished = finish && session.status === "open";
-    if (newlyFinished) session = await db.prepare(finishSql).get(new Date().toISOString(), sessionId) as StocktakeSession;
-    const orders = await db.prepare(ORDERS_FOR_SESSION).all(sessionId) as PurchaseOrder[];
-    if (orders.length || (finish && !newlyFinished)) return { session, newlyFinished, orders };
-    for (const { sql, args } of draftStatements(sessionId, await shortfallFor(db, sessionId))) await db.prepare(sql).run(...args);
-    return { session, newlyFinished, orders: await db.prepare(ORDERS_FOR_SESSION).all(sessionId) as PurchaseOrder[] };
+    if (!session) return undefined;
+    const newlyFinished = session.status === "open";
+    if (newlyFinished) {
+      session = await db.prepare(finishSql).get(new Date().toISOString(), sessionId) as StocktakeSession;
+      for (const { sql, args } of draftStatements(sessionId, await shortfallFor(db, sessionId))) await db.prepare(sql).run(...args);
+    }
+    return { session, newlyFinished, orders: await buildRequestOrders(db, sessionId) };
   });
   return db.transaction(() => {
     let session = db.prepare(sessionSql).get(sessionId) as StocktakeSession | undefined;
-    if (!session || (!finish && session.status !== "finished")) return undefined;
-    const newlyFinished = finish && session.status === "open";
-    if (newlyFinished) session = db.prepare(finishSql).get(new Date().toISOString(), sessionId) as StocktakeSession;
-    const orders = db.prepare(ORDERS_FOR_SESSION).all(sessionId) as PurchaseOrder[];
-    if (orders.length || (finish && !newlyFinished)) return { session, newlyFinished, orders };
-    const shortages = toShortfall(db.prepare(SHORTFALL_SQL).all(sessionId));
-    for (const { sql, args } of draftStatements(sessionId, shortages)) db.prepare(sql).run(...args);
+    if (!session) return undefined;
+    const newlyFinished = session.status === "open";
+    if (newlyFinished) {
+      session = db.prepare(finishSql).get(new Date().toISOString(), sessionId) as StocktakeSession;
+      const shortages = toShortfall(db.prepare(SHORTFALL_SQL).all(sessionId));
+      for (const { sql, args } of draftStatements(sessionId, shortages)) db.prepare(sql).run(...args);
+    }
     return { session, newlyFinished, orders: db.prepare(ORDERS_FOR_SESSION).all(sessionId) as PurchaseOrder[] };
   }).immediate();
 }

@@ -48,7 +48,7 @@
         lastStockSession = { type: stockType, id: session?.id };
         setConnected(true);
         dispatch(finished ? "stock-order" : "stock-count", {
-          type: stockType, items, session, shortfall: latest.shortfall, shortfallSession: latest.session_id ?? null, startedAt,
+          type: stockType, items, session, shortfall: latest.shortfall, shortfallSession: latest.session_id ?? null, schedule: current.schedule, startedAt,
         });
         return;
       }

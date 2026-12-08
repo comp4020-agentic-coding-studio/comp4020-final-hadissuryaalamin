@@ -232,13 +232,6 @@ export class PostgresRepository {
     });
   }
 
-  async finishStockSession(sessionId: number): Promise<StocktakeSession | undefined> {
-    const finished = (await this.db.query<StocktakeSession>(
-      `UPDATE staycrew.stocktake_sessions SET status = 'finished', finished_at = clock_timestamp()
-       WHERE id = $1 AND status = 'open' RETURNING *`, [sessionId])).rows[0];
-    return finished ?? (await this.db.query<StocktakeSession>("SELECT * FROM staycrew.stocktake_sessions WHERE id = $1", [sessionId])).rows[0];
-  }
-
   async findSlackCleaner(slackUserId: string): Promise<CleanerRow | undefined> {
     return (await this.db.query<CleanerRow>("SELECT * FROM staycrew.cleaners WHERE slack_user_id = $1", [slackUserId])).rows[0];
   }

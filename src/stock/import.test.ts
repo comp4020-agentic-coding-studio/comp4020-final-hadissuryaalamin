@@ -1,4 +1,9 @@
 import { expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createConnection } from "../db/connection.ts";
 import { listItems, updateItem } from "./catalogue.ts";
 import { importItems, parseItems } from "./import.ts";
@@ -53,4 +58,21 @@ it("adopts rows from a legacy import even when an admin has changed their par", 
 it("reports malformed data before any database writes", () => {
   expect(() => parseItems(items.replace("100 bundles", "100.5 bundles"), suppliers)).toThrow(/row 2.*par/i);
   expect(() => parseItems(items, suppliers.replace("Sheet", "Missing item"))).toThrow(/row 2.*catalogue/i);
+});
+
+it("prints a readable collision warning with the source assignment and resolution", () => {
+  const directory = mkdtempSync(join(tmpdir(), "staycrew-stock-import-"));
+  const itemsPath = join(directory, "items.tsv");
+  const suppliersPath = join(directory, "suppliers.tsv");
+  writeFileSync(itemsPath, items);
+  writeFileSync(suppliersPath, suppliers);
+  try {
+    const script = fileURLToPath(new URL("../../scripts/import-stock-items.ts", import.meta.url));
+    const result = spawnSync(process.execPath, [script, itemsPath, suppliersPath], {
+      env: { ...process.env, DATABASE_URL: "", DB_PATH: ":memory:" }, encoding: "utf8",
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Created 4");
+    expect(result.stderr).toMatch(/Double Tape.*first row.*par 2.*rename.*assign/i);
+  } finally { unlinkSync(itemsPath); unlinkSync(suppliersPath); rmdirSync(directory); }
 });

@@ -44,8 +44,8 @@ it("shows the server shortfall for the same session the route returns", async ()
   } finally { dom.window.close(); await app.close(); db.close(); vi.unstubAllEnvs(); }
 });
 
-async function page(open: boolean, { fail, now, hostile = false }: {
-  fail?: "forbidden" | "offline"; now?: string; hostile?: boolean;
+async function page(open: boolean, { fail, now, hostile = false, schedule = null }: {
+  fail?: "forbidden" | "offline" | "proxy"; now?: string; hostile?: boolean; schedule?: { type: string; before?: string } | null;
 } = {}) {
   const dom = new JSDOM(read("stock.html"), { url: "http://localhost/stock.html", runScripts: "outside-only" });
   const items = [
@@ -61,13 +61,14 @@ async function page(open: boolean, { fail, now, hostile = false }: {
       const failure = fail;
       fail = undefined;
       if (failure === "offline") throw new TypeError("Failed to fetch");
+      if (failure === "proxy") return { status: 502, ok: false, json: async () => { throw new SyntaxError("Unexpected token '<'"); } };
       if (failure === "forbidden") return { status: 403, ok: false, json: async () => ({ error: "You do not have access to this tool." }) };
       payload = { items };
     } else if (url === "/api/stock/sessions") {
       session = { id: 5, counted_by: 7, counter_name: "Dani", counts: [] };
       payload = { session };
     }
-    else if (url.startsWith("/api/stock/sessions/current?")) payload = { session, shortfall: [{ item: items[0], counted: 4, short: 4 }] };
+    else if (url.startsWith("/api/stock/sessions/current?")) payload = { session, schedule, shortfall: [{ item: items[0], counted: 4, short: 4 }] };
     else if (url.startsWith("/api/stock/shortfall?")) payload = { session_id: null, shortfall: [] };
     else if (url.endsWith("/counts")) {
       const { item_id, quantity } = JSON.parse(init!.body as string);
@@ -123,6 +124,7 @@ it("renders counter and category as literal text", async () => {
 
 it.each([
   ["forbidden", "You do not have access to this tool."], ["offline", "The stocktake could not be updated. Try again."],
+  ["proxy", "The stocktake could not be updated. Try again."],
 ] as const)(
   "shows a useful error and reloads after a %s stock fetch", async (fail, message) => {
     const { dom, document } = await page(false, { fail });
@@ -141,6 +143,14 @@ it.each([
     } finally { dom.window.close(); }
   },
 );
+
+it("uses the server's scheduled type even when the browser clock reads Friday", async () => {
+  const { dom, document } = await page(false, { now: "2026-12-11T00:00:00Z", schedule: { type: "stock" } });
+  try {
+    expect(document.querySelector("#stock-schedule")?.textContent).toContain("Scheduled today: Stock");
+    expect(document.querySelector<HTMLElement>("#stock-off-schedule")?.hidden).toBe(true);
+  } finally { dom.window.close(); }
+});
 
 it("shows Friday as off-schedule and still lets the counter start and save", async () => {
   const { dom, document, fetch } = await page(false, { now: "2026-12-11T00:00:00Z" });

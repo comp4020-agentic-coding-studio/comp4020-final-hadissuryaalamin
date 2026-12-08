@@ -4,10 +4,23 @@ import { createItem, updateItem } from "./catalogue.ts";
 import { cancelRequest, sendRequest } from "./slack-request.ts";
 import { finishSessionAndRequest, saveCount, startSession } from "./sessions.ts";
 
-vi.mock("../slack/client.ts", () => ({ postMessage: vi.fn(), postThreadReply: vi.fn() }));
+vi.mock("../slack/client.ts", async (importOriginal) => ({ ...await importOriginal<typeof import("../slack/client.ts")>(), postMessage: vi.fn(), postThreadReply: vi.fn() }));
 import { postMessage, postThreadReply } from "../slack/client.ts";
 
 afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); });
+
+it("keeps a draft without calling Slack when the bot token is missing", async () => {
+  vi.stubEnv("SLACK_CHANNEL_ID", "CSTOCK");
+  vi.stubEnv("SLACK_TEST_STUB", "");
+  vi.stubEnv("SLACK_BOT_TOKEN", "");
+  const db = createConnection(":memory:");
+  try {
+    db.exec("INSERT INTO purchase_orders (id, reference, supplier) VALUES (1, 'ST-1', 'Local')");
+    expect(await sendRequest(db, 1)).toMatchObject({ ok: false, reason: "slack", slackCode: "not_configured", error: expect.stringContaining("not configured") });
+    expect(postMessage).not.toHaveBeenCalled();
+    expect(db.prepare("SELECT status, slack_attempt_id FROM purchase_orders WHERE id = 1").get()).toEqual({ status: "draft", slack_attempt_id: null });
+  } finally { db.close(); }
+});
 
 it("freezes once, posts one message per supplier, preserves a failed draft and resends it", async () => {
   vi.stubEnv("SLACK_TEST_STUB", "1");
@@ -47,6 +60,7 @@ it("freezes once, posts one message per supplier, preserves a failed draft and r
 });
 
 it("stays requested after a failed cancellation reply and cancels drafts without posting", async () => {
+  vi.stubEnv("SLACK_TEST_STUB", "1");
   const db = createConnection(":memory:");
   try {
     db.exec(`INSERT INTO purchase_orders (id, reference, supplier, status, slack_channel, slack_message_ts) VALUES

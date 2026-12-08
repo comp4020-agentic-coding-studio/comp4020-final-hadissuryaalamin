@@ -6,7 +6,7 @@ import type { ApplicationDatabase } from "../db/postgres.ts";
 import { broadcast } from "../realtime/broadcast.ts";
 import { listOrdersWithTotals, orderWithTotals, recordDelivery, type DeliveryLineInput } from "../stock/deliveries.ts";
 import { editOrder, isOrderLineQuantity, ORDER_STATUSES, type OrderedQuantity } from "../stock/orders.ts";
-import { cancelRequest, RECOUNT_REPLY, sendRequest } from "../stock/slack-request.ts";
+import { cancelRequest, RECOUNT_REPLY, requestAuditDetail, sendRequest } from "../stock/slack-request.ts";
 import { fileReport, LinenReportError, listReports } from "../stock/soiled-linen.ts";
 import { requireTool } from "./tools.ts";
 
@@ -78,7 +78,7 @@ export default async function orderRoutes(app: FastifyInstance, { db }: { db: Ap
     const action = "send-stock-request";
     if (!validId(id)) return refuse(request, reply, action, 400, ORDER_NUMBER_ERROR);
     const result = await sendRequest(db, id, request.session!.user_id);
-    await log(request, action, result.ok ? "ok" : "refused", `order #${id}`);
+    await log(request, action, result.ok ? "ok" : "refused", requestAuditDetail(id, result));
     if (!result.ok) return reply.code(REQUEST_ERROR_STATUS[result.reason]).send({ error: result.error });
     broadcast({ type: "stock-order" });
     return reply.send(result);
@@ -97,7 +97,10 @@ export default async function orderRoutes(app: FastifyInstance, { db }: { db: Ap
     }
     if (status === "cancelled") {
       const result = await cancelRequest(db, id, RECOUNT_REPLY);
-      if (!result.ok) return refuse(request, reply, action, REQUEST_ERROR_STATUS[result.reason], result.error);
+      if (!result.ok) {
+        await log(request, action, "refused", `${requestAuditDetail(id, result)}. ${result.error}`);
+        return reply.code(REQUEST_ERROR_STATUS[result.reason]).send({ error: result.error });
+      }
     } else {
       const result = await editOrder(db, id, { place: status === "placed", lines, userId: request.session!.user_id });
       if (!result.ok) return refuse(request, reply, action, result.status, result.error);

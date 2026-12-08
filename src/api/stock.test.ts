@@ -92,6 +92,23 @@ describe("GET /api/stock/items", () => {
 });
 
 describe("stock session routes", () => {
+  it("returns the Sydney schedule and its linen cut-off to the page", async () => {
+    const { app, admin, db } = world();
+    const headers = cookieFor(admin, "admin");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (const [time, schedule] of [
+        ["2026-12-07T23:59:00Z", { type: "capital_linen", before: "11 am" }],
+        ["2026-12-08T00:00:00Z", null],
+        ["2026-12-10T00:00:00Z", { type: "stock" }],
+        ["2026-12-11T00:00:00Z", null],
+      ] as const) {
+        vi.setSystemTime(new Date(time));
+        expect((await app.inject({ url: "/api/stock/sessions/current?type=stock", headers })).json()).toMatchObject({ schedule });
+      }
+    } finally { vi.useRealTimers(); await app.close(); db.close(); }
+  });
+
   it.each([
     { method: "POST", url: "/api/stock/sessions" },
     { method: "GET", url: "/api/stock/sessions/current?type=stock" },
@@ -136,7 +153,7 @@ describe("stock session routes", () => {
     expect(vi.mocked(broadcast).mock.calls.filter(([event]) => event.type === "stock-count")).toHaveLength(2);
     const current = await app.inject({ url: "/api/stock/sessions/current?type=stock", headers });
     expect(current.json().session.counts).toEqual([expect.objectContaining({ item_id: itemId, quantity: 0 })]);
-    expect((await app.inject({ url: "/api/stock/sessions/current?type=capital_linen", headers })).json()).toEqual({ session: null });
+    expect((await app.inject({ url: "/api/stock/sessions/current?type=capital_linen", headers })).json()).toMatchObject({ session: null });
   });
 
   it("rejects an invalid count and a mismatched item without broadcasting a save", async () => {

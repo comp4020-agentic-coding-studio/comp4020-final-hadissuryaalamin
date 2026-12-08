@@ -3,10 +3,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createSessionToken, SESSION_COOKIE_NAME } from "../auth/index.ts";
 import { createConnection } from "../db/connection.ts";
 import { grantTool } from "../tools/access.ts";
+import { audit } from "../audit.ts";
 import orderRoutes from "./orders.ts";
 import stockRoutes from "./stock.ts";
 
-afterEach(() => vi.unstubAllEnvs());
+vi.mock("../audit.ts", async (importOriginal) => ({ ...await importOriginal<typeof import("../audit.ts")>(), audit: vi.fn() }));
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 async function world() {
   vi.stubEnv("SLACK_TEST_STUB", "1");
@@ -107,5 +109,29 @@ it("lets an admin cancel a requested order through PATCH", async () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ order: { status: "cancelled", slack_message_ts: "1700000000.000001" } });
     expect(db.prepare("SELECT status FROM purchase_orders WHERE id = 1").get()).toEqual({ status: "cancelled" });
+  } finally { await app.close(); db.close(); }
+});
+
+it("audits Slack failure codes on finish, resend and cancellation", async () => {
+  const { app, db, headers } = await world();
+  vi.stubEnv("SLACK_TEST_STUB", "");
+  vi.stubEnv("SLACK_CHANNEL_ID", "CSTOCK");
+  vi.stubEnv("SLACK_BOT_TOKEN", "xoxb-test-token");
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ ok: false, error: "missing_scope" }))
+    .mockResolvedValueOnce(Response.json({ ok: false, error: "channel_not_found" }))
+    .mockResolvedValueOnce(Response.json({ ok: false, error: "message_not_found" }));
+  vi.stubGlobal("fetch", fetch);
+  try {
+    const start = await app.inject({ method: "POST", url: "/api/stock/sessions", headers: headers(2), payload: { type: "stock" } });
+    const finish = await app.inject({ method: "POST", url: `/api/stock/sessions/${start.json().session.id}/finish`, headers: headers(2) });
+    const { id } = finish.json().orders[0];
+    expect((await app.inject({ method: "POST", url: `/api/orders/${id}/request`, headers: headers(2) })).statusCode).toBe(502);
+    db.prepare("UPDATE purchase_orders SET status = 'requested', slack_channel = 'CSTOCK', slack_message_ts = '1.1' WHERE id = ?").run(id);
+    expect((await app.inject({ method: "PATCH", url: `/api/orders/${id}`, headers: headers(1), payload: { status: "cancelled" } })).statusCode).toBe(502);
+    for (const [action, code] of [["send-stock-request", "missing_scope"], ["send-stock-request", "channel_not_found"], ["cancel-stock-order", "message_not_found"]]) {
+      expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action, outcome: "refused", detail: expect.stringContaining(code) }));
+    }
+    expect(JSON.stringify(vi.mocked(audit).mock.calls)).not.toContain("xoxb-test-token");
   } finally { await app.close(); db.close(); }
 });
