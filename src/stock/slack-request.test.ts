@@ -20,7 +20,7 @@ it("freezes once, posts one message per supplier, preserves a failed draft and r
   const item = await createItem(db, { name: "Paper", category: "Cleaning", par: 40, supplier: "A Supply" });
   await createItem(db, { name: "Handwash", category: "Cleaning", par: 4, supplier: "B Supply" });
   await saveCount(db, session.id, item.id, 38);
-  const finished = await finishSessionAndRequest(db, session.id, 1);
+  const [finished, concurrent] = await Promise.all([finishSessionAndRequest(db, session.id, 1), finishSessionAndRequest(db, session.id, 1)]);
   expect(finished).toMatchObject({ session: { status: "finished" }, orders: [
     { status: "draft" }, { status: "requested", slack_message_ts: "1700000000.000002" },
   ] });
@@ -32,7 +32,9 @@ it("freezes once, posts one message per supplier, preserves a failed draft and r
   expect(message).toContain("Paper — 2 (par 40, counted 38)");
   expect(await saveCount(db, session.id, item.id, 39)).toEqual({ ok: false, reason: "finished" });
 
-  await finishSessionAndRequest(db, session.id, 1);
+  const second = await finishSessionAndRequest(db, session.id, 1);
+  expect([finished, concurrent, second].map((result) => result?.newlyFinished)).toEqual([true, false, false]);
+  expect(db.prepare("SELECT count(*) AS n FROM purchase_orders WHERE created_from_session_id = ?").get(session.id)).toEqual({ n: 2 });
   expect(post).toHaveBeenCalledTimes(2);
   await updateItem(db, item.id, { name: "Renamed paper", par: 80 });
   post.mockResolvedValueOnce("1700000000.000003");
@@ -42,6 +44,19 @@ it("freezes once, posts one message per supplier, preserves a failed draft and r
   expect(await cancelRequest(db, order.id, "Request cancelled — recount in progress")).toMatchObject({ ok: true });
   expect(postThreadReply).toHaveBeenCalledWith("CSTOCK", "1700000000.000003", "Request cancelled — recount in progress");
   db.close();
+});
+
+it("stays requested after a failed cancellation reply and cancels drafts without posting", async () => {
+  const db = createConnection(":memory:");
+  try {
+    db.exec(`INSERT INTO purchase_orders (id, reference, supplier, status, slack_channel, slack_message_ts) VALUES
+      (1, 'ST-1', 'Local', 'requested', 'CSTOCK', '1700000000.000001'), (2, 'ST-2', 'Local', 'draft', NULL, NULL);`);
+    vi.mocked(postThreadReply).mockRejectedValueOnce(new Error("Slack unavailable"));
+    expect(await cancelRequest(db, 1, "Cancelled")).toMatchObject({ ok: false, reason: "slack" });
+    expect(db.prepare("SELECT status, slack_attempt_id FROM purchase_orders WHERE id = 1").get()).toEqual({ status: "requested", slack_attempt_id: null });
+    expect(await cancelRequest(db, 2, "Cancelled")).toMatchObject({ ok: true, order: { status: "cancelled" } });
+    expect(postThreadReply).toHaveBeenCalledTimes(1);
+  } finally { db.close(); }
 });
 
 it("lets only one overlapping resend post and refuses cancellation after placement", async () => {

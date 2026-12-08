@@ -16,9 +16,11 @@ it("records partial and final receipts, refuses over-receipts, and derives total
     { requested: 10, ordered: 6, received: 2, outstanding: 4 }, { received: 0, outstanding: 3 },
   ] });
 
-  expect(await receive([{ order_line_id: 2, quantity: 1 }, { order_line_id: 1, quantity: 5 }])).toMatchObject({ ok: false, reason: "over-receive" });
+  expect(await receive([{ order_line_id: 2, quantity: 3 }, { order_line_id: 1, quantity: 5 }])).toMatchObject({ ok: false, reason: "over-receive" });
   expect(await receive([{ order_line_id: 1, quantity: 3 }, { order_line_id: 1, quantity: 3 }])).toMatchObject({ ok: false, reason: "invalid-lines" });
   expect(db.prepare("SELECT count(*) AS n FROM deliveries").get()).toEqual({ n: 1 });
+  expect(db.prepare("SELECT order_line_id, quantity FROM delivery_lines").all()).toEqual([{ order_line_id: 1, quantity: 2 }]);
+  expect(await orderWithTotals(db, 1)).toMatchObject({ status: "placed", outstanding: 7 });
   expect(await receive([{ order_line_id: 1, quantity: 4 }, { order_line_id: 2, quantity: 3 }])).toMatchObject({ ok: true });
   expect(await orderWithTotals(db, 1)).toMatchObject({ status: "received", received: 9, outstanding: 0 });
 

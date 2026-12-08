@@ -7,6 +7,8 @@
   const startButton = $("start-stock");
   const finishButton = $("finish-stock");
   const resultBox = $("stock-result");
+  const retryButton = $("stock-reload");
+  const unavailable = "The stocktake could not be updated. Try again.";
   const labels = { stock: "Stock", capital_linen: "Capital Linen" };
   const sydneyClock = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "2-digit", hourCycle: "h23" });
   let me;
@@ -34,10 +36,10 @@
       options.headers = { "Content-Type": "application/json" };
       options.body = JSON.stringify(body);
     }
-    const response = await fetch(url, options);
+    const response = await fetch(url, options).catch(() => { throw new Error(unavailable); });
     if (response.status === 401) location.assign("/");
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error ?? "The stocktake could not be updated. Try again.");
+    if (!response.ok) throw new Error(data.error ?? unavailable);
     return data;
   }
 
@@ -295,9 +297,8 @@
     resultVersion += 1;
     resultBox.hidden = true;
     $("stock-session-status").textContent = "Loading the stock catalogue…";
-    showError();
     render();
-    try { await reload(); } catch (error) { showError(error.message); }
+    await load();
   });
   search.addEventListener("input", renderItems);
   categoryPicker.addEventListener("change", renderItems);
@@ -311,15 +312,20 @@
     location.assign("/");
   });
 
-  (async () => {
+  async function load() {
+    retryButton.hidden = true;
+    showError();
     try {
-      me = await request("/api/me?profile=1");
+      me ??= await request("/api/me?profile=1");
       StayCrew.setUser(me.username, me.role, me.rank);
       await reload();
       StayCrew.setRole(me.role);
     } catch (error) {
       $("stock-session-status").textContent = "The stock catalogue is unavailable.";
       showError(error.message);
+      retryButton.hidden = false;
     }
-  })();
+  }
+  retryButton.addEventListener("click", () => void load());
+  void load();
 })();

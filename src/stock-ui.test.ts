@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import { expect, it, vi } from "vitest";
-
 import fastify from "fastify";
 import stockRoutes from "./api/stock.ts";
 import { createSessionToken, SESSION_COOKIE_NAME } from "./auth/index.ts";
@@ -45,18 +44,29 @@ it("shows the server shortfall for the same session the route returns", async ()
   } finally { dom.window.close(); await app.close(); db.close(); vi.unstubAllEnvs(); }
 });
 
-async function page(open: boolean) {
+async function page(open: boolean, { fail, now, hostile = false }: {
+  fail?: "forbidden" | "offline"; now?: string; hostile?: boolean;
+} = {}) {
   const dom = new JSDOM(read("stock.html"), { url: "http://localhost/stock.html", runScripts: "outside-only" });
   const items = [
     { id: 1, name: "Paper", category: "Cleaning", par: 8 },
-    { id: 2, name: "<img onerror=alert(1)>", category: "Consumables", par: null },
+    { id: 2, name: "<img onerror=alert(1)>", category: hostile ? "<script>category</script>" : "Consumables", par: null },
   ];
-  let session = open ? { id: 5, counted_by: 7, counter_name: "Counter", counts: [{ item_id: 1, quantity: 4 }] } : null;
+  let session = open ? { id: 5, counted_by: hostile ? 8 : 7, counter_name: hostile ? "<img src=x onerror=alert(1)>" : "Counter", counts: [{ item_id: 1, quantity: 4 }] } : null;
   const handlers = new Map<string, (data: unknown) => void>();
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     let payload: unknown;
     if (url.startsWith("/api/me")) payload = { user_id: 7, username: "Dani", role: "cleaner", rank: "normal" };
-    else if (url.startsWith("/api/stock/items?")) payload = { items };
+    else if (url.startsWith("/api/stock/items?")) {
+      const failure = fail;
+      fail = undefined;
+      if (failure === "offline") throw new TypeError("Failed to fetch");
+      if (failure === "forbidden") return { status: 403, ok: false, json: async () => ({ error: "You do not have access to this tool." }) };
+      payload = { items };
+    } else if (url === "/api/stock/sessions") {
+      session = { id: 5, counted_by: 7, counter_name: "Dani", counts: [] };
+      payload = { session };
+    }
     else if (url.startsWith("/api/stock/sessions/current?")) payload = { session, shortfall: [{ item: items[0], counted: 4, short: 4 }] };
     else if (url.startsWith("/api/stock/shortfall?")) payload = { session_id: null, shortfall: [] };
     else if (url.endsWith("/counts")) {
@@ -70,6 +80,10 @@ async function page(open: boolean) {
     return { status: 200, ok: true, json: async () => payload };
   });
   Object.assign(dom.window, { fetch, onRealtime: (name: string, handler: (data: unknown) => void) => handlers.set(name, handler) });
+  if (now) {
+    const timestamp = Date.parse(now);
+    Object.assign(dom.window, { Date: class extends Date { constructor() { super(timestamp); } } });
+  }
   dom.window.eval(read("shell.js"));
   dom.window.eval(read("stock.js"));
   await settle();
@@ -94,6 +108,54 @@ it("shows par, saved counts and the signed-in counter, then saves an edit before
     document.querySelector<HTMLButtonElement>("#finish-stock")!.click();
     await settle();
     expect(document.querySelector("#stock-result")?.textContent).toContain("Stocktake finished.");
+  } finally { dom.window.close(); }
+});
+
+it("renders counter and category as literal text", async () => {
+  const { dom, document } = await page(true, { hostile: true });
+  try {
+    expect(document.querySelector("#stock-session-status")?.textContent).toContain("<img src=x onerror=alert(1)>");
+    expect(document.querySelector("#stock-category")?.textContent).toContain("<script>category</script>");
+    expect(document.querySelector("#stock-items")?.textContent).toContain("<script>category</script>");
+    expect(document.querySelector("#stock-session-status img, #stock-category script, #stock-items script")).toBeNull();
+  } finally { dom.window.close(); }
+});
+
+it.each([
+  ["forbidden", "You do not have access to this tool."], ["offline", "The stocktake could not be updated. Try again."],
+] as const)(
+  "shows a useful error and reloads after a %s stock fetch", async (fail, message) => {
+    const { dom, document } = await page(false, { fail });
+    try {
+      const error = document.querySelector<HTMLElement>("#stock-error")!;
+      const retry = document.querySelector<HTMLButtonElement>("#stock-reload")!;
+      const workspace = document.querySelector<HTMLElement>("#stock-workspace")!;
+      expect(error.hidden).toBe(false);
+      expect(error.textContent).toBe(message);
+      expect(retry.hidden).toBe(false);
+      expect(workspace.hidden).toBe(true);
+      retry.click();
+      await settle();
+      expect(error.hidden).toBe(true);
+      expect(workspace.hidden).toBe(false);
+    } finally { dom.window.close(); }
+  },
+);
+
+it("shows Friday as off-schedule and still lets the counter start and save", async () => {
+  const { dom, document, fetch } = await page(false, { now: "2026-12-11T00:00:00Z" });
+  try {
+    const notice = document.querySelector<HTMLElement>("#stock-off-schedule")!;
+    expect(notice.hidden).toBe(false);
+    expect(notice.textContent).toContain("Off-schedule count");
+    document.querySelector<HTMLButtonElement>("#start-stock")!.click();
+    await settle();
+    expect(fetch).toHaveBeenCalledWith("/api/stock/sessions", expect.objectContaining({ method: "POST", body: '{"type":"stock"}' }));
+    const input = document.querySelector<HTMLInputElement>('#stock-items input[aria-label="Count for Paper"]')!;
+    input.value = "3";
+    input.dispatchEvent(new dom.window.Event("change"));
+    await settle();
+    expect(fetch).toHaveBeenCalledWith("/api/stock/sessions/5/counts", expect.objectContaining({ method: "PUT", body: '{"item_id":1,"quantity":3}' }));
   } finally { dom.window.close(); }
 });
 

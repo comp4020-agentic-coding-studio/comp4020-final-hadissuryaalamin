@@ -3,6 +3,7 @@
   const statusLabels = { draft: "Draft", requested: "Requested", placed: "Placed", received: "Received", cancelled: "Cancelled" };
   const groups = ["waiting", "placed", "completed"];
   const maxQuantity = 2_147_483_647;
+  const unavailable = "Orders are unavailable. Try again.";
   const cards = new Map();
   const active = new Set();
   let orders = [];
@@ -35,10 +36,10 @@
       options.headers = { "Content-Type": "application/json" };
       options.body = JSON.stringify(body);
     }
-    const response = await fetch(url, options);
+    const response = await fetch(url, options).catch(() => { throw new Error(unavailable); });
     if (response.status === 401) location.assign("/");
     const data = await response.json().catch(() => null);
-    if (!response.ok || !data) throw new Error(data?.error ?? "Orders are unavailable. Try again.");
+    if (!response.ok || !data) throw new Error(data?.error ?? unavailable);
     return data;
   }
 
