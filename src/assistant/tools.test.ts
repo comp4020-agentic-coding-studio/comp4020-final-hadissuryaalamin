@@ -9,8 +9,6 @@ import {
   GET_LEADERBOARD,
   GET_PROPERTIES,
   GET_REVIEWS_SUMMARY,
-  GET_LOW_STOCK,
-  GET_OPEN_ORDERS,
   PROPOSE_CLAIM_PROPERTY,
   PROPOSE_RELEASE_PROPERTY,
 } from "./tools.ts";
@@ -50,14 +48,12 @@ function insertPick(db: Database.Database, cleanerId: number, propertyId: number
 }
 
 describe("TOOLS_FOR_ROLE", () => {
-  it("gives cleaners status/leaderboard/properties/stock reads/propose-claim/propose-release/execute/cancel", () => {
+  it("gives cleaners status/leaderboard/properties/propose-claim/propose-release/execute/cancel", () => {
     const names = TOOLS_FOR_ROLE.cleaner.map((t) => t.name);
     expect(names).toEqual([
       "get_my_status",
       "get_leaderboard",
       "get_properties",
-      "get_low_stock",
-      "get_open_orders",
       "search_manuals",
       "propose_claim_property",
       "propose_release_property",
@@ -66,14 +62,12 @@ describe("TOOLS_FOR_ROLE", () => {
     ]);
   });
 
-  it("gives admins leaderboard/properties/reviews-summary/stock reads/propose-from-file/propose-from-text/execute/cancel", () => {
+  it("gives admins leaderboard/properties/reviews-summary/propose-from-file/propose-from-text/execute/cancel", () => {
     const names = TOOLS_FOR_ROLE.admin.map((t) => t.name);
     expect(names).toEqual([
       "get_leaderboard",
       "get_properties",
       "get_reviews_summary",
-      "get_low_stock",
-      "get_open_orders",
       "search_manuals",
       "propose_review_batch_from_file",
       "propose_create_cleaners_from_file",
@@ -86,7 +80,7 @@ describe("TOOLS_FOR_ROLE", () => {
   });
 
   it("uses the empty-object Anthropic input_schema shape for every read-only tool", () => {
-    for (const tool of [GET_MY_STATUS, GET_LEADERBOARD, GET_PROPERTIES, GET_REVIEWS_SUMMARY, GET_LOW_STOCK, GET_OPEN_ORDERS]) {
+    for (const tool of [GET_MY_STATUS, GET_LEADERBOARD, GET_PROPERTIES, GET_REVIEWS_SUMMARY]) {
       expect(tool.input_schema).toEqual({ type: "object", properties: {} });
     }
   });

@@ -6,7 +6,6 @@ The repository's `data/` directory holds local runtime state, private configurat
 | --- | --- |
 | `app.db`, `app.db-wal`, `app.db-shm` | Default local SQLite database and its SQLite-managed companion files |
 | `backups/` | Database backups and restore artifacts |
-| `import/` | Tab-separated catalogue exports that `pnpm stock:import` reads (client data) |
 | `models/` | Downloaded embedding and relevance model cache |
 | `evals/` | Generated evaluation reports and retrieval evidence |
 | `local-rag/` | Local RAG session state, generated test logins, provider configuration, and optional diagnostics |

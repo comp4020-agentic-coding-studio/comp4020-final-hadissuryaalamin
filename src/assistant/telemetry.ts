@@ -47,7 +47,7 @@ const safeData = z.object({
   fallbackReply: z.boolean().optional(),
   model: z.enum(["claude-sonnet-5", "scripted-replay", "other"]).optional(),
   toolName: z.enum([
-    "get_my_status", "get_leaderboard", "get_properties", "get_reviews_summary", "get_low_stock", "get_open_orders", "search_manuals",
+    "get_my_status", "get_leaderboard", "get_properties", "get_reviews_summary", "search_manuals",
     "propose_claim_property", "propose_release_property", "execute_pending_action", "cancel_pending_action",
     "propose_review_batch_from_file", "propose_create_cleaners_from_file", "propose_create_properties_from_file",
     "propose_create_cleaner", "propose_create_properties",
