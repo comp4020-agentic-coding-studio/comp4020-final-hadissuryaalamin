@@ -1,10 +1,10 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { actorLabel, audit } from "../audit.ts";
-import { requireAuth } from "../auth/index.ts";
-import { claimProperty, releaseProperty, type ClaimFailureReason, type ReleaseFailureReason } from "../claims/index.ts";
-import { getLeaderboard, getMyStatus } from "../cleaners/index.ts";
-import type { ApplicationDatabase } from "../db/postgres.ts";
-import { getPropertiesList, propertyLabel } from "../properties/index.ts";
+import { actorLabel, audit } from "../../audit.ts";
+import { requireAuth } from "../../auth/index.ts";
+import { claimProperty, releaseProperty, type ClaimFailureReason, type ReleaseFailureReason } from "./claims/index.ts";
+import { getLeaderboard, getMyStatus } from "./cleaners/index.ts";
+import type { ApplicationDatabase } from "../../db/postgres.ts";
+import { getPropertiesList, propertyLabel } from "./properties/index.ts";
 
 export default async function cleanerRoutes(app: FastifyInstance, opts: { db: ApplicationDatabase }): Promise<void> {
   const { db } = opts;

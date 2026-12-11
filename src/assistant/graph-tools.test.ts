@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { context, createEvalFixture } from "../../evals/fixtures.ts";
 import type { ManualSearchResult } from "../rag/search.ts";
 import { AssistantState, createRunToolsNode } from "./graph.ts";
-import { getProposal, setProposal } from "./proposals.ts";
+import { getProposal, setProposal } from "./proposal-store.ts";
 
 const { searchMock } = vi.hoisted(() => ({ searchMock: vi.fn() }));
 vi.mock("../rag/search.ts", () => ({ searchManuals: searchMock }));

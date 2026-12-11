@@ -1,7 +1,7 @@
-import { getLeaderboard, getMyStatus } from "../../cleaners/index.ts";
+import { getLeaderboard, getMyStatus } from "../../features/preferred-property/cleaners/index.ts";
 import type { ApplicationDatabase } from "../../db/postgres.ts";
-import { getPropertiesList } from "../../properties/index.ts";
-import { getReviewsSummary } from "../../reviews/index.ts";
+import { getPropertiesList } from "../../features/preferred-property/properties/index.ts";
+import { getReviewsSummary } from "../../features/preferred-property/reviews/index.ts";
 
 import type { RunToolContext } from "./context.ts";
 

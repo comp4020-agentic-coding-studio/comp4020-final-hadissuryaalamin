@@ -4,10 +4,10 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createConnection } from "../db/connection.ts";
 import { createSessionToken, SESSION_COOKIE_NAME } from "../auth/session.ts";
 import type { Role } from "../db/types.ts";
-import assistantRoutes from "./assistant.ts";
-import { runAssistant } from "../assistant/client.ts";
+import assistantRoutes from "./routes.ts";
+import { runAssistant } from "./client.ts";
 
-vi.mock("../assistant/client.ts", () => ({
+vi.mock("./client.ts", () => ({
   runAssistant: vi.fn(),
 }));
 

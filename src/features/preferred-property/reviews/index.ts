@@ -1,8 +1,8 @@
 import type Database from "better-sqlite3";
-import { PostgresRepository } from "../db/postgres-repository.ts";
-import { PostgresDatabase, type ApplicationDatabase } from "../db/postgres.ts";
+import { PreferredPropertyPostgres } from "../postgres.ts";
+import { PostgresDatabase, type ApplicationDatabase } from "../../../db/postgres.ts";
 import { activePeriod, capForRank, computeLeaderboard, slotsToDrop, type CleanerForLeaderboard, type PeriodedReview, type Rank } from "../ranking/index.ts";
-import { broadcast } from "../realtime/broadcast.ts";
+import { broadcast } from "../../../realtime/broadcast.ts";
 
 /** "YYYY-MM" for right now — the active review-batch period. */
 export function currentPeriod(): string {
@@ -24,7 +24,7 @@ export function applyReviewBatch(db: Database.Database, items: ReviewBatchItem[]
 export function applyReviewBatch(db: PostgresDatabase, items: ReviewBatchItem[]): Promise<void>;
 export function applyReviewBatch(db: ApplicationDatabase, items: ReviewBatchItem[]): void | Promise<void>;
 export function applyReviewBatch(db: ApplicationDatabase, items: ReviewBatchItem[]): void | Promise<void> {
-  if (db instanceof PostgresDatabase) return new PostgresRepository(db).applyReviewBatch(items).then(() => { db.afterCommit(() => broadcast({ type: "ranks:changed" })); });
+  if (db instanceof PostgresDatabase) return new PreferredPropertyPostgres(db).applyReviewBatch(items).then(() => { db.afterCommit(() => broadcast({ type: "ranks:changed" })); });
   const period = currentPeriod();
   const run = db.transaction((rows: ReviewBatchItem[]) => {
     const insert = db.prepare("INSERT INTO reviews (cleaner_id, stars, period) VALUES (?, ?, ?)");
@@ -85,12 +85,12 @@ export function applyCapDrops(db: Database.Database, cleanerId: number, rank: Ra
 }
 
 /** Body of `GET /api/reviews/summary`: stats for the most recent review period. */
-type ReviewsSummary = Awaited<ReturnType<PostgresRepository["getReviewsSummary"]>>;
+type ReviewsSummary = Awaited<ReturnType<PreferredPropertyPostgres["getReviewsSummary"]>>;
 export function getReviewsSummary(db: Database.Database): ReviewsSummary;
 export function getReviewsSummary(db: PostgresDatabase): Promise<ReviewsSummary>;
 export function getReviewsSummary(db: ApplicationDatabase): ReviewsSummary | Promise<ReviewsSummary>;
 export function getReviewsSummary(db: ApplicationDatabase): ReviewsSummary | Promise<ReviewsSummary> {
-  if (db instanceof PostgresDatabase) return new PostgresRepository(db).getReviewsSummary();
+  if (db instanceof PostgresDatabase) return new PreferredPropertyPostgres(db).getReviewsSummary();
   const periodRow = db.prepare("SELECT MAX(period) AS period FROM reviews").get() as {
     period: string | null;
   };

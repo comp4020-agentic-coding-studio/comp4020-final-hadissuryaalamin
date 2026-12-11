@@ -1,7 +1,7 @@
 import type Database from "better-sqlite3";
-import { PostgresRepository } from "../db/postgres-repository.ts";
-import { PostgresDatabase, type ApplicationDatabase } from "../db/postgres.ts";
-import type { CleanerRow, CleanerStatus, PickRow } from "../db/types.ts";
+import { PreferredPropertyPostgres } from "../postgres.ts";
+import { PostgresDatabase, type ApplicationDatabase } from "../../../db/postgres.ts";
+import type { CleanerRow, CleanerStatus, PickRow } from "../../../db/types.ts";
 import { activePeriod, capForRank, computeScore, type PeriodedReview, type Rank } from "../ranking/index.ts";
 
 /** Order used to sort the leaderboard response by tier (legend first). */
@@ -21,7 +21,7 @@ export function getMyStatus(db: Database.Database, userId: number): CleanerStatu
 export function getMyStatus(db: PostgresDatabase, userId: number): Promise<CleanerStatus | undefined>;
 export function getMyStatus(db: ApplicationDatabase, userId: number): CleanerStatus | undefined | Promise<CleanerStatus | undefined>;
 export function getMyStatus(db: ApplicationDatabase, userId: number): CleanerStatus | undefined | Promise<CleanerStatus | undefined> {
-  if (db instanceof PostgresDatabase) return new PostgresRepository(db).getMyStatus(userId);
+  if (db instanceof PostgresDatabase) return new PreferredPropertyPostgres(db).getMyStatus(userId);
   const cleaner = db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(userId) as
     | CleanerRow
     | undefined;
@@ -48,12 +48,12 @@ export function getMyStatus(db: ApplicationDatabase, userId: number): CleanerSta
 }
 
 /** Body of `GET /api/leaderboard`: every cleaner, ranked and sorted. */
-type Leaderboard = Awaited<ReturnType<PostgresRepository["getLeaderboard"]>>;
+type Leaderboard = Awaited<ReturnType<PreferredPropertyPostgres["getLeaderboard"]>>;
 export function getLeaderboard(db: Database.Database): Leaderboard;
 export function getLeaderboard(db: PostgresDatabase): Promise<Leaderboard>;
 export function getLeaderboard(db: ApplicationDatabase): Leaderboard | Promise<Leaderboard>;
 export function getLeaderboard(db: ApplicationDatabase): Leaderboard | Promise<Leaderboard> {
-  if (db instanceof PostgresDatabase) return new PostgresRepository(db).getLeaderboard();
+  if (db instanceof PostgresDatabase) return new PreferredPropertyPostgres(db).getLeaderboard();
   const rows = db
     .prepare(
       "SELECT c.user_id AS cleaner_id, c.rank, u.username FROM cleaners c JOIN users u ON u.id = c.user_id",

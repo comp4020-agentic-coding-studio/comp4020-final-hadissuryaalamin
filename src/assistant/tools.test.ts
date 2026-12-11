@@ -13,13 +13,12 @@ import {
   PROPOSE_RELEASE_PROPERTY,
 } from "./tools.ts";
 import { hashPassword, verifyPassword } from "../auth/password.ts";
-import { getProposal, clearProposal, setProposal } from "./proposals.ts";
+import { getProposal, clearProposal, setProposal } from "./proposal-store.ts";
 
 beforeAll(() => {
   process.env.SESSION_SECRET = "test-secret";
 });
 
-// Same throwaway `:memory:` DB + helper pattern as src/api/cleaner.test.ts.
 function insertUser(db: Database.Database, username: string, role: Role): number {
   const result = db
     .prepare("INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)")

@@ -1,9 +1,9 @@
 import { hashPassword } from "../../auth/password.ts";
-import { getLeaderboard } from "../../cleaners/index.ts";
+import { getLeaderboard } from "../../features/preferred-property/cleaners/index.ts";
 import type { CleanerRow, PickRow, PropertyRow } from "../../db/types.ts";
-import { capForRank } from "../../ranking/index.ts";
+import { capForRank } from "../../features/preferred-property/ranking/index.ts";
 import { parseCleanersCsv, parsePropertiesCsv, parseReviewsCsv } from "../csv.ts";
-import { setProposal } from "../proposals.ts";
+import { setProposal } from "../proposal-store.ts";
 import { type TraceOutcome } from "../telemetry.ts";
 
 import type { RunToolContext } from "./context.ts";
@@ -11,7 +11,7 @@ import { formatNameList, NO_FILE_MESSAGE, splitNewProperties } from "./shared.ts
 
 /**
  * Validates a claim for `ctx.userId` on `input.property_id` WITHOUT writing
- * anything -- same checks `claimProperty` (src/claims/index.ts) would hit, in
+ * anything -- same checks `claimProperty` would hit, in
  * the same order, re-read here rather than imported so this never performs
  * the write `claimProperty` does. On success, stores a pending proposal
  * (see ../proposals.ts) and returns the same human-readable description the

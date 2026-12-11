@@ -5,10 +5,12 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
-import adminRoutes from "./api/admin.ts";
-import assistantRoutes from "./api/assistant.ts";
-import cleanerRoutes from "./api/cleaner.ts";
-import slackRoutes from "./api/slack.ts";
+import assistantAdminRoutes from "./assistant/admin-routes.ts";
+import assistantRoutes from "./assistant/routes.ts";
+import preferredPropertyAdminRoutes from "./features/preferred-property/admin-routes.ts";
+import cleanerRoutes from "./features/preferred-property/routes.ts";
+import slackAdminRoutes from "./slack/admin-routes.ts";
+import slackRoutes from "./slack/routes.ts";
 import type { ManagedTelemetry } from "./assistant/telemetry.ts";
 import { actorLabel, audit } from "./audit.ts";
 import {
@@ -162,7 +164,9 @@ ${body}
     return reply.send(html);
   });
 
-  app.register(adminRoutes, { db });
+  app.register(preferredPropertyAdminRoutes, { db });
+  app.register(assistantAdminRoutes, { db });
+  app.register(slackAdminRoutes, { db });
   app.register(cleanerRoutes, { db });
   app.register(assistantRoutes, { db, telemetry: opts.telemetry });
   app.register(slackRoutes, { db, deps: opts.telemetry ? { telemetry: opts.telemetry } : undefined });

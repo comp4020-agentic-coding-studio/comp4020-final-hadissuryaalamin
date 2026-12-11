@@ -1,21 +1,15 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { getUsageSummary } from "../assistant/usage.ts";
-import { actorLabel, audit, type Outcome } from "../audit.ts";
-import { createCleanerAccount, requireRole } from "../auth/index.ts";
-import { isForeignKeyViolation, isUniqueViolation } from "../db/errors.ts";
-import { PostgresRepository } from "../db/postgres-repository.ts";
-import { PostgresDatabase, type ApplicationDatabase } from "../db/postgres.ts";
-import type { CleanerRow, PropertyRow } from "../db/types.ts";
-import { type Rank } from "../ranking/index.ts";
-import { broadcast } from "../realtime/broadcast.ts";
+import { actorLabel, audit, cleanerUsername, type Outcome } from "../../audit.ts";
+import { createCleanerAccount, requireRole } from "../../auth/index.ts";
+import { isForeignKeyViolation, isUniqueViolation } from "../../db/errors.ts";
+import { PostgresDatabase, type ApplicationDatabase } from "../../db/postgres.ts";
+import type { CleanerRow, PropertyRow } from "../../db/types.ts";
+import { PreferredPropertyPostgres } from "./postgres.ts";
+import type { Rank } from "./ranking/index.ts";
+import { broadcast } from "../../realtime/broadcast.ts";
 
-import { createProperty, propertyNameTaken } from "../properties/index.ts";
-import { applyCapDrops, applyReviewBatch, currentPeriod, getReviewsSummary, recomputeAndApply, type ReviewBatchItem } from "../reviews/index.ts";
-
-async function usernameOf(db: ApplicationDatabase, userId: number): Promise<string> {
-  const row = await db.prepare("SELECT username FROM users WHERE id = ?").get(userId) as { username: string } | undefined;
-  return row ? row.username : `cleaner ${userId}`;
-}
+import { createProperty, propertyNameTaken } from "./properties/index.ts";
+import { applyCapDrops, applyReviewBatch, currentPeriod, getReviewsSummary, recomputeAndApply, type ReviewBatchItem } from "./reviews/index.ts";
 
 function isReviewBatchItem(value: unknown): value is ReviewBatchItem {
   if (typeof value !== "object" || value === null) return false;
@@ -160,10 +154,10 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Appl
       }
 
       if (db instanceof PostgresDatabase) {
-        const row = await new PostgresRepository(db).overrideRank(cleanerId, rank);
+        const row = await new PreferredPropertyPostgres(db).overrideRank(cleanerId, rank);
         if (!row) return reply.code(404).send({ error: "Not found" });
         broadcast({ type: "ranks:changed" });
-        await log(request, "set-rank", "ok", `${await usernameOf(db, cleanerId)} ${existing.rank} -> ${rank}`);
+        await log(request, "set-rank", "ok", `${await cleanerUsername(db, cleanerId)} ${existing.rank} -> ${rank}`);
         return reply.send(row);
       }
       const run = db.transaction((newRank: Rank) => {
@@ -172,7 +166,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Appl
       });
       run(rank as Rank);
       broadcast({ type: "ranks:changed" });
-      await log(request, "set-rank", "ok", `${await usernameOf(db, cleanerId)} ${existing.rank} -> ${rank}`);
+      await log(request, "set-rank", "ok", `${await cleanerUsername(db, cleanerId)} ${existing.rank} -> ${rank}`);
 
       const row = db.prepare("SELECT * FROM cleaners WHERE user_id = ?").get(cleanerId) as CleanerRow;
       return reply.send(row);
@@ -194,9 +188,9 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Appl
       // Children first (no ON DELETE CASCADE on these FKs), then the
       // leaderboard is recomputed over the now-smaller cleaner pool —
       // removing someone can shift the legend/awesome cap boundary.
-      const name = await usernameOf(db, cleanerId);
+      const name = await cleanerUsername(db, cleanerId);
       if (db instanceof PostgresDatabase) {
-        const deleted = await new PostgresRepository(db).deleteCleaner(cleanerId);
+        const deleted = await new PreferredPropertyPostgres(db).deleteCleaner(cleanerId);
         if (!deleted) return reply.code(404).send({ error: "Not found" });
         broadcast({ type: "ranks:changed" });
         await log(request, "delete-cleaner", "ok", name);
@@ -217,71 +211,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Appl
     },
   );
 
-  const SLACK_ID_PATTERN = /^[UW][A-Z0-9]{2,}$/;
-  const slackRowFor = db.prepare(
-    "SELECT c.user_id AS user_id, u.username AS username, c.slack_user_id AS slack_user_id " +
-      "FROM cleaners c JOIN users u ON u.id = c.user_id WHERE c.user_id = ?",
-  );
-
-  app.get("/api/cleaners/slack", adminOnly, async (_request: FastifyRequest, reply: FastifyReply) => {
-    const rows = await db
-      .prepare(
-        "SELECT c.user_id AS user_id, u.username AS username, c.slack_user_id AS slack_user_id " +
-          "FROM cleaners c JOIN users u ON u.id = c.user_id ORDER BY u.username",
-      )
-      .all();
-    return reply.send(rows);
-  });
-
-  app.post<{ Params: { id: string }; Body: { slack_user_id?: string | null } }>(
-    "/api/cleaners/:id/slack",
-    adminOnly,
-    async (request, reply) => {
-      const cleanerId = Number(request.params.id);
-      const raw = request.body?.slack_user_id;
-      if (raw !== null && raw !== undefined && typeof raw !== "string") {
-        return reply.code(400).send({ error: "Slack member ID should look like U0123ABCD" });
-      }
-      const trimmed = typeof raw === "string" ? raw.trim() : "";
-      const slackId = trimmed === "" ? null : trimmed;
-      if (slackId !== null && !SLACK_ID_PATTERN.test(slackId)) {
-        return reply.code(400).send({ error: "Slack member ID should look like U0123ABCD" });
-      }
-
-      const existing = await db.prepare("SELECT user_id FROM cleaners WHERE user_id = ?").get(cleanerId);
-      if (!existing) {
-        return reply.code(404).send({ error: "Not found" });
-      }
-
-      if (slackId !== null) {
-        const clash = await db
-          .prepare(
-            "SELECT u.username AS username FROM cleaners c JOIN users u ON u.id = c.user_id " +
-              "WHERE c.slack_user_id = ? AND c.user_id != ?",
-          )
-          .get(slackId, cleanerId) as { username: string } | undefined;
-        if (clash) {
-          return reply
-            .code(409)
-            .send({ error: `That Slack member ID is already linked to ${clash.username}` });
-        }
-      }
-
-      try { await db.prepare("UPDATE cleaners SET slack_user_id = ? WHERE user_id = ?").run(slackId, cleanerId); }
-      catch (error) {
-        if (isUniqueViolation(error)) return reply.code(409).send({ error: "That Slack member ID is already linked to another cleaner." });
-        throw error;
-      }
-      await log(request, "link-slack", "ok", `${await usernameOf(db, cleanerId)} -> ${slackId ?? "unlinked"}`);
-      return reply.send(await slackRowFor.get(cleanerId));
-    },
-  );
-
   app.get("/api/reviews/summary", adminOnly, async (_request: FastifyRequest, reply: FastifyReply) => {
     return reply.send(await getReviewsSummary(db));
-  });
-
-  app.get("/api/assistant/usage", adminOnly, async (_request: FastifyRequest, reply: FastifyReply) => {
-    return reply.send(await getUsageSummary(db));
   });
 }

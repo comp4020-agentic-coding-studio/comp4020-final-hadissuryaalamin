@@ -7,7 +7,7 @@ import type { ManualSearchResult } from "../rag/search.ts";
 import { runAssistant } from "./client.ts";
 import { createAssistantGraph } from "./graph.ts";
 import { TOO_SLOW_TEXT } from "./limits.ts";
-import { getProposal } from "./proposals.ts";
+import { getProposal } from "./proposal-store.ts";
 import { TOOLS_FOR_ROLE } from "./tools.ts";
 
 const { createMock, searchMock } = vi.hoisted(() => ({ createMock: vi.fn(), searchMock: vi.fn() }));

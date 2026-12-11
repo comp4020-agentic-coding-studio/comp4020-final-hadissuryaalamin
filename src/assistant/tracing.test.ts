@@ -3,7 +3,7 @@ import { LangfuseGeneration, LangfuseSpan, LangfuseTool } from "@langfuse/tracin
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider, type ReadableSpan } from "@opentelemetry/sdk-trace";
 import { context, createEvalFixture } from "../../evals/fixtures.ts";
 import { PostgresDatabase } from "../db/postgres.ts";
-import { getProposal } from "./proposals.ts";
+import { getProposal } from "./proposal-store.ts";
 import { getUsageSummary } from "./usage.ts";
 import { runAssistant } from "./client.ts";
 import { createAssistantTelemetry } from "./telemetry.ts";

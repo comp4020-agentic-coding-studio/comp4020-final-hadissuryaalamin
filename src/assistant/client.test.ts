@@ -23,7 +23,7 @@ vi.mock("@anthropic-ai/sdk", () => {
 // Imported after the mock above so client.ts picks up the mocked SDK.
 const { runAssistant } = await import("./client.ts");
 const { createConnection } = await import("../db/connection.ts");
-const { setProposal, clearProposal } = await import("./proposals.ts");
+const { setProposal, clearProposal } = await import("./proposal-store.ts");
 const { getUsageSummary } = await import("./usage.ts");
 const { createEvalFixture } = await import("../../evals/fixtures.ts");
 

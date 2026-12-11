@@ -1,5 +1,5 @@
 import type { ApplicationDatabase } from "../../db/postgres.ts";
-import { propertyNameTaken } from "../../properties/index.ts";
+import { propertyNameTaken } from "../../features/preferred-property/properties/index.ts";
 
 /** Joins up to `cap` names, appending a "+N more" suffix past that. */
 export function formatNameList(names: string[], cap = 10): string {

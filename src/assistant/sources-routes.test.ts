@@ -2,7 +2,7 @@ import fastify from "fastify";
 import { afterEach, expect, it, vi } from "vitest";
 import { createEvalFixture } from "../../evals/fixtures.ts";
 import { createSessionToken } from "../auth/session.ts";
-import assistantRoutes from "./assistant.ts";
+import assistantRoutes from "./routes.ts";
 import { searchManuals } from "../rag/search.ts";
 
 vi.mock("../rag/search.ts", () => ({ searchManuals: vi.fn() }));

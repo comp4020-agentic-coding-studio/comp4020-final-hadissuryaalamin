@@ -60,8 +60,9 @@ that is convenience; a hand-written request gets the same answer.
 
 - `src/auth/guards.ts`: `requireAuth` returns 401 with no valid session.
   `requireRole("admin")` returns 401 with no session and 403 for a cleaner.
-- `src/api/admin.ts`: every route uses `requireRole("admin")`.
-- `src/api/cleaner.ts`: reads use `requireAuth`. `POST /api/picks` returns
+- The admin route plugins in `src/features/preferred-property/`, `src/assistant/`,
+  and `src/slack/` each use `requireRole("admin")`.
+- `src/features/preferred-property/routes.ts`: reads use `requireAuth`. `POST /api/picks` returns
   403 unless the role is `cleaner`, and always claims for the session's own
   user id. `releaseProperty` returns `forbidden` (403) if the pick isn't the
   caller's.
@@ -70,7 +71,7 @@ that is convenience; a hand-written request gets the same answer.
   `releaseProperty` and admin functions as the pages, under the caller's own
   user id. The model can choose whether to carry out a stored proposal, never
   what it does or for whom.
-- `src/api/slack.ts`: a Slack message only acts as the cleaner whose Slack ID
+- `src/slack/routes.ts` and `src/slack/worker.ts`: a Slack message only acts as the cleaner whose Slack ID
   the Admin linked; an unlinked Slack user gets a "not linked" reply and
   nothing runs. Requests must carry a valid Slack signature.
 
@@ -103,11 +104,11 @@ runtime logs and filter for `"audit":true`.
 
 ## How it is checked
 
-- `src/auth/guards.test.ts`, `src/api/admin.test.ts`,
-  `src/api/cleaner.test.ts`: 401 without a session, 403 for the wrong role,
+- `src/auth/guards.test.ts`, `src/admin-routes.test.ts`,
+  `src/features/preferred-property/routes.test.ts`: 401 without a session, 403 for the wrong role,
   `forbidden` when releasing someone else's pick.
 - `spec/http.test.ts`: the same boundaries against a running server.
-- `src/api/audit-routes.test.ts`: a claim race logs the winner as `ok` and
+- `src/audit-routes.test.ts`: a claim race logs the winner as `ok` and
   the loser as `refused`, by name; a cleaner releasing another's pick is
   logged as refused; creating a cleaner logs the admin's name and never the
   password.

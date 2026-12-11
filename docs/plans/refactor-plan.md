@@ -2,6 +2,8 @@
 
 Implemented on 1 December 2026. All four stages are complete in the working tree.
 
+The [feature index](../features/README.md) shows the current module locations. The layout below records the original refactor.
+
 The shared business operations now live in `claims/`, `cleaners/`, `properties/`, and `reviews/`. HTTP routes, assistant tools, database result types, evaluation fixtures, and recovery scripts use those modules. Assistant prompt assembly and the legacy loop have dedicated modules. Tool schemas, read handlers, proposal handlers, and confirmation handlers live under `assistant/tools/`, with `assistant/tools.ts` retaining the public import path. `app.ts` accepts an explicit database and optional telemetry, and `server.ts` owns runtime initialization. The sections below record the starting findings and implementation sequence.
 
 Verification completed with the pinned Node 24.21.0 runtime and installed dependencies.
@@ -25,7 +27,7 @@ The target is a single Fastify application with explicit module boundaries and t
 
 | Current dependency | Maintenance impact |
 | --- | --- |
-| Assistant tools import `claimProperty` from the cleaner routes and `applyReviewBatch` from the admin routes. The PostgreSQL repository also imports claim result and review input types from those route modules. [Assistant tools](../../src/assistant/tools.ts) · [PostgreSQL repository](../../src/db/postgres-repository.ts) | HTTP modules define contracts used by storage, assistant tools, and evaluation runners. A change to a claim result requires tracing callers across all three. |
+| Assistant tools import `claimProperty` from the cleaner routes and `applyReviewBatch` from the admin routes. The PostgreSQL repository also imports claim result and review input types from those route modules. [Assistant tools](../../src/assistant/tools.ts) · [Current Preferred Property PostgreSQL operations](../../src/features/preferred-property/postgres.ts) | HTTP modules define contracts used by storage, assistant tools, and evaluation runners. A change to a claim result requires tracing callers across all three. |
 | `client.ts` builds prompts, creates the Anthropic client, selects the orchestration mode, and runs the legacy loop. `tools.ts` defines tool schemas, checks roles, parses input, and executes proposals. [Assistant client](../../src/assistant/client.ts) · [Tools](../../src/assistant/tools.ts) | A reviewer moving tool code must also check which instructions reach the model, which tools a cleaner can see, and when a proposal can execute. |
 | The module exporting `buildApp` also creates an application instance, exports the Vercel handler, and can start a listener on import. The database module creates its connection on import. [Server](../../src/server.ts) · [Database](../../src/db/index.ts) | Tests and scripts that only need to assemble an app depend on environment setup and import order. [Local RAG script](../../scripts/dev-rag.ts) |
 

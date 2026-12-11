@@ -1,9 +1,9 @@
 import type Database from "better-sqlite3";
-import { PostgresRepository } from "../db/postgres-repository.ts";
-import { PostgresDatabase, type ApplicationDatabase } from "../db/postgres.ts";
-import type { CleanerRow, PickRow, PropertyRow } from "../db/types.ts";
+import { PreferredPropertyPostgres } from "../postgres.ts";
+import { PostgresDatabase, type ApplicationDatabase } from "../../../db/postgres.ts";
+import type { CleanerRow, PickRow, PropertyRow } from "../../../db/types.ts";
 import { capForRank } from "../ranking/index.ts";
-import { broadcast } from "../realtime/broadcast.ts";
+import { broadcast } from "../../../realtime/broadcast.ts";
 
 /** Why `claimProperty` refused -- covers every early-return the old inline handler had. */
 export type ClaimFailureReason = "forbidden" | "property-not-found" | "no-free-slot" | "already-claimed";
@@ -21,7 +21,7 @@ export function claimProperty(db: Database.Database, userId: number, propertyId:
 export function claimProperty(db: PostgresDatabase, userId: number, propertyId: number): Promise<ClaimResult>;
 export function claimProperty(db: ApplicationDatabase, userId: number, propertyId: number): ClaimResult | Promise<ClaimResult>;
 export function claimProperty(db: ApplicationDatabase, userId: number, propertyId: number): ClaimResult | Promise<ClaimResult> {
-  if (db instanceof PostgresDatabase) return new PostgresRepository(db).claimProperty(userId, propertyId).then((result) => {
+  if (db instanceof PostgresDatabase) return new PreferredPropertyPostgres(db).claimProperty(userId, propertyId).then((result) => {
     if (result.ok) db.afterCommit(() => broadcast({ type: "pick:claimed", payload: { property_id: propertyId } }));
     return result;
   });
@@ -84,7 +84,7 @@ export function releaseProperty(db: Database.Database, userId: number, pickId: n
 export function releaseProperty(db: PostgresDatabase, userId: number, pickId: number): Promise<ReleaseResult>;
 export function releaseProperty(db: ApplicationDatabase, userId: number, pickId: number): ReleaseResult | Promise<ReleaseResult>;
 export function releaseProperty(db: ApplicationDatabase, userId: number, pickId: number): ReleaseResult | Promise<ReleaseResult> {
-  if (db instanceof PostgresDatabase) return new PostgresRepository(db).releaseProperty(userId, pickId).then((result) => {
+  if (db instanceof PostgresDatabase) return new PreferredPropertyPostgres(db).releaseProperty(userId, pickId).then((result) => {
     if (result.ok) db.afterCommit(() => broadcast({ type: "pick:released", payload: { property_id: result.pick.property_id } }));
     return result;
   });

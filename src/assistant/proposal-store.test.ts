@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createConnection } from "../db/connection.ts";
-import { clearProposal, getProposal, setProposal } from "./proposals.ts";
+import { clearProposal, getProposal, setProposal } from "./proposal-store.ts";
 
 describe("proposals store", () => {
   let db: ReturnType<typeof createConnection>;

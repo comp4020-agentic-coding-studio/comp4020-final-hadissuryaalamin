@@ -2,7 +2,7 @@
 // better-sqlite3 row shapes in src/db/types.ts — these functions are pure
 // over plain data, and the caller (tasks 004/005) maps DB rows into these.
 
-import type { Rank } from "../db/types.ts";
+import type { Rank } from "../../../db/types.ts";
 
 export type { Rank };
 
