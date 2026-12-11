@@ -10,13 +10,8 @@ export default async function cleanerRoutes(app: FastifyInstance, opts: { db: Ap
   const { db } = opts;
   const authed = { preHandler: requireAuth };
 
-  app.get<{ Querystring: { profile?: string } }>("/api/me", authed, async (request, reply) => {
+  app.get("/api/me", authed, async (request: FastifyRequest, reply: FastifyReply) => {
     const userId = request.session!.user_id;
-    if (request.query.profile === "1") {
-      const profile = await db.prepare(`SELECT u.id AS user_id, u.username, u.role, c.rank
-        FROM users u LEFT JOIN cleaners c ON c.user_id = u.id WHERE u.id = ?`).get(userId);
-      return profile ? reply.send(profile) : reply.code(401).send({ error: "Sign in to continue." });
-    }
     const status = await getMyStatus(db, userId);
     if (!status) {
       return reply.code(404).send({ error: "Not a cleaner" });

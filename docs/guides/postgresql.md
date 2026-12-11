@@ -77,30 +77,7 @@ verification confirmed the official migration history and an idempotent push.
 Supabase Auth, and unused services are disabled locally. Hosted settings must
 be configured separately. Keep `staycrew` out of exposed API schemas.
 
-### Stocktake and Delivery release, 8 December 2026
-
-Hosted rollout is pending. Use the same hosted project for all four steps.
-
-1. With the owner connection, dry-run `supabase db push` using the hosted
-   commands above. Review the eight migrations from
-   `20261208090000_tool_access.sql` through `20261208160000_stock_item_import_key.sql`,
-   then apply them, confirm the migration list, and run `supabase db advisors`.
-   The migrations are additive and can run while the previous app is live.
-   [Supabase CLI reference](https://supabase.com/docs/reference/cli/supabase-db-push)
-2. Deploy the application to Vercel after the database checks pass.
-3. Set `DATABASE_URL` privately to the restricted runtime connection for that
-   hosted database. From the release checkout, run `pnpm stock:import` and
-   verify that both Stock and Capital Linen items appear in the Catalogue.
-4. In the Admin **Cleaners** page, turn on **SR Buddy** for the approved
-   cleaners. Verify that a granted cleaner sees Stocktake and Delivery on
-   the Tools page.
-
-Deploying before the migrations leaves Stocktake and Delivery without its
-tables, and the Admin Cleaners list returns an error when it reads the missing
-`tool_access` table. The Tools page still opens with role-based tools, while
-grant-based access is unavailable. Running the importer before the migrations
-fails, and granting access before the import gives SR Buddies an empty
-catalogue.
+The December 8 Stocktake migrations remain in the migration history so existing databases can keep their stock records.
 
 ## Separate runtime and owner access
 

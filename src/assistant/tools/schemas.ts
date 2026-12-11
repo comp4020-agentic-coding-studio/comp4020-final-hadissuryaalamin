@@ -49,18 +49,6 @@ export const GET_REVIEWS_SUMMARY: ToolSchema = {
   input_schema: EMPTY_INPUT_SCHEMA,
 };
 
-export const GET_LOW_STOCK: ToolSchema = {
-  name: "get_low_stock",
-  description: "Stock items below their par level, taken from the latest finished stocktake of each type (Stock and Capital Linen). Each item shows its par, what was counted and how many are short. It only reports counts someone has finished; it does not count or order anything.",
-  input_schema: EMPTY_INPUT_SCHEMA,
-};
-
-export const GET_OPEN_ORDERS: ToolSchema = {
-  name: "get_open_orders",
-  description: "Stock orders still open: requests sent to Slack and orders that have been placed, newest first. Requested orders show what was asked for; placed orders show only the lines still waiting on a delivery, with ordered, received and outstanding quantities. Read-only.",
-  input_schema: EMPTY_INPUT_SCHEMA,
-};
-
 export const PROPOSE_CLAIM_PROPERTY: ToolSchema = {
   name: "propose_claim_property",
   description:
@@ -165,8 +153,6 @@ export const TOOLS_FOR_ROLE: Record<"cleaner" | "admin", ToolSchema[]> = {
     GET_MY_STATUS,
     GET_LEADERBOARD,
     GET_PROPERTIES,
-    GET_LOW_STOCK,
-    GET_OPEN_ORDERS,
     SEARCH_MANUALS,
     PROPOSE_CLAIM_PROPERTY,
     PROPOSE_RELEASE_PROPERTY,
@@ -177,8 +163,6 @@ export const TOOLS_FOR_ROLE: Record<"cleaner" | "admin", ToolSchema[]> = {
     GET_LEADERBOARD,
     GET_PROPERTIES,
     GET_REVIEWS_SUMMARY,
-    GET_LOW_STOCK,
-    GET_OPEN_ORDERS,
     SEARCH_MANUALS,
     PROPOSE_REVIEW_BATCH_FROM_FILE,
     PROPOSE_CREATE_CLEANERS_FROM_FILE,

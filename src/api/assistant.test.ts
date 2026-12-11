@@ -73,7 +73,7 @@ describe("POST /api/assistant", () => {
       method: "POST",
       url,
       headers: { cookie },
-      payload: { message: "What is low on stock?" },
+      payload: { message: "What is the check-out cleaning procedure?" },
     });
     expect(res.statusCode).toBe(401);
     expect(res.headers["set-cookie"]).toContain(`${SESSION_COOKIE_NAME}=;`);

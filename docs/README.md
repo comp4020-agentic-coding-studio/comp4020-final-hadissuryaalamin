@@ -7,7 +7,6 @@ Use this directory for developing, operating, and reviewing StayCrew. The assist
 | Task | Guide |
 | --- | --- |
 | Understand the architecture, evaluation, and local setup | [Technical overview and developer setup](technical-overview.md) |
-| Understand the stock tool: grants, the count-to-delivery loop, the catalogue import | [Stocktake and delivery](technical-overview.md#tools-stocktake-and-delivery) |
 | Run local document retrieval | [Local RAG](guides/local-rag.md) |
 | Configure and inspect assistant tracing | [Local Langfuse](guides/local-langfuse.md) |
 | Work with PostgreSQL | [PostgreSQL](guides/postgresql.md) |
@@ -24,7 +23,6 @@ Use this directory for developing, operating, and reviewing StayCrew. The assist
 - [Product roadmap](plans/plan.md)
 - [Independent hosting migration plan](plans/migration.md)
 - [Completed code refactor and verification](plans/refactor-plan.md)
-- [Stocktake and delivery implementation plan](plans/2026-12-08-stocktake-delivery-plan.md)
 - [Original feature designs](designs/)
 
 ## Client licensing and pilot
