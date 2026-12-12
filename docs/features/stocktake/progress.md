@@ -1,0 +1,53 @@
+# Stocktake: progress log
+
+The worker updates this file after every task, in the same commit as the task. Status is `todo`, `doing`, `done` or `blocked`.
+
+- **Commit:** the short hash of the commit that finished the task.
+- **Checks:** which of V1 to V7 from [plan.md](plan.md) section 7 were run, and the real result. Write `failed` or `not run` when that is the truth.
+- **Notes:** deviations from the plan, files that were not in the plan, and anything the reviewer should look at first.
+
+| Task | Title | Status | Commit | Checks | Notes |
+| --- | --- | --- | --- | --- | --- |
+| T01 | Freeze implementation contracts | done | 53b561d | | |
+| T02a | Retire the old tables and share the PostgreSQL test setup | done | 281074a | | |
+| T02b | Create the Stocktake schema | done | f9bc585 | | |
+| T03 | Resolve current sessions and secure WebSocket upgrades | todo |  | | |
+| T04 | Preserve existing feature boundaries | todo |  | | |
+| T05 | Replace browser role guessing and extend navigation | todo |  | | |
+| T06 | Establish operation contracts, transactions, events and route composition | todo |  | | |
+| T07 | Implement scheduling and exact calculations | todo |  | | |
+| T08 | Implement Catalogue management and High TO | todo |  | | |
+| T09 | Implement Stocktake account operations | todo |  | | |
+| T10 | Implement the private Catalogue importer | todo |  | | |
+| T11 | Implement count creation, drafts, confirmation and discard | todo |  | | |
+| T12 | Implement image validation and private storage transport | todo |  | | |
+| T13 | Implement photo attachment, replacement and authorized reads | todo |  | | |
+| T14 | Implement hourly image cleanup and scheduler authentication | todo |  | | |
+| T15 | Implement pending-request rebuilding and PO allocation | todo |  | | |
+| T16 | Implement count submission and exact replay | todo |  | | |
+| T17 | Implement approval, dropping and rejection | todo |  | | |
+| T18 | Implement confirmed reductions and evidence attachment | todo |  | | |
+| T19 | Implement receipts and open-count reconciliation | todo |  | | |
+| T20 | Implement request and history read models | todo |  | | |
+| T21 | Build shared Stocktake browser components | todo |  | | |
+| T22a | Build the S1 and S2 layout and navigation | todo |  | | |
+| T22b | Add saved drafts, retry and conflicts | todo |  | | |
+| T23 | Build S3–S5 photos, review and result | todo |  | | |
+| T24 | Build S6 and S10 order browsing | todo |  | | |
+| T25 | Build S7 and S8 Purchasing actions | todo |  | | |
+| T26 | Build S9 delivery entry | todo |  | | |
+| T27 | Build S11 and S12 Catalogue browsing and supplier editing | todo |  | | |
+| T28 | Build S13 and S14 High TO and item editing | todo |  | | |
+| T29 | Build S15 and S16 history and accounts | todo |  | | |
+| T30a | Complete the route, access and regression contracts | todo |  | | |
+| T30b | Prove concurrency, retries and permanent records | todo |  | | |
+| T31a | Add the local browser runner | todo |  | | |
+| T31b | Test the full flows and compare every screen | todo |  | | |
+| T32 | Prepare operational documentation and release evidence | todo |  | | |
+
+## Questions for the owner
+
+Add a line here when the PRD, system design, contracts or plan are unclear or disagree. Do not guess. Write the task, what is unclear and the choices you see, then stop that task. Do not edit the PRD, the system design or the plan to settle it.
+
+| Task | Question | Choices seen | Answer |
+| --- | --- | --- | --- |
