@@ -12,7 +12,7 @@ The worker updates this file after every task, in the same commit as the task. S
 | T01 | Freeze implementation contracts | done | 53b561d | | |
 | T02a | Retire the old tables and share the PostgreSQL test setup | done | 281074a | | |
 | T02b | Create the Stocktake schema | done | f9bc585 | | |
-| T03 | Resolve current sessions and secure WebSocket upgrades | done |  | V1 pass, V2 62 files/512 tests pass, V3 24 tests pass, V7 clean | Also narrowed `src/assistant/routes.ts` (a T04 file) to Admin/Cleaner so the widened `Role` typechecks; T04 completes the boundary. `spec/session.test.ts` deletes users directly to avoid the parallel rank-recompute race. |
+| T03 | Resolve current sessions and secure WebSocket upgrades | done | 64755eb | V1 pass, V2 62 files/512 tests pass, V3 24 tests pass, V7 clean | Also narrowed `src/assistant/routes.ts` (a T04 file) to Admin/Cleaner so the widened `Role` typechecks; T04 completes the boundary. `spec/session.test.ts` deletes users directly to avoid the parallel rank-recompute race. |
 | T04 | Preserve existing feature boundaries | todo |  | | |
 | T05 | Replace browser role guessing and extend navigation | todo |  | | |
 | T06 | Establish operation contracts, transactions, events and route composition | todo |  | | |
