@@ -346,7 +346,10 @@ describe("database access boundaries and constraints", () => {
     const tables = (await owner.query("SELECT relname, relrowsecurity FROM pg_class WHERE relnamespace = 'staycrew'::regnamespace AND relkind = 'r' ORDER BY relname")).rows;
     expect(tables.map((row) => row.relname)).toEqual([
       "assistant_usage", "cleaners", "doc_chunks", "pending_proposals", "picks",
-      "properties", "reviews", "slack_jobs", "users",
+      "properties", "reviews", "slack_jobs",
+      "stocktake_categories", "stocktake_count_lines", "stocktake_counts", "stocktake_events",
+      "stocktake_images", "stocktake_items", "stocktake_request_lines", "stocktake_requests",
+      "stocktake_settings", "stocktake_suppliers", "users",
     ]);
     expect(tables.every((row) => row.relrowsecurity)).toBe(true);
     await owner.transaction(async (client) => {
