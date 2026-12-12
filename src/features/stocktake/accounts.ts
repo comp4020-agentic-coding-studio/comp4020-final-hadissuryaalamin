@@ -69,12 +69,17 @@ export async function createAccount(
   const account = await withStocktakeTransaction(db, async (client) => {
     const existing = (await client.query("SELECT id FROM staycrew.users WHERE username = $1", [username])).rows[0];
     if (existing) throw new StocktakeError("name_taken");
+    // Another feature, such as Cleaner creation, can insert the same globally
+    // unique username between the lookup and this INSERT. Let the unique
+    // constraint decide at that boundary instead of leaking SQLSTATE 23505.
     const row = (await client.query<{ id: number; username: string; role: Account["role"] }>(
       `INSERT INTO staycrew.users (username, password_hash, role)
        VALUES ($1, $2, $3)
+       ON CONFLICT (username) DO NOTHING
        RETURNING id, username, role`,
       [username, passwordHash, input.role],
     )).rows[0];
+    if (!row) throw new StocktakeError("name_taken");
     const saved: Account = { user_id: Number(row.id), username: row.username, role: row.role };
     await recordEvent(client, actor, {
       action: "create-account",

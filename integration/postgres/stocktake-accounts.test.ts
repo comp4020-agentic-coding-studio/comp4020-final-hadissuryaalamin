@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { createSessionToken, SESSION_COOKIE_NAME, verifyPassword } from "../../src/auth/index.ts";
 import { buildApp } from "../../src/build-app.ts";
@@ -231,6 +232,55 @@ describe("Stocktake account operations: validation and duplicates", () => {
     });
     expect(response.statusCode).toBe(409);
     expect(response.json()).toMatchObject({ code: "name_taken" });
+  });
+
+  it("returns name_taken when a Cleaner inserts the same username at the uniqueness boundary", async () => {
+    const { actor } = await admin();
+    const input = accountInput({ role: "storekeeper", password: "boundary-password" });
+    const racing = new PostgresDatabase(inject("postgresRuntimeUrl"));
+
+    // Deterministically inject the concurrent Cleaner row after the existing
+    // name lookup but before createAccount's own INSERT, so the unique
+    // username constraint, not the earlier lookup, decides the outcome.
+    type QueryCall = (text: string, values?: unknown[]) => Promise<{ rows: unknown[]; rowCount: number | null }>;
+    type ConnectCall = () => Promise<PoolClient>;
+    const originalConnect = racing.pool.connect.bind(racing.pool) as ConnectCall;
+    let injected = false;
+    (racing.pool as unknown as { connect: ConnectCall }).connect = async () => {
+      const client = await originalConnect();
+      const originalQuery = client.query.bind(client) as unknown as QueryCall;
+      (client as unknown as { query: QueryCall }).query = async (text, values) => {
+        const result = await originalQuery(text, values);
+        if (!injected && typeof text === "string" && text.includes("FROM staycrew.users WHERE username = $1")) {
+          injected = true;
+          await owner.query(
+            "INSERT INTO staycrew.users (username, password_hash, role) VALUES ($1, 'fixture-only', 'cleaner')",
+            [input.username],
+          );
+        }
+        return result;
+      };
+      return client;
+    };
+
+    try {
+      const eventsBefore = Number((await owner.query(
+        "SELECT count(*) AS count FROM staycrew.stocktake_events WHERE action = 'create-account'",
+      )).rows[0].count);
+      await expect(createAccount(racing, input, actor)).rejects.toMatchObject({ code: "name_taken" });
+      expect(injected).toBe(true);
+
+      const users = (await owner.query(
+        "SELECT role, password_hash FROM staycrew.users WHERE username = $1", [input.username],
+      )).rows;
+      expect(users).toEqual([{ role: "cleaner", password_hash: "fixture-only" }]);
+      expect(Number((await owner.query(
+        "SELECT count(*) AS count FROM staycrew.stocktake_events WHERE action = 'create-account'",
+      )).rows[0].count)).toBe(eventsBefore);
+    } finally {
+      (racing.pool as unknown as { connect: ConnectCall }).connect = originalConnect;
+      await racing.close();
+    }
   });
 
   it("refuses an existing Admin or Cleaner username", async () => {
