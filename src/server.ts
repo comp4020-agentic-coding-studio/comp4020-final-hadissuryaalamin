@@ -8,6 +8,7 @@ import { createAssistantTelemetry } from "./assistant/telemetry.ts";
 import { seedAdminIfMissing } from "./auth/index.ts";
 import { db } from "./db/index.ts";
 import { PostgresDatabase } from "./db/postgres.ts";
+import { createHostedImageStorage, hostedImageStorageConfigFromEnv } from "./features/stocktake/storage.ts";
 
 if (!process.env.SESSION_SECRET) {
   if (process.env.DATABASE_URL || process.env.VERCEL === "1") throw new Error("SESSION_SECRET must be configured for persistent deployments");
@@ -15,7 +16,14 @@ if (!process.env.SESSION_SECRET) {
 }
 
 const cloudProvider = createCloudTelemetryProvider();
-const app = buildApp({ db, telemetry: cloudProvider ? createAssistantTelemetry(cloudProvider) : undefined });
+// Private Stocktake image storage is configured only by the hosting
+// environment (design §8). Without it the photo routes return 503.
+const imageStorageConfig = hostedImageStorageConfigFromEnv();
+const app = buildApp({
+  db,
+  telemetry: cloudProvider ? createAssistantTelemetry(cloudProvider) : undefined,
+  imageStorage: imageStorageConfig ? createHostedImageStorage(imageStorageConfig) : undefined,
+});
 let initialized: Promise<void> | undefined;
 
 function initialize(): Promise<void> {
