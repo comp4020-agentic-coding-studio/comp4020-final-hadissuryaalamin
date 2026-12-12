@@ -4,12 +4,15 @@
 // validated before one transaction inserts the missing records; existing rows
 // are never updated, so Admin edits survive a repeat run.
 //
-// The CSV column contract is not recorded in the tracked specifications. This
-// parser accepts the header names implied by design §5 and the T10 plan entry,
-// ignores extra columns (including order_pack_size), and reports only row
-// locations and field names, never private values. The mapping is provisional:
-// the owner-provided header names have not been supplied, so compatibility with
-// the private files remains an owner check before the release import.
+// The owner supplied the exact source headers on 13 December 2026. Items use
+// item_id, item_name, category, count_unit, par_level, supplier_id,
+// purchase_price, order_pack_size, is_active, supplier_reference,
+// count_frequency and notes. Suppliers use supplier_id, supplier_name,
+// contact_email, contact_phone and website_url. The supplier_id values are the
+// stable import codes and also the cross-file reference from each item. The
+// legacy names kept as aliases serve the earlier synthetic fixtures. Extra
+// columns (including order_pack_size) are ignored. Reports carry only aggregate
+// totals, row locations and field names, never private values.
 
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -46,6 +49,8 @@ export type ParsedItem = {
   supplierReference: string | null;
   notes: string | null;
   countFrequency: Frequency;
+  /** False keeps an inactive source row inactive instead of forcing it active. */
+  active: boolean;
 };
 
 export type ParsedCatalogue = {
@@ -221,32 +226,50 @@ function nullablePrice(value: string, location: string): number | null {
   return number;
 }
 
+const TRUE_ENCODINGS = new Set(["true", "1", "yes", "t", "y"]);
+const FALSE_ENCODINGS = new Set(["false", "0", "no", "f", "n"]);
+
+/** Explicit encodings only. A blank cell, or a file without the is_active
+ * column, keeps the source default of active. The invalid value itself never
+ * appears in the error. */
+function parseActive(value: string, location: string): boolean {
+  const text = value.trim().toLowerCase();
+  if (text === "") return true;
+  if (TRUE_ENCODINGS.has(text)) return true;
+  if (FALSE_ENCODINGS.has(text)) return false;
+  throw new StocktakeImportError(
+    location,
+    "is_active must be true, false, 1, 0, yes, no, t, f, y or n",
+  );
+}
+
 const FREQUENCIES = new Set<Frequency>(["daily", "twice_weekly", "weekly", "monthly"]);
 
 const ITEM_REQUIRED = {
   item_id: ["item_id", "import_key"],
-  name: ["name", "item_name"],
+  name: ["item_name", "name"],
   category: ["category", "category_name"],
   count_unit: ["count_unit", "unit"],
-  par: ["par"],
-  supplier: ["supplier", "supplier_code", "supplier_name"],
+  par: ["par_level", "par"],
+  supplier: ["supplier_id", "supplier", "supplier_code", "supplier_name"],
   purchase_price: ["purchase_price", "price"],
   count_frequency: ["count_frequency", "frequency"],
 } as const;
 
 const ITEM_OPTIONAL = {
+  is_active: ["is_active"],
   supplier_reference: ["supplier_reference", "supplier_ref"],
   notes: ["notes"],
 } as const;
 
 const SUPPLIER_REQUIRED = {
-  code: ["code", "supplier_code"],
-  name: ["name", "supplier_name"],
+  code: ["supplier_id", "code", "supplier_code"],
+  name: ["supplier_name", "name"],
 } as const;
 
 const SUPPLIER_OPTIONAL = {
-  email: ["email"],
-  phone: ["phone"],
+  email: ["contact_email", "email"],
+  phone: ["contact_phone", "phone"],
   website_url: ["website_url", "website"],
 } as const;
 
@@ -288,7 +311,7 @@ export function parseCatalogueInput(itemsCsv: string, suppliersCsv: string): Par
 
   const items: ParsedItem[] = [];
   const itemKeys = new Set<string>();
-  const itemNames = new Set<string>();
+  const activeItemNames = new Set<string>();
   const itemRowsByKey = new Map<string, number>();
   for (let index = 1; index < itemRows.length; index++) {
     const row = itemRows[index];
@@ -303,7 +326,12 @@ export function parseCatalogueInput(itemsCsv: string, suppliersCsv: string): Par
     if (!category) throw new StocktakeImportError(location, "category must not be blank");
     if (!countUnit) throw new StocktakeImportError(location, "count_unit must not be blank");
     if (itemKeys.has(importKey)) throw new StocktakeImportError(location, "item_id repeats an earlier row");
-    if (itemNames.has(name.toLowerCase())) throw new StocktakeImportError(location, "name repeats an earlier row");
+    const active = parseActive(cell(row, itemColumns, "is_active"), location);
+    // The database partial unique index only covers active names, so an
+    // inactive row may reuse a name that is already present.
+    if (active && activeItemNames.has(name.toLowerCase())) {
+      throw new StocktakeImportError(location, "name repeats an earlier row");
+    }
 
     const rawSupplier = cell(row, itemColumns, "supplier").trim();
     let supplierCode: string | null = null;
@@ -329,10 +357,11 @@ export function parseCatalogueInput(itemsCsv: string, suppliersCsv: string): Par
       supplierReference: nullableText(cell(row, itemColumns, "supplier_reference")),
       notes: nullableText(cell(row, itemColumns, "notes")),
       countFrequency: frequency as Frequency,
+      active,
     };
     items.push(item);
     itemKeys.add(importKey);
-    itemNames.add(name.toLowerCase());
+    if (active) activeItemNames.add(name.toLowerCase());
     itemRowsByKey.set(importKey, index + 1);
   }
 
@@ -379,11 +408,14 @@ function planImport(parsed: ParsedCatalogue, existing: Existing): ImportPlan {
 }
 
 /** Mirrors the partial unique index on active item names, which the insert
- * plan cannot detect from import keys alone. The dry run must fail for the same
- * rows the real transaction would reject, without attempting an insert. */
+ * plan cannot detect from import keys alone. Only an incoming active row can
+ * conflict; an inactive row is legal against the same name. The dry run must
+ * fail for the same rows the real transaction would reject, without attempting
+ * an insert. */
 function activeNameConflict(parsed: ParsedCatalogue, existing: Existing): ParsedItem | undefined {
   return parsed.items.find((item) =>
-    !existing.itemKeys.has(item.importKey)
+    item.active
+    && !existing.itemKeys.has(item.importKey)
     && existing.activeItemNames.has(item.name.trim().toLowerCase()));
 }
 
@@ -500,9 +532,9 @@ export async function importStocktakeCatalogue(options: {
           `INSERT INTO staycrew.stocktake_items
              (import_key, name, category_id, count_unit, par, supplier_id, purchase_price,
               supplier_reference, notes, count_frequency, high_to_pct, active)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 15, true)`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 15, $11)`,
           [item.importKey, item.name, categoryId, item.countUnit, item.par, supplierId ?? null,
-            item.purchasePrice, item.supplierReference, item.notes, item.countFrequency],
+            item.purchasePrice, item.supplierReference, item.notes, item.countFrequency, item.active],
         );
       }
 
