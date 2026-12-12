@@ -42,6 +42,30 @@ describe("Stocktake importer CSV parsing", () => {
     const message = errorMessage(() => parseCsv('a,b\n1,"unterminated'));
     expect(message).toMatch(/csv: unterminated quoted field/);
   });
+
+  it("refuses a quote character in the middle of an unquoted field", () => {
+    const message = errorMessage(() => parseCsv('a,b\n1,2"x\n'));
+    expect(message).toMatch(/csv: quote character in an unquoted field/);
+    expect(message).not.toContain("2");
+  });
+
+  it("refuses characters after a closing quote", () => {
+    const message = errorMessage(() => parseCsv('a,b\n1,"2"x\n'));
+    expect(message).toMatch(/csv: characters after a closing quote/);
+    expect(message).not.toContain("x");
+  });
+
+  it("reports malformed member files with safe file and row context", () => {
+    const middle = errorMessage(() =>
+      parseCatalogueInput(ITEMS.replace("Bath Towel", 'Bath "Towel"'), SUPPLIERS));
+    expect(middle).toMatch(/items row 2: quote character in an unquoted field/);
+    expect(middle).not.toContain("Bath");
+
+    const trailing = errorMessage(() =>
+      parseCatalogueInput(ITEMS.replace("Bath Towel", '"Bath Towel"x'), SUPPLIERS));
+    expect(trailing).toMatch(/items row 2: characters after a closing quote/);
+    expect(trailing).not.toContain("Bath");
+  });
 });
 
 describe("Stocktake importer validation", () => {

@@ -7,7 +7,9 @@
 // The CSV column contract is not recorded in the tracked specifications. This
 // parser accepts the header names implied by design §5 and the T10 plan entry,
 // ignores extra columns (including order_pack_size), and reports only row
-// locations and field names, never private values.
+// locations and field names, never private values. The mapping is provisional:
+// the owner-provided header names have not been supplied, so compatibility with
+// the private files remains an owner check before the release import.
 
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -49,6 +51,8 @@ export type ParsedItem = {
 export type ParsedCatalogue = {
   suppliers: ParsedSupplier[];
   items: ParsedItem[];
+  /** 1-based source row for each item key, used only for safe error locations. */
+  itemRows: Map<string, number>;
 };
 
 export type ImportSummary = {
@@ -66,13 +70,24 @@ export type ImportSummary = {
 };
 
 /** RFC 4180 parsing: quoted fields, escaped quotes and newlines inside a
- * quoted field. A leading BOM is ignored. */
-export function parseCsv(text: string): string[][] {
+ * quoted field. A leading BOM is ignored. An optional source name (for example
+ * "items") adds safe file and row context without printing cell values. */
+export function parseCsv(text: string, source?: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
   let inQuotes = false;
+  let afterClosingQuote = false;
+  let rowNumber = 1;
   let index = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+
+  const malformed = (message: string): never => {
+    throw new StocktakeImportError(
+      source === undefined ? "csv" : `${source} row ${rowNumber}`,
+      message,
+    );
+  };
+
   while (index < text.length) {
     const char = text[index];
     if (inQuotes) {
@@ -83,6 +98,7 @@ export function parseCsv(text: string): string[][] {
           continue;
         }
         inQuotes = false;
+        afterClosingQuote = true;
         index += 1;
         continue;
       }
@@ -90,7 +106,29 @@ export function parseCsv(text: string): string[][] {
       index += 1;
       continue;
     }
+    if (afterClosingQuote) {
+      if (char === ",") {
+        row.push(field);
+        field = "";
+        afterClosingQuote = false;
+        index += 1;
+        continue;
+      }
+      if (char === "\r" || char === "\n") {
+        if (char === "\r" && text[index + 1] === "\n") index += 1;
+        row.push(field);
+        rows.push(row);
+        row = [];
+        field = "";
+        afterClosingQuote = false;
+        rowNumber += 1;
+        index += 1;
+        continue;
+      }
+      return malformed("characters after a closing quote");
+    }
     if (char === '"') {
+      if (field !== "") return malformed("quote character in an unquoted field");
       inQuotes = true;
       index += 1;
       continue;
@@ -107,14 +145,15 @@ export function parseCsv(text: string): string[][] {
       rows.push(row);
       row = [];
       field = "";
+      rowNumber += 1;
       index += 1;
       continue;
     }
     field += char;
     index += 1;
   }
-  if (inQuotes) throw new StocktakeImportError("csv", "unterminated quoted field");
-  if (field !== "" || row.length > 0) {
+  if (inQuotes) malformed("unterminated quoted field");
+  if (field !== "" || row.length > 0 || afterClosingQuote) {
     row.push(field);
     rows.push(row);
   }
@@ -214,7 +253,7 @@ const SUPPLIER_OPTIONAL = {
 /** Validates every supplier and item row before anything is written. Rows are
  * matched to suppliers by code first and then by name. */
 export function parseCatalogueInput(itemsCsv: string, suppliersCsv: string): ParsedCatalogue {
-  const supplierRows = parseCsv(suppliersCsv);
+  const supplierRows = parseCsv(suppliersCsv, "suppliers");
   if (supplierRows.length === 0) throw new StocktakeImportError("suppliers", "the file is empty");
   const supplierColumns = buildColumns(supplierRows[0], SUPPLIER_REQUIRED, SUPPLIER_OPTIONAL);
 
@@ -243,13 +282,14 @@ export function parseCatalogueInput(itemsCsv: string, suppliersCsv: string): Par
     byName.set(name.toLowerCase(), supplier);
   }
 
-  const itemRows = parseCsv(itemsCsv);
+  const itemRows = parseCsv(itemsCsv, "items");
   if (itemRows.length === 0) throw new StocktakeImportError("items", "the file is empty");
   const itemColumns = buildColumns(itemRows[0], ITEM_REQUIRED, ITEM_OPTIONAL);
 
   const items: ParsedItem[] = [];
   const itemKeys = new Set<string>();
   const itemNames = new Set<string>();
+  const itemRowsByKey = new Map<string, number>();
   for (let index = 1; index < itemRows.length; index++) {
     const row = itemRows[index];
     if (blankRow(row)) continue;
@@ -293,9 +333,10 @@ export function parseCatalogueInput(itemsCsv: string, suppliersCsv: string): Par
     items.push(item);
     itemKeys.add(importKey);
     itemNames.add(name.toLowerCase());
+    itemRowsByKey.set(importKey, index + 1);
   }
 
-  return { suppliers, items };
+  return { suppliers, items, itemRows: itemRowsByKey };
 }
 
 type QueryFn = (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
@@ -304,18 +345,22 @@ type Existing = {
   supplierIds: Map<string, number>;
   categoryIds: Map<string, number>;
   itemKeys: Set<string>;
+  activeItemNames: Set<string>;
 };
 
+/** Runs one query at a time so the same PoolClient is never asked to execute
+ * concurrent statements inside the advisory-lock transaction. */
 async function readExisting(query: QueryFn): Promise<Existing> {
-  const [suppliers, categories, items] = await Promise.all([
-    query("SELECT id, code FROM staycrew.stocktake_suppliers"),
-    query("SELECT id, name FROM staycrew.stocktake_categories"),
-    query("SELECT import_key FROM staycrew.stocktake_items"),
-  ]);
+  const suppliers = await query("SELECT id, code FROM staycrew.stocktake_suppliers");
+  const categories = await query("SELECT id, name FROM staycrew.stocktake_categories");
+  const items = await query("SELECT import_key, name, active FROM staycrew.stocktake_items");
   return {
     supplierIds: new Map(suppliers.rows.map((row) => [String(row.code), Number(row.id)])),
     categoryIds: new Map(categories.rows.map((row) => [String(row.name), Number(row.id)])),
     itemKeys: new Set(items.rows.map((row) => String(row.import_key))),
+    activeItemNames: new Set(items.rows
+      .filter((row) => row.active === true)
+      .map((row) => String(row.name).trim().toLowerCase())),
   };
 }
 
@@ -331,6 +376,15 @@ function planImport(parsed: ParsedCatalogue, existing: Existing): ImportPlan {
   const neededCategories = new Set(missingItems.map((item) => item.category));
   const missingCategories = [...neededCategories].filter((category) => !existing.categoryIds.has(category));
   return { missingSuppliers, missingCategories, missingItems };
+}
+
+/** Mirrors the partial unique index on active item names, which the insert
+ * plan cannot detect from import keys alone. The dry run must fail for the same
+ * rows the real transaction would reject, without attempting an insert. */
+function activeNameConflict(parsed: ParsedCatalogue, existing: Existing): ParsedItem | undefined {
+  return parsed.items.find((item) =>
+    !existing.itemKeys.has(item.importKey)
+    && existing.activeItemNames.has(item.name.trim().toLowerCase()));
 }
 
 function isCapitalLinen(supplier: ParsedSupplier): boolean {
@@ -393,6 +447,13 @@ export async function importStocktakeCatalogue(options: {
   if (options.dryRun) {
     const query: QueryFn = async (sql, params = []) => options.target.query(sql, params);
     const existing = await readExisting(query);
+    const conflict = activeNameConflict(parsed, existing);
+    if (conflict) {
+      throw new StocktakeImportError(
+        `items row ${parsed.itemRows.get(conflict.importKey) ?? "?"}`,
+        "name conflicts with an existing active item",
+      );
+    }
     return summarise(parsed, existing, planImport(parsed, existing), true);
   }
 

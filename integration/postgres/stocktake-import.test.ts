@@ -80,6 +80,44 @@ describe("Stocktake importer: dry run", () => {
     expect(await rowCount("stocktake_settings")).toBe(0);
     expect(await rowCount("stocktake_events")).toBe(0);
   });
+
+  it("rejects an active-name collision on a different import key without writing or advancing sequences", async () => {
+    await fixture.item({ name: "Bath Towel" });
+    const files = await catalogueFiles("dry-run-name-conflict");
+
+    async function sequences(): Promise<Record<string, unknown>[]> {
+      return (await owner.query(
+        `SELECT 'suppliers' AS name, last_value, is_called FROM staycrew.stocktake_suppliers_id_seq
+         UNION ALL SELECT 'categories', last_value, is_called FROM staycrew.stocktake_categories_id_seq
+         UNION ALL SELECT 'items', last_value, is_called FROM staycrew.stocktake_items_id_seq
+         ORDER BY name`,
+      )).rows;
+    }
+
+    const beforeSequences = await sequences();
+    let message = "";
+    try {
+      await importStocktakeCatalogue({ ...files, target: runtime, dryRun: true });
+      throw new Error("Expected the dry run to fail");
+    } catch (error) {
+      expect(error).toBeInstanceOf(StocktakeImportError);
+      message = (error as Error).message;
+    }
+
+    expect(message).toMatch(/items row 2: name conflicts with an existing active item/);
+    expect(message).not.toContain("Bath Towel");
+    expect(await rowCount("stocktake_suppliers")).toBe(0);
+    expect(await rowCount("stocktake_categories")).toBe(1);
+    expect(await rowCount("stocktake_items")).toBe(1);
+    expect(await rowCount("stocktake_events")).toBe(0);
+    // The dry run itself only read rows, so no identity sequence advanced.
+    expect(await sequences()).toEqual(beforeSequences);
+
+    // The real import still reaches the same database conflict and rolls back.
+    await expect(importStocktakeCatalogue({ ...files, target: runtime }))
+      .rejects.toThrow(/database: .*No rows were written/);
+    expect(await rowCount("stocktake_items")).toBe(1);
+  });
 });
 
 describe("Stocktake importer: one transactional insert", () => {
