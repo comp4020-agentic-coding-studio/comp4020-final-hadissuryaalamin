@@ -82,7 +82,7 @@ The repository already contains the application. Do not initialize another proje
 | [Vitest configs](../../../vitest.unit.config.ts) | Unit tests include `src`, `scripts` and `evals`. [HTTP tests](../../../vitest.config.ts) use `spec/**/*.test.ts`; [database tests](../../../vitest.postgres.config.ts) run serially under `integration/postgres`. |
 | [Application CI](../../../.github/workflows/preview-checks.yml) | Runs typecheck, unit and PostgreSQL checks for both Assistant modes, plus Stage 3 evaluation. [Secret scanning](../../../.github/workflows/checks.yml) is separate. |
 
-**Base branch:** build on `refactor/feature-structure` at commit `b971f5d`. It introduced `src/features/` and is not merged into `main`. Merge it first, or stack the Stocktake pull request on it. `docs/technical-overview.md` has an uncommitted edit that does not belong to this work, so leave it out.
+**Branch:** all work happens on `feat/stocktake`, which includes `main` at `2d55d01`. The reorganized `src/features/` structure was merged there on 12 December 2026. Branch parallel tasks from `feat/stocktake` and merge them back into it. Only the finished feature goes to `main`, because merging there deploys to Production.
 
 Implementation setup:
 
