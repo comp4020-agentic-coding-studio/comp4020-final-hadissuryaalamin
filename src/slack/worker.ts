@@ -5,6 +5,8 @@ import { postThreadReply as realPostThreadReply } from "./client.ts";
 import { SlackJobs } from "./jobs.ts";
 import { disabledTelemetry, type ManagedTelemetry } from "../assistant/telemetry.ts";
 
+const NOT_LINKED_REPLY = "Your Slack account isn't linked to a cleaner account yet. Ask an Admin to link it.";
+
 export interface SlackDeps {
   postThreadReply?: typeof realPostThreadReply;
   runAssistant?: typeof realRunAssistant;
@@ -41,18 +43,26 @@ export async function runSlackWorker(db: ApplicationDatabase, deps: SlackDeps = 
         try {
           const input = jobs.input(job);
           scope.recordDemoIO({ input });
-          // Recheck the linked identity on every attempt, cached reply included:
-          // a removed or re-roled Slack user must never receive a retained reply.
-          const cleaner = await db.prepare(
+          const linkedCleaner = async () => await db.prepare(
             "SELECT c.* FROM cleaners c JOIN users u ON u.id = c.user_id WHERE c.slack_user_id = ? AND u.role = 'cleaner'",
           ).get(input.slackUserId) as CleanerRow | undefined;
+          // Recheck the linked identity on every attempt, cached reply included:
+          // a removed or re-roled Slack user must never receive a retained reply.
+          const cleaner = await linkedCleaner();
           let response = jobs.response(job);
-          if (!cleaner) response = "Your Slack account isn't linked to a cleaner account yet. Ask an Admin to link it.";
+          let protectedReply = response !== undefined;
+          if (!cleaner) { response = NOT_LINKED_REPLY; protectedReply = false; }
           else if (response === undefined) {
             if (input.text.length>2000) response = "That message is too long. Please send at most 2000 characters.";
-            else response = await (deps.runAssistant ?? realRunAssistant)(input.text, { db, role: "cleaner", userId: cleaner.user_id, via: "slack",
-              ...(deps.telemetry ? { telemetry: scope } : {}) });
+            else {
+              response = await (deps.runAssistant ?? realRunAssistant)(input.text, { db, role: "cleaner", userId: cleaner.user_id, via: "slack",
+                ...(deps.telemetry ? { telemetry: scope } : {}) });
+              protectedReply = true;
+            }
           }
+          // Revalidate as close as practical to outbound delivery. If access was
+          // revoked while the model ran, neither checkpoint nor send its output.
+          if (protectedReply && !await linkedCleaner()) response = NOT_LINKED_REPLY;
           if (!await jobs.checkpoint(job,response)) { scope.update({ status: "lease_lost" }); return; }
           demoReply = response;
           await send(input.channel,input.threadTs,response);

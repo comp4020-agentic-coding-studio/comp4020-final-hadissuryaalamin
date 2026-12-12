@@ -2,9 +2,8 @@
 
 import type { ApplicationDatabase } from "../db/postgres.ts";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { buildClearSessionCookieHeader, requireAuth } from "../auth/index.ts";
+import { requireRole } from "../auth/index.ts";
 import { runAssistant, type HistoryTurn } from "./client.ts";
-import type { UserRow } from "../db/types.ts";
 import { searchManuals } from "../rag/search.ts";
 import type { ManualAnswerSource } from "../rag/answers.ts";
 import type { ManagedTelemetry } from "./telemetry.ts";
@@ -34,17 +33,9 @@ export default async function assistantRoutes(
   opts: { db: ApplicationDatabase; telemetry?: ManagedTelemetry },
 ): Promise<void> {
   const { db } = opts;
-  const authed = { preHandler: [requireAuth, async (request: FastifyRequest, reply: FastifyReply) => {
-    const session = request.session!;
-    const user = await db.prepare("SELECT role FROM users WHERE id = ?").get(session.user_id) as
-      | Pick<UserRow, "role">
-      | undefined;
-    if (!user) {
-      await reply.header("set-cookie", buildClearSessionCookieHeader()).code(401).send({ error: "Unauthorized" });
-      return;
-    }
-    session.role = user.role;
-  }] };
+  // The application's onRequest hook resolves the current database identity;
+  // this shared guard runs before route payload parsing on both endpoints.
+  const authed = { preHandler: requireRole("admin", "cleaner") };
   const tasks = new BackgroundTasks();
   if (opts.telemetry) {
     app.addHook("onResponse", async () => {
@@ -67,6 +58,14 @@ export default async function assistantRoutes(
     "/api/assistant",
     authed,
     async (request: FastifyRequest, reply: FastifyReply) => {
+      const { user_id: userId, role: currentRole } = request.session!;
+      // The shared guard has already refused every other current role. This
+      // narrowing also keeps runAssistant's Admin/Cleaner role type honest.
+      if (currentRole !== "admin" && currentRole !== "cleaner") {
+        return reply.code(403).send({ error: "Forbidden" });
+      }
+      const role = currentRole;
+
       const body = request.body as
         | { message?: string; file?: { name?: string; content?: string }; history?: unknown }
         | undefined;
@@ -94,14 +93,6 @@ export default async function assistantRoutes(
           return reply.code(400).send({ error: "history is not valid" });
         }
         history = parsed;
-      }
-
-      const { user_id: userId, role } = request.session!;
-      // The Assistant keeps its existing Admin/Cleaner surface; T04 extends this
-      // check to source inspection. Narrowing here also keeps runAssistant's
-      // role type honest after the Stocktake roles were added.
-      if (role !== "admin" && role !== "cleaner") {
-        return reply.code(403).send({ error: "Forbidden" });
       }
 
       try {

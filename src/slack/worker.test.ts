@@ -41,6 +41,67 @@ it("rechecks the linked identity before running the model", async () => {
   expect(postThreadReply).toHaveBeenCalledExactlyOnceWith("C1", "t1", NOT_LINKED);
 });
 
+it("never checkpoints or delivers a reply generated after the cleaner is unlinked mid-run", async () => {
+  await new SlackJobs(db).enqueue("worker-unlinked-mid-run", {
+    channel: "C1",
+    threadTs: "t1",
+    slackUserId: "UEVAL2",
+    text: "hello",
+  });
+  const checkpoints: string[] = [];
+  const originalCheckpoint = SlackJobs.prototype.checkpoint;
+  vi.spyOn(SlackJobs.prototype, "checkpoint").mockImplementation(function (this: SlackJobs, job, reply) {
+    checkpoints.push(reply);
+    return originalCheckpoint.call(this, job, reply);
+  });
+  const runAssistant = vi.fn(async () => {
+    // The identity is revoked while the model loop is pending.
+    unlinkCleaner();
+    return "protected reply";
+  });
+  const postThreadReply = vi.fn(async () => {});
+
+  expect(await runSlackWorker(db, { runAssistant, postThreadReply })).toBe(1);
+
+  expect(runAssistant).toHaveBeenCalledOnce();
+  expect(checkpoints).toEqual([NOT_LINKED]);
+  expect(postThreadReply).toHaveBeenCalledExactlyOnceWith("C1", "t1", NOT_LINKED);
+  expect(postThreadReply).not.toHaveBeenCalledWith("C1", "t1", "protected reply");
+});
+
+it("never checkpoints or delivers a reply generated after the cleaner changes role mid-run", async () => {
+  await new SlackJobs(db).enqueue("worker-reroled-mid-run", {
+    channel: "C1",
+    threadTs: "t1",
+    slackUserId: "UEVAL2",
+    text: "hello",
+  });
+  const checkpoints: string[] = [];
+  const originalCheckpoint = SlackJobs.prototype.checkpoint;
+  vi.spyOn(SlackJobs.prototype, "checkpoint").mockImplementation(function (this: SlackJobs, job, reply) {
+    checkpoints.push(reply);
+    return originalCheckpoint.call(this, job, reply);
+  });
+  const runAssistant = vi.fn(async () => {
+    // The legacy SQLite schema only allows Admin/Cleaner; PostgreSQL owns the Stocktake roles.
+    db.pragma("ignore_check_constraints = ON");
+    try {
+      db.prepare("UPDATE users SET role = 'storekeeper' WHERE id = ?").run(CLEANER_ID);
+    } finally {
+      db.pragma("ignore_check_constraints = OFF");
+    }
+    return "protected reply";
+  });
+  const postThreadReply = vi.fn(async () => {});
+
+  expect(await runSlackWorker(db, { runAssistant, postThreadReply })).toBe(1);
+
+  expect(runAssistant).toHaveBeenCalledOnce();
+  expect(checkpoints).toEqual([NOT_LINKED]);
+  expect(postThreadReply).toHaveBeenCalledExactlyOnceWith("C1", "t1", NOT_LINKED);
+  expect(postThreadReply).not.toHaveBeenCalledWith("C1", "t1", "protected reply");
+});
+
 it("refuses to deliver a cached reply once the identity is gone", async () => {
   const jobs = new SlackJobs(db);
   await jobs.enqueue("worker-cached", {

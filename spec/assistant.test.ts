@@ -126,15 +126,19 @@ describe("Assistant stays an Admin/Cleaner surface", () => {
     it.skipIf(!databaseUrl)(`403s a ${role} on chat and source inspection`, async () => {
       const { cookie } = await stocktakeRoleCookie(role);
 
-      const chat = await postAssistant({ message: "what is on the leaderboard?" }, cookie);
-      expect(chat.status, await chat.text()).toBe(403);
+      for (const body of [{ message: "what is on the leaderboard?" }, {}, { message: 42 }]) {
+        const chat = await postAssistant(body, cookie);
+        expect(chat.status, await chat.text()).toBe(403);
+      }
 
-      const sources = await fetch(new URL("/api/assistant/sources", baseUrl), {
-        method: "POST",
-        headers: { "content-type": "application/json", cookie },
-        body: JSON.stringify({ query: "cleaning" }),
-      });
-      expect(sources.status, await sources.text()).toBe(403);
+      for (const body of [{ query: "cleaning" }, {}, { property_id: "not-a-number" }]) {
+        const sources = await fetch(new URL("/api/assistant/sources", baseUrl), {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie },
+          body: JSON.stringify(body),
+        });
+        expect(sources.status, await sources.text()).toBe(403);
+      }
     });
   }
 });
