@@ -1,5 +1,25 @@
-import type { FastifyInstance } from "fastify";
-import type { StocktakeRouteDefinition, StocktakeRouteOptions } from "./types.ts";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import * as z from "zod";
+import {
+  createCategory,
+  createItem,
+  createSupplier,
+  listCatalogue,
+  setHighTo,
+  updateCategory,
+  updateItem,
+  updateSupplier,
+} from "./catalogue.ts";
+import { invalidInputError, StocktakeError } from "./errors.ts";
+import { stocktakeGuard, stocktakeHandler } from "./routes.ts";
+import {
+  categoryInputSchema,
+  highToInputSchema,
+  itemInputSchema,
+  supplierInputSchema,
+  type StocktakeRouteDefinition,
+  type StocktakeRouteOptions,
+} from "./types.ts";
 
 /** Catalogue paths owned by this module (contracts.md §1). T08 adds their
  * handlers; T06 only fixes the composition and access assignment. */
@@ -16,6 +36,80 @@ export const STOCKTAKE_CATALOGUE_ROUTES: readonly StocktakeRouteDefinition[] = [
   { method: "PUT", path: "/settings/high-to", roles: ["admin"] },
 ];
 
-export default async function catalogueRoutes(_app: FastifyInstance, _opts: StocktakeRouteOptions): Promise<void> {
-  // Filled by T08 and T13.
+function parseBody<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success) throw invalidInputError(result.error.issues);
+  return result.data;
+}
+
+function idFrom(request: FastifyRequest): number {
+  const id = Number((request.params as { id?: string }).id);
+  if (!Number.isSafeInteger(id) || id < 1) throw new StocktakeError("not_found");
+  return id;
+}
+
+export default async function catalogueRoutes(app: FastifyInstance, opts: StocktakeRouteOptions): Promise<void> {
+  app.get(
+    "/catalogue",
+    { onRequest: stocktakeGuard("admin") },
+    stocktakeHandler(opts, async (database, actor) => listCatalogue(database, actor)),
+  );
+
+  app.post(
+    "/items",
+    { onRequest: stocktakeGuard("admin") },
+    stocktakeHandler(
+      opts,
+      async (database, actor, request) => createItem(database, parseBody(itemInputSchema, request.body), actor),
+      201,
+    ),
+  );
+
+  app.put(
+    "/items/:id",
+    { onRequest: stocktakeGuard("admin") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      updateItem(database, idFrom(request), parseBody(itemInputSchema, request.body), actor)),
+  );
+
+  app.post(
+    "/suppliers",
+    { onRequest: stocktakeGuard("admin") },
+    stocktakeHandler(
+      opts,
+      async (database, actor, request) => createSupplier(database, parseBody(supplierInputSchema, request.body), actor),
+      201,
+    ),
+  );
+
+  app.put(
+    "/suppliers/:id",
+    { onRequest: stocktakeGuard("admin") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      updateSupplier(database, idFrom(request), parseBody(supplierInputSchema, request.body), actor)),
+  );
+
+  app.post(
+    "/categories",
+    { onRequest: stocktakeGuard("admin") },
+    stocktakeHandler(
+      opts,
+      async (database, actor, request) => createCategory(database, parseBody(categoryInputSchema, request.body), actor),
+      201,
+    ),
+  );
+
+  app.put(
+    "/categories/:id",
+    { onRequest: stocktakeGuard("admin") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      updateCategory(database, idFrom(request), parseBody(categoryInputSchema, request.body), actor)),
+  );
+
+  app.put(
+    "/settings/high-to",
+    { onRequest: stocktakeGuard("admin") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      setHighTo(database, parseBody(highToInputSchema, request.body), actor)),
+  );
 }
