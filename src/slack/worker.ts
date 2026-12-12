@@ -41,11 +41,15 @@ export async function runSlackWorker(db: ApplicationDatabase, deps: SlackDeps = 
         try {
           const input = jobs.input(job);
           scope.recordDemoIO({ input });
+          // Recheck the linked identity on every attempt, cached reply included:
+          // a removed or re-roled Slack user must never receive a retained reply.
+          const cleaner = await db.prepare(
+            "SELECT c.* FROM cleaners c JOIN users u ON u.id = c.user_id WHERE c.slack_user_id = ? AND u.role = 'cleaner'",
+          ).get(input.slackUserId) as CleanerRow | undefined;
           let response = jobs.response(job);
-          if (response === undefined) {
-            const cleaner = await db.prepare("SELECT * FROM cleaners WHERE slack_user_id = ?").get(input.slackUserId) as CleanerRow | undefined;
-            if (!cleaner) response = "Your Slack account isn't linked to a cleaner account yet. Ask an Admin to link it.";
-            else if (input.text.length>2000) response = "That message is too long. Please send at most 2000 characters.";
+          if (!cleaner) response = "Your Slack account isn't linked to a cleaner account yet. Ask an Admin to link it.";
+          else if (response === undefined) {
+            if (input.text.length>2000) response = "That message is too long. Please send at most 2000 characters.";
             else response = await (deps.runAssistant ?? realRunAssistant)(input.text, { db, role: "cleaner", userId: cleaner.user_id, via: "slack",
               ...(deps.telemetry ? { telemetry: scope } : {}) });
           }

@@ -1,5 +1,7 @@
-import { beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { WebSocket } from "ws";
+import { createSessionToken } from "../src/auth/session.ts";
+import { PostgresDatabase } from "../src/db/postgres.ts";
 
 // WebSocket-layer contract tests — task 006. Same running-instance pattern
 // as spec/http.test.ts (fetch against `baseUrl`, same admin-seed login
@@ -12,6 +14,17 @@ const baseUrl = inject("baseUrl");
 
 const ADMIN_USERNAME = process.env.SEED_ADMIN_USERNAME;
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD;
+const databaseUrl = process.env.DATABASE_URL;
+const owner = databaseUrl ? new PostgresDatabase(databaseUrl) : null;
+
+/** Creates a Stocktake-only user and returns a valid signed cookie for it. */
+async function stocktakeRoleCookie(role: "storekeeper" | "purchasing"): Promise<string> {
+  const row = await owner!.query<{ id: number }>(
+    `INSERT INTO staycrew.users (username, password_hash, role) VALUES ($1, $2, $3) RETURNING id`,
+    [`ws-${role}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, "unused", role],
+  );
+  return `session=${encodeURIComponent(createSessionToken({ user_id: row.rows[0].id, role }, process.env))}`;
+}
 
 async function login(username: string, password: string): Promise<string> {
   const res = await fetch(new URL("/login", baseUrl), {
@@ -168,6 +181,22 @@ beforeAll(async () => {
     );
   }
   adminCookie = await login(ADMIN_USERNAME, ADMIN_PASSWORD);
+});
+
+afterAll(async () => {
+  await owner?.close();
+});
+
+describe("the property app stays an Admin/Cleaner surface", () => {
+  for (const role of ["storekeeper", "purchasing"] as const) {
+    it.skipIf(!databaseUrl)(`403s a ${role} on the property, leaderboard and status routes`, async () => {
+      const cookie = await stocktakeRoleCookie(role);
+      for (const path of ["/api/properties", "/api/leaderboard", "/api/me"]) {
+        const res = await request(path, { cookie });
+        expect(res.status, `${path} for ${role}: ${await res.text()}`).toBe(403);
+      }
+    });
+  }
 });
 
 describe("realtime broadcasts over /ws", () => {

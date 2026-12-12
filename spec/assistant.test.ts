@@ -1,4 +1,6 @@
-import { beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { createSessionToken } from "../src/auth/session.ts";
+import { PostgresDatabase } from "../src/db/postgres.ts";
 
 // HTTP-contract tests for POST /api/assistant (task 006), same running-server
 // pattern as spec/http.test.ts: talks to the real app over HTTP, baseUrl from
@@ -60,6 +62,23 @@ function postAssistant(body: unknown, cookie?: string): Promise<Response> {
 
 let adminCookie: string;
 
+const databaseUrl = process.env.DATABASE_URL;
+const owner = databaseUrl ? new PostgresDatabase(databaseUrl) : null;
+
+function uniqueName(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** Creates a user with a Stocktake-only role and returns a signed cookie for it. */
+async function stocktakeRoleCookie(role: "storekeeper" | "purchasing"): Promise<{ userId: number; cookie: string }> {
+  const row = await owner!.query<{ id: number }>(
+    `INSERT INTO staycrew.users (username, password_hash, role) VALUES ($1, $2, $3) RETURNING id`,
+    [uniqueName(`assistant-${role}`), "unused", role],
+  );
+  const userId = row.rows[0].id;
+  return { userId, cookie: `session=${encodeURIComponent(createSessionToken({ user_id: userId, role }, process.env))}` };
+}
+
 beforeAll(async () => {
   if (!ADMIN_USERNAME || !ADMIN_PASSWORD) {
     throw new Error(
@@ -96,4 +115,26 @@ describe("POST /api/assistant", () => {
     const res = await postAssistant({ message: "a".repeat(2001) }, adminCookie);
     expect(res.status).toBe(400);
   });
+});
+
+describe("Assistant stays an Admin/Cleaner surface", () => {
+  afterAll(async () => {
+    await owner?.close();
+  });
+
+  for (const role of ["storekeeper", "purchasing"] as const) {
+    it.skipIf(!databaseUrl)(`403s a ${role} on chat and source inspection`, async () => {
+      const { cookie } = await stocktakeRoleCookie(role);
+
+      const chat = await postAssistant({ message: "what is on the leaderboard?" }, cookie);
+      expect(chat.status, await chat.text()).toBe(403);
+
+      const sources = await fetch(new URL("/api/assistant/sources", baseUrl), {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ query: "cleaning" }),
+      });
+      expect(sources.status, await sources.text()).toBe(403);
+    });
+  }
 });
