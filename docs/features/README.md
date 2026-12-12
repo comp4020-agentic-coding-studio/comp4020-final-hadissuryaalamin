@@ -9,6 +9,7 @@ Use this index to find the code and existing design material for a feature. Add 
 | Assistant | [Web routes](../../src/assistant/routes.ts), [`runAssistant`](../../src/assistant/client.ts), [LangGraph](../../src/assistant/graph.ts), [tools](../../src/assistant/tools/), [proposal storage](../../src/assistant/proposal-store.ts) | [Orchestration](../decisions/0010-langgraph-orchestration.md), [action design](../designs/2026-10-08-assistant-actions-design.md) |
 | SOPs and property documents | [Retrieval and ingestion logic](../../src/rag/), [knowledge corpus](../../knowledge/) | [Property documents guide](../guides/property-documents.md) |
 | Slack | [Webhook and recovery routes](../../src/slack/routes.ts), [account mapping routes](../../src/slack/admin-routes.ts), [worker and jobs](../../src/slack/) | [Slack design](../designs/2026-10-12-slack-integration-design.md), [serverless state](../guides/serverless-state.md) |
+| Stocktake (not built yet) | None | [PRD](stocktake/PRD.md), [system design](stocktake/system-design.md), [mockups](stocktake/mockups/README.md), [plan](stocktake/plan.md) |
 
 ## Adding a feature to the application
 
