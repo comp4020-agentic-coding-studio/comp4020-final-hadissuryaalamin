@@ -4,6 +4,12 @@ import type { PostgresDatabase } from "../../db/postgres.ts";
 import { addLine, confirmLine, discardCount, getCount, listToday, saveLine, startCount } from "./counts.ts";
 import { invalidInputError, StocktakeError } from "./errors.ts";
 import {
+  registerImageUploadErrorHandler,
+  removeCountPhoto,
+  uploadCountPhoto,
+} from "./images.ts";
+import {
+  IMAGE_UPLOAD_ROUTE_OPTIONS,
   replyStocktakeError,
   stocktakeActorFromSession,
   stocktakeGuard,
@@ -12,8 +18,10 @@ import {
 import { requireStocktakeDatabase } from "./transaction.ts";
 import {
   addLineInputSchema,
+  areaSchema,
   lineConfirmInputSchema,
   lineSaveInputSchema,
+  type Area,
   type StocktakeActor,
   type StocktakeRouteDefinition,
   type StocktakeRouteOptions,
@@ -47,6 +55,15 @@ function idFrom(request: FastifyRequest, name = "id"): number {
   return id;
 }
 
+function areaFrom(request: FastifyRequest): Area {
+  const value = (request.query as { area?: unknown }).area;
+  const result = areaSchema.safeParse(value);
+  if (!result.success) {
+    throw invalidInputError([{ path: ["area"], message: "Choose a count area." }]);
+  }
+  return result.data;
+}
+
 /** The same common boundary as `stocktakeHandler`, but the success status
  * depends on whether the operation created a row (contracts.md §8: creating
  * returns 201, an already-open count or line returns 200). */
@@ -75,6 +92,8 @@ function dynamicHandler<T>(
 }
 
 export default async function countRoutes(app: FastifyInstance, opts: StocktakeRouteOptions): Promise<void> {
+  registerImageUploadErrorHandler(app);
+
   app.get(
     "/today",
     { onRequest: stocktakeGuard("storekeeper") },
@@ -129,6 +148,20 @@ export default async function countRoutes(app: FastifyInstance, opts: StocktakeR
       const outcome = await addLine(database, idFrom(request), parseBody(addLineInputSchema, request.body), actor);
       return { result: { line: outcome.line }, status: outcome.created ? 201 : 200 };
     }),
+  );
+
+  app.post(
+    "/counts/:id/photos",
+    { onRequest: stocktakeGuard("storekeeper"), ...IMAGE_UPLOAD_ROUTE_OPTIONS },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      uploadCountPhoto(database, opts.imageStorage, idFrom(request), areaFrom(request), request.body as Buffer, actor), 201),
+  );
+
+  app.delete(
+    "/counts/:id/photos/:imageId",
+    { onRequest: stocktakeGuard("storekeeper") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      removeCountPhoto(database, idFrom(request), idFrom(request, "imageId"), actor)),
   );
 
   app.post(

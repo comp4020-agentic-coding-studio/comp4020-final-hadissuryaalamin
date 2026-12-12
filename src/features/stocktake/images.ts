@@ -3,10 +3,22 @@
 // upload, so an interrupted upload leaves a discoverable row for the clean-up
 // job. Neither bytes nor storage credentials are ever logged.
 
+import { createHash } from "node:crypto";
+import type { FastifyInstance } from "fastify";
+import { audit, actorLabel, type AuditInput } from "../../audit.ts";
 import type { PostgresDatabase } from "../../db/postgres.ts";
-import { StocktakeError } from "./errors.ts";
+import { StocktakeError, STOCKTAKE_ERROR_MESSAGE } from "./errors.ts";
+import { changeDetail, recordEvent } from "./events.ts";
 import { IMAGE_MAX_BYTES, randomObjectKey } from "./storage.ts";
-import type { Area, StocktakeImageStorage } from "./types.ts";
+import { withStocktakeTransaction } from "./transaction.ts";
+import {
+  authorizeActor,
+  type Area,
+  type ItemPhotoResponse,
+  type Photo,
+  type StocktakeActor,
+  type StocktakeImageStorage,
+} from "./types.ts";
 
 export const IMAGE_CONTENT_TYPE = "image/jpeg" as const;
 
@@ -201,4 +213,393 @@ export function postgresImageMetadataStore(db: PostgresDatabase): ImageMetadataS
       );
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Photo attachment, replacement, removal and protected reads (task T13).
+// ---------------------------------------------------------------------------
+
+type Queryable = {
+  query(text: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
+};
+
+type CountPhotoRow = {
+  image_id: number;
+  area: Area;
+  created_at: string;
+  usable: boolean;
+};
+
+type AttachRow = {
+  id: number;
+  kind: ImageKind;
+  count_id: number | null;
+  area: Area | null;
+  item_id: number | null;
+  created_by: number;
+  stored_at: string | null;
+  attached_at: string | null;
+  deleted_at: string | null;
+  purged_at: string | null;
+};
+
+type ImageReadRow = AttachRow & {
+  object_key: string;
+  count_usable: boolean;
+  current_item_image: number | null;
+};
+
+async function rows<T extends Record<string, unknown>>(
+  source: Queryable,
+  text: string,
+  values: unknown[] = [],
+): Promise<T[]> {
+  return (await source.query(text, values)).rows as T[];
+}
+
+function requireOpenCount(source: Queryable, countId: number): Promise<{ count_date: string }> {
+  return rows<{ count_date: string; status: string }>(
+    source,
+    "SELECT count_date::text AS count_date, status FROM staycrew.stocktake_counts WHERE id = $1",
+    [countId],
+  ).then(([row]) => {
+    if (!row) throw new StocktakeError("not_found");
+    if (row.status === "submitted") throw new StocktakeError("count_submitted");
+    if (row.status === "discarded") throw new StocktakeError("count_discarded");
+    return { count_date: row.count_date };
+  });
+}
+
+async function requireItem(source: Queryable, itemId: number): Promise<{ image_id: number | null }> {
+  const row = (await rows<{ image_id: number | null }>(
+    source,
+    "SELECT image_id FROM staycrew.stocktake_items WHERE id = $1",
+    [itemId],
+  ))[0];
+  if (!row) throw new StocktakeError("not_found");
+  return { image_id: row.image_id === null ? null : Number(row.image_id) };
+}
+
+function verifyUploadedRow(
+  row: AttachRow | undefined,
+  expected: { kind: ImageKind; createdBy: number; countId?: number; area?: Area; itemId?: number },
+): AttachRow {
+  if (
+    !row ||
+    row.kind !== expected.kind ||
+    row.created_by !== expected.createdBy ||
+    row.stored_at === null ||
+    row.deleted_at !== null ||
+    row.purged_at !== null ||
+    (expected.countId !== undefined && row.count_id !== expected.countId) ||
+    (expected.area !== undefined && row.area !== expected.area) ||
+    (expected.itemId !== undefined && row.item_id !== expected.itemId)
+  ) {
+    throw new StocktakeError("not_found");
+  }
+  return row;
+}
+
+async function writeAudit(
+  db: PostgresDatabase,
+  actor: StocktakeActor,
+  action: string,
+  detail: string,
+): Promise<void> {
+  if (actor.userId === null) return;
+  const label = await actorLabel(db, actor.userId);
+  audit({
+    ...label,
+    via: actor.via === "slack" ? "slack" : "web",
+    action,
+    outcome: "ok",
+    detail,
+  } satisfies AuditInput);
+}
+
+/** The count response list. An attached photo is usable only while the shared
+ * predicate holds. Expired metadata stays visible as the "Photo deleted after
+ * 90 days" notice, including after the clean-up job purges the object; an
+ * explicitly removed photo that has not expired leaves the list entirely. */
+export async function readCountPhotos(source: Queryable, countId: number): Promise<Photo[]> {
+  const result = await rows<CountPhotoRow>(
+    source,
+    `SELECT img.id AS image_id, img.area, img.created_at,
+            (${usableCountPhotoCondition("img")}) AS usable
+     FROM staycrew.stocktake_images img
+     WHERE img.kind = 'count_area' AND img.count_id = $1
+       AND img.attached_at IS NOT NULL
+       AND (img.deleted_at IS NULL OR ${expiredCountPhotoCondition("img")})
+     ORDER BY img.created_at, img.id`,
+    [countId],
+  );
+  return result.map((row) => ({
+    image_id: row.usable ? row.image_id : null,
+    area: row.area,
+    taken_at: row.created_at,
+    expired: !row.usable,
+  }));
+}
+
+export async function uploadCountPhoto(
+  db: PostgresDatabase,
+  storage: StocktakeImageStorage | undefined,
+  countId: number,
+  area: Area,
+  bytes: Buffer | Uint8Array,
+  actor: StocktakeActor,
+  metadataStore: ImageMetadataStore = postgresImageMetadataStore(db),
+): Promise<{ photos: Photo[] }> {
+  authorizeActor(actor, ["storekeeper"]);
+  if (actor.userId === null) throw new StocktakeError("stocktake_unavailable");
+  await requireOpenCount(db, countId);
+  const uploaded = await uploadImage(metadataStore, storage, {
+    kind: "count_area",
+    countId,
+    area,
+    requestLineId: null,
+    itemId: null,
+    bytes,
+    createdBy: actor.userId,
+  });
+
+  const outcome = await withStocktakeTransaction(db, async (client) => {
+    await requireOpenCount(client, countId);
+    const row = (await rows<AttachRow>(
+      client,
+      "SELECT id, kind, count_id, area, item_id, created_by, stored_at, attached_at, deleted_at, purged_at FROM staycrew.stocktake_images WHERE id = $1",
+      [uploaded.id],
+    ))[0];
+    verifyUploadedRow(row, { kind: "count_area", createdBy: actor.userId, countId, area });
+    await client.query(
+      "UPDATE staycrew.stocktake_images SET attached_at = clock_timestamp() WHERE id = $1 AND attached_at IS NULL",
+      [uploaded.id],
+    );
+    await recordEvent(client, actor, {
+      action: "attach-count-photo",
+      entityType: "count",
+      entityId: countId,
+      detail: changeDetail(null, { image_id: uploaded.id, area }),
+    });
+    return { photos: await readCountPhotos(client, countId) };
+  });
+  await writeAudit(db, actor, "attach-count-photo", `count #${countId} image #${uploaded.id}`);
+  return outcome;
+}
+
+export async function removeCountPhoto(
+  db: PostgresDatabase,
+  countId: number,
+  imageId: number,
+  actor: StocktakeActor,
+): Promise<{ photos: Photo[] }> {
+  authorizeActor(actor, ["storekeeper"]);
+  if (actor.userId === null) throw new StocktakeError("stocktake_unavailable");
+  const outcome = await withStocktakeTransaction(db, async (client) => {
+    await requireOpenCount(client, countId);
+    const row = (await rows<{ attached_at: string | null; deleted_at: string | null; area: Area }>(
+      client,
+      `SELECT attached_at, deleted_at, area
+       FROM staycrew.stocktake_images
+       WHERE id = $1 AND kind = 'count_area' AND count_id = $2`,
+      [imageId, countId],
+    ))[0];
+    if (!row || row.attached_at === null) throw new StocktakeError("not_found");
+    let changed = false;
+    if (row.deleted_at === null) {
+      await client.query(
+        "UPDATE staycrew.stocktake_images SET deleted_at = clock_timestamp() WHERE id = $1",
+        [imageId],
+      );
+      await recordEvent(client, actor, {
+        action: "remove-count-photo",
+        entityType: "count",
+        entityId: countId,
+        detail: changeDetail({ image_id: imageId, area: row.area }, { deleted_at: "set" }),
+      });
+      changed = true;
+    }
+    return { photos: await readCountPhotos(client, countId), changed };
+  });
+  if (outcome.changed) await writeAudit(db, actor, "remove-count-photo", `count #${countId} image #${imageId}`);
+  return { photos: outcome.photos };
+}
+
+export async function uploadItemPhoto(
+  db: PostgresDatabase,
+  storage: StocktakeImageStorage | undefined,
+  itemId: number,
+  bytes: Buffer | Uint8Array,
+  actor: StocktakeActor,
+  metadataStore: ImageMetadataStore = postgresImageMetadataStore(db),
+): Promise<ItemPhotoResponse> {
+  authorizeActor(actor, ["admin"]);
+  if (actor.userId === null) throw new StocktakeError("stocktake_unavailable");
+  await requireItem(db, itemId);
+  const uploaded = await uploadImage(metadataStore, storage, {
+    kind: "item_photo",
+    countId: null,
+    area: null,
+    requestLineId: null,
+    itemId,
+    bytes,
+    createdBy: actor.userId,
+  });
+
+  const outcome = await withStocktakeTransaction(db, async (client) => {
+    const item = (await rows<{ image_id: number | null }>(
+      client,
+      "SELECT image_id FROM staycrew.stocktake_items WHERE id = $1 FOR UPDATE",
+      [itemId],
+    ))[0];
+    if (!item) throw new StocktakeError("not_found");
+    const row = (await rows<AttachRow>(
+      client,
+      "SELECT id, kind, count_id, area, item_id, created_by, stored_at, attached_at, deleted_at, purged_at FROM staycrew.stocktake_images WHERE id = $1",
+      [uploaded.id],
+    ))[0];
+    verifyUploadedRow(row, { kind: "item_photo", createdBy: actor.userId, itemId });
+    const previous = item.image_id === null ? null : Number(item.image_id);
+    if (previous !== null && previous !== uploaded.id) {
+      // Revoke the old address inside the replacement transaction (design §8).
+      await client.query(
+        "UPDATE staycrew.stocktake_images SET deleted_at = clock_timestamp() WHERE id = $1 AND deleted_at IS NULL",
+        [previous],
+      );
+    }
+    await client.query(
+      "UPDATE staycrew.stocktake_images SET attached_at = clock_timestamp() WHERE id = $1 AND attached_at IS NULL",
+      [uploaded.id],
+    );
+    await client.query(
+      "UPDATE staycrew.stocktake_items SET image_id = $2 WHERE id = $1",
+      [itemId, uploaded.id],
+    );
+    await recordEvent(client, actor, {
+      action: "set-item-photo",
+      entityType: "item",
+      entityId: itemId,
+      detail: changeDetail(
+        { image_id: previous },
+        { image_id: uploaded.id },
+      ),
+    });
+    return { image_id: uploaded.id };
+  });
+  await writeAudit(db, actor, "set-item-photo", `item #${itemId} image #${uploaded.id}`);
+  return outcome;
+}
+
+export async function removeItemPhoto(
+  db: PostgresDatabase,
+  itemId: number,
+  actor: StocktakeActor,
+): Promise<ItemPhotoResponse> {
+  authorizeActor(actor, ["admin"]);
+  if (actor.userId === null) throw new StocktakeError("stocktake_unavailable");
+  const outcome = await withStocktakeTransaction(db, async (client) => {
+    const item = (await rows<{ image_id: number | null }>(
+      client,
+      "SELECT image_id FROM staycrew.stocktake_items WHERE id = $1 FOR UPDATE",
+      [itemId],
+    ))[0];
+    if (!item) throw new StocktakeError("not_found");
+    const previous = item.image_id === null ? null : Number(item.image_id);
+    if (previous === null) return { image_id: null, changed: false };
+    await client.query(
+      "UPDATE staycrew.stocktake_images SET deleted_at = clock_timestamp() WHERE id = $1 AND deleted_at IS NULL",
+      [previous],
+    );
+    await client.query("UPDATE staycrew.stocktake_items SET image_id = NULL WHERE id = $1", [itemId]);
+    await recordEvent(client, actor, {
+      action: "remove-item-photo",
+      entityType: "item",
+      entityId: itemId,
+      detail: changeDetail({ image_id: previous }, { image_id: null }),
+    });
+    return { image_id: null, changed: true };
+  });
+  if (outcome.changed) await writeAudit(db, actor, "remove-item-photo", `item #${itemId}`);
+  return { image_id: null };
+}
+
+export type ReadImageResult = {
+  bytes: Buffer;
+  contentType: typeof IMAGE_CONTENT_TYPE;
+  cacheControl: "private, no-store" | "private, no-cache";
+  etag: string | null;
+};
+
+/** Every image request is authorized first. Usability is rechecked on each
+ * call, including an ETag revalidation, so a cached item photo cannot receive
+ * 304 after replacement, removal or loss of access. */
+export async function readImage(
+  db: PostgresDatabase,
+  storage: StocktakeImageStorage | undefined,
+  imageId: number,
+  actor: StocktakeActor,
+): Promise<ReadImageResult> {
+  authorizeActor(actor, ["admin", "storekeeper", "purchasing"]);
+  if (!storage) throw new StocktakeError("image_storage_unavailable");
+  const row = (await rows<ImageReadRow>(
+    db,
+    `SELECT img.id, img.kind, img.count_id, img.area, img.item_id, img.created_by,
+            img.stored_at, img.attached_at, img.deleted_at, img.purged_at,
+            img.object_key,
+            (${usableCountPhotoCondition("img")}) AS count_usable,
+            item.image_id AS current_item_image
+     FROM staycrew.stocktake_images img
+     LEFT JOIN staycrew.stocktake_items item ON item.id = img.item_id
+     WHERE img.id = $1`,
+    [imageId],
+  ))[0];
+  const usable = row !== undefined &&
+    row.stored_at !== null &&
+    row.attached_at !== null &&
+    row.deleted_at === null &&
+    row.purged_at === null &&
+    (row.kind !== "count_area" || row.count_usable === true) &&
+    (row.kind !== "item_photo" ||
+      (row.item_id !== null && row.current_item_image !== null && Number(row.current_item_image) === row.id));
+  if (!row || !usable) throw new StocktakeError("not_found");
+
+  const object = await storage.get(row.object_key);
+  if (!object) throw new StocktakeError("not_found");
+  const isItemPhoto = row.kind === "item_photo";
+  return {
+    bytes: object.bytes,
+    contentType: IMAGE_CONTENT_TYPE,
+    cacheControl: isItemPhoto ? "private, no-cache" : "private, no-store",
+    etag: isItemPhoto ? `"${createHash("sha256").update(object.bytes).digest("hex")}"` : null,
+  };
+}
+
+/** The shared image upload paths whose parser-level 413 and 415 failures must
+ * still use the contract body. Applied by the route modules that own uploads. */
+const IMAGE_UPLOAD_PATH = /\/(?:items\/\d+\/photo|counts\/\d+\/photos|requests\/\d+\/lines\/\d+\/evidence)$/;
+
+export function isImageUploadRequest(url: string): boolean {
+  return IMAGE_UPLOAD_PATH.test(url.split("?")[0]);
+}
+
+export function registerImageUploadErrorHandler(app: FastifyInstance): void {
+  app.addHook("preParsing", async (request, reply, payload) => {
+    if (request.method !== "POST" || !isImageUploadRequest(request.url)) return payload;
+    const contentType = request.headers["content-type"];
+    const mediaType = typeof contentType === "string"
+      ? contentType.split(";")[0].trim().toLowerCase()
+      : "";
+    if (mediaType !== IMAGE_CONTENT_TYPE) {
+      const failure = new StocktakeError("image_type");
+      await reply.code(415).send({ error: STOCKTAKE_ERROR_MESSAGE[failure.code], code: failure.code });
+      return payload;
+    }
+    const lengthHeader = request.headers["content-length"];
+    const length = typeof lengthHeader === "string" ? Number(lengthHeader) : 0;
+    if (Number.isFinite(length) && length > IMAGE_MAX_BYTES) {
+      const failure = new StocktakeError("image_too_large");
+      await reply.code(413).send({ error: STOCKTAKE_ERROR_MESSAGE[failure.code], code: failure.code });
+    }
+    return payload;
+  });
 }

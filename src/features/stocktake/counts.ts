@@ -11,6 +11,7 @@ import type { PostgresDatabase } from "../../db/postgres.ts";
 import { appliedHighToPct, calculateLine } from "./calculation.ts";
 import { StocktakeError } from "./errors.ts";
 import { changeDetail, recordEvent } from "./events.ts";
+import { readCountPhotos } from "./images.ts";
 import {
   coverPctForDate,
   dueItems,
@@ -80,7 +81,6 @@ type LineRow = {
   incoming: number;
 };
 
-type PhotoRow = { image_id: number; area: Area; created_at: string };
 type OpenCountRow = { id: number };
 type SettingsRow = { high_to_on: boolean; high_to_since: string | null };
 type DueCandidateRow = {
@@ -91,8 +91,6 @@ type DueCandidateRow = {
   order_days: number[] | null;
   last_counted_on: string | null;
 };
-
-const COUNT_PHOTO_LIFETIME_DAYS = 90;
 
 async function rows<T extends Record<string, unknown>>(
   source: Queryable,
@@ -238,25 +236,6 @@ async function readLines(
   return result.map((row) => toCountLine(row, countDate, highToOn));
 }
 
-async function readPhotos(source: Queryable, countId: number): Promise<Count["photos"]> {
-  const result = await rows<PhotoRow>(
-    source,
-    `SELECT id AS image_id, area, created_at
-     FROM staycrew.stocktake_images
-     WHERE kind = 'count_area' AND count_id = $1
-       AND attached_at IS NOT NULL AND deleted_at IS NULL
-     ORDER BY created_at, id`,
-    [countId],
-  );
-  const cutoff = Date.now() - COUNT_PHOTO_LIFETIME_DAYS * 24 * 60 * 60 * 1000;
-  return result.map((row) => ({
-    image_id: row.image_id,
-    area: row.area,
-    taken_at: row.created_at,
-    expired: new Date(row.created_at).getTime() <= cutoff,
-  }));
-}
-
 async function readCount(source: Queryable, countId: number): Promise<Count> {
   const row = (await rows<CountRow>(
     source,
@@ -282,7 +261,7 @@ async function readCount(source: Queryable, countId: number): Promise<Count> {
     submitted_at: row.submitted_at,
     high_to_on: highTo.on,
     lines: await readLines(source, row.id, row.count_date, highTo.on),
-    photos: await readPhotos(source, row.id),
+    photos: await readCountPhotos(source, row.id),
   };
 }
 

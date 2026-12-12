@@ -11,7 +11,8 @@ import {
   updateSupplier,
 } from "./catalogue.ts";
 import { invalidInputError, StocktakeError } from "./errors.ts";
-import { stocktakeGuard, stocktakeHandler } from "./routes.ts";
+import { registerImageUploadErrorHandler, removeItemPhoto, uploadItemPhoto } from "./images.ts";
+import { IMAGE_UPLOAD_ROUTE_OPTIONS, stocktakeGuard, stocktakeHandler } from "./routes.ts";
 import {
   categoryInputSchema,
   highToInputSchema,
@@ -49,6 +50,8 @@ function idFrom(request: FastifyRequest): number {
 }
 
 export default async function catalogueRoutes(app: FastifyInstance, opts: StocktakeRouteOptions): Promise<void> {
+  registerImageUploadErrorHandler(app);
+
   app.get(
     "/catalogue",
     { onRequest: stocktakeGuard("admin") },
@@ -70,6 +73,20 @@ export default async function catalogueRoutes(app: FastifyInstance, opts: Stockt
     { onRequest: stocktakeGuard("admin") },
     stocktakeHandler(opts, async (database, actor, request) =>
       updateItem(database, idFrom(request), parseBody(itemInputSchema, request.body), actor)),
+  );
+
+  app.post(
+    "/items/:id/photo",
+    { onRequest: stocktakeGuard("admin"), ...IMAGE_UPLOAD_ROUTE_OPTIONS },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      uploadItemPhoto(database, opts.imageStorage, idFrom(request), request.body as Buffer, actor), 201),
+  );
+
+  app.delete(
+    "/items/:id/photo",
+    { onRequest: stocktakeGuard("admin") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      removeItemPhoto(database, idFrom(request), actor)),
   );
 
   app.post(
