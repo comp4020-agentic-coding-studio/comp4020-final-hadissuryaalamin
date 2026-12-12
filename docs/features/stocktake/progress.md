@@ -51,7 +51,7 @@ The worker updates this file after every task, in the same commit as the task. S
 | Group | Implementation commits | Checks | Notes |
 | --- | --- | --- | --- |
 | 1 | 53b561d, 281074a, f9bc585, 64755eb, a25b29d, 0ae4c4c, a61a750, ef8327a | V1 pass, V2 551 tests pass, V3 64 database and 34 running-server tests pass, V4 28/28 pass, V5 36/36 for both legacy and LangGraph, V7 clean | Verified on 13 December 2026 with disposable loopback PostgreSQL and synthetic fixtures. T05 functional browser coverage remains scheduled for T31a. |
-| 2 | 36b4715, 10b4dd6 | V1 pass, V2 608 tests pass, V3 68 database and 34 running-server tests pass, V7 clean | Independently checked on 13 December 2026 with disposable loopback PostgreSQL and synthetic fixtures. T07 passed review. T06 has three reproduced review findings. Paused before a second Group 2 attempt and before Group 3 because the High TO response contract conflicts. |
+| 2 | 36b4715, 10b4dd6, a3c0e1a | V1 pass, V2 613 tests pass, V3 68 database and 34 running-server tests pass, V7 clean | Independently verified on 13 December 2026 with disposable loopback PostgreSQL and synthetic fixtures. The owner's High TO response decision resolved the earlier pause. Reviewed the T06 corrections and their regression tests after the second attempt. T06 and T07 both pass. |
 
 ## Questions for the owner
 
