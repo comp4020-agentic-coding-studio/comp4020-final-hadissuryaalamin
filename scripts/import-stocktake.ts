@@ -9,10 +9,12 @@
 // purchase_price, order_pack_size, is_active, supplier_reference,
 // count_frequency and notes. Suppliers use supplier_id, supplier_name,
 // contact_email, contact_phone and website_url. The supplier_id values are the
-// stable import codes and also the cross-file reference from each item. The
-// legacy names kept as aliases serve the earlier synthetic fixtures. Extra
-// columns (including order_pack_size) are ignored. Reports carry only aggregate
-// totals, row locations and field names, never private values.
+// stable import codes and also the cross-file reference from each item, so an
+// item supplier_id resolves only through the suppliers file ID and never falls
+// back to a display name. The legacy names kept as aliases serve the earlier
+// synthetic fixtures and retain name lookup. Extra columns (including
+// order_pack_size) are ignored. Reports carry only aggregate totals, row
+// locations and field names, never private values.
 
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -191,6 +193,13 @@ function cell(row: string[], columns: ColumnMap, key: string): string {
   return index === undefined ? "" : (row[index] ?? "");
 }
 
+/** The normalized header cell that supplied a mapped field, so callers can
+ * apply stricter rules to the owner's exact `supplier_id` column. */
+function columnHeader(header: string[], columns: ColumnMap, key: string): string | null {
+  const index = columns[key];
+  return index === undefined ? null : (header[index] ?? "").trim().toLowerCase();
+}
+
 function blankRow(row: string[]): boolean {
   return row.every((value) => value.trim() === "");
 }
@@ -274,7 +283,8 @@ const SUPPLIER_OPTIONAL = {
 } as const;
 
 /** Validates every supplier and item row before anything is written. Rows are
- * matched to suppliers by code first and then by name. */
+ * matched to suppliers by code first and then by name, except under the owner's
+ * `supplier_id` header, which matches only the suppliers file source ID. */
 export function parseCatalogueInput(itemsCsv: string, suppliersCsv: string): ParsedCatalogue {
   const supplierRows = parseCsv(suppliersCsv, "suppliers");
   if (supplierRows.length === 0) throw new StocktakeImportError("suppliers", "the file is empty");
@@ -308,6 +318,10 @@ export function parseCatalogueInput(itemsCsv: string, suppliersCsv: string): Par
   const itemRows = parseCsv(itemsCsv, "items");
   if (itemRows.length === 0) throw new StocktakeImportError("items", "the file is empty");
   const itemColumns = buildColumns(itemRows[0], ITEM_REQUIRED, ITEM_OPTIONAL);
+  // The confirmed owner layout names the reference `supplier_id`; there the
+  // value must be the suppliers file's stable source ID. Legacy generic and
+  // name headers keep the display-name fallback for existing fixtures.
+  const supplierColumnIsSourceId = columnHeader(itemRows[0], itemColumns, "supplier") === "supplier_id";
 
   const items: ParsedItem[] = [];
   const itemKeys = new Set<string>();
@@ -336,7 +350,8 @@ export function parseCatalogueInput(itemsCsv: string, suppliersCsv: string): Par
     const rawSupplier = cell(row, itemColumns, "supplier").trim();
     let supplierCode: string | null = null;
     if (rawSupplier !== "") {
-      const supplier = byCode.get(rawSupplier) ?? byName.get(rawSupplier.toLowerCase());
+      const supplier = byCode.get(rawSupplier)
+        ?? (supplierColumnIsSourceId ? undefined : byName.get(rawSupplier.toLowerCase()));
       if (!supplier) throw new StocktakeImportError(location, "supplier does not match the suppliers file");
       supplierCode = supplier.code;
     }

@@ -342,6 +342,31 @@ describe("Stocktake importer: owner-supplied headers", () => {
     expect(await rowCount("stocktake_settings")).toBe(0);
   });
 
+  it("rejects a display name in the owner supplier_id column instead of matching it by name", async () => {
+    // "Second Supplier" is the display name of SUP-2, not its stable source ID.
+    const displayNameValue = OWNER_ITEMS.replace(",SUP-2,2.75,", ",Second Supplier,2.75,");
+    const files = await catalogueFiles("owner-supplier-name", displayNameValue);
+
+    let message = "";
+    try {
+      await importStocktakeCatalogue({ ...files, target: runtime, dryRun: true });
+      throw new Error("Expected the dry run to fail");
+    } catch (error) {
+      expect(error).toBeInstanceOf(StocktakeImportError);
+      message = (error as Error).message;
+    }
+
+    expect(message).toMatch(/items row 4: supplier does not match the suppliers file/);
+    expect(message).not.toContain("Second Supplier");
+    expect(await rowCount("stocktake_suppliers")).toBe(0);
+    expect(await rowCount("stocktake_items")).toBe(0);
+
+    await expect(importStocktakeCatalogue({ ...files, target: runtime }))
+      .rejects.toThrow(/items row 4: supplier does not match the suppliers file/);
+    expect(await rowCount("stocktake_suppliers")).toBe(0);
+    expect(await rowCount("stocktake_items")).toBe(0);
+  });
+
   it("applies the partial unique index to active imported names only", async () => {
     // An existing active item with the same name as an inactive imported row
     // is legal, so neither the dry run nor the transaction may reject it.

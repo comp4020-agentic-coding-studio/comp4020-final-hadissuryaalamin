@@ -226,6 +226,14 @@ describe("Stocktake importer owner-supplied headers", () => {
     expect(unknown).not.toContain("SUP-404");
   });
 
+  it("refuses a display name in the owner supplier_id column without falling back to the name", () => {
+    // "Second Supplier" is the display name of SUP-2, not its stable source ID.
+    const message = errorMessage(() =>
+      parseCatalogueInput(OWNER_ITEMS.replace(",SUP-2,2.75,", ",Second Supplier,2.75,"), OWNER_SUPPLIERS));
+    expect(message).toMatch(/items row 4: supplier does not match the suppliers file/);
+    expect(message).not.toContain("Second Supplier");
+  });
+
   it("accepts explicit boolean encodings for is_active", () => {
     const header = "item_id,item_name,category,count_unit,par_level,supplier_id,purchase_price,order_pack_size,is_active,supplier_reference,count_frequency,notes";
     const encodings: [string, boolean][] = [
