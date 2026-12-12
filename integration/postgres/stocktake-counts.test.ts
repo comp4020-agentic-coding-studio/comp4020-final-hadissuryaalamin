@@ -3,6 +3,7 @@ import { buildApp } from "../../src/build-app.ts";
 import { createSessionToken, SESSION_COOKIE_NAME } from "../../src/auth/session.ts";
 import { PostgresDatabase } from "../../src/db/postgres.ts";
 import type { Role } from "../../src/db/types.ts";
+import { updateItem } from "../../src/features/stocktake/catalogue.ts";
 import {
   addLine,
   confirmLine,
@@ -22,6 +23,7 @@ import {
 import type {
   Count,
   CountLine,
+  ItemInput,
   StocktakeActor,
 } from "../../src/features/stocktake/types.ts";
 import { createStocktakeFixture } from "./stocktake-fixture.ts";
@@ -102,6 +104,23 @@ async function submittedLine(
     counted_at: values.submitted_at ?? new Date().toISOString(),
   });
   return countId;
+}
+
+function itemInput(categoryId: number, overrides: Partial<ItemInput> = {}): ItemInput {
+  return {
+    name: "Revision Item",
+    category_id: categoryId,
+    count_unit: "each",
+    par: 5,
+    supplier_id: null,
+    purchase_price: null,
+    supplier_reference: null,
+    notes: null,
+    count_frequency: "daily",
+    high_to_pct: 15,
+    active: true,
+    ...overrides,
+  };
 }
 
 const TODAY = (): string => stocktakeDate();
@@ -410,12 +429,15 @@ describe("Revisions and stale saves", () => {
       details: { line: expect.objectContaining({ shelf: 1, storage: 2, revision: firstSave.line.revision }) },
     });
 
-    // T08 removes a deactivated item's line from the open count. A re-added
-    // line takes a fresh sequence value, so the old revision stays stale.
-    await owner.query(
-      "DELETE FROM staycrew.stocktake_count_lines WHERE count_id = $1 AND item_id = $2",
-      [started.count.id, itemId],
-    );
+    // T08 removes a deactivated item's line from the open count. Reactivating
+    // it does not bring the line back; a fresh add takes a new sequence value,
+    // so the old revision stays stale.
+    const adminUser = await fixture.user("admin");
+    const admin: StocktakeActor = { userId: adminUser, role: "admin", via: "web" };
+    await updateItem(runtime, itemId, itemInput(categoryId, { active: false }), admin);
+    expect((await getCount(runtime, started.count.id, store)).lines).toEqual([]);
+    await updateItem(runtime, itemId, itemInput(categoryId, { active: true }), admin);
+
     const readded = await addLine(runtime, started.count.id, { item_id: itemId }, store);
     expect(readded.created).toBe(true);
     expect(readded.line.revision).toBeGreaterThan(firstSave.line.revision);
