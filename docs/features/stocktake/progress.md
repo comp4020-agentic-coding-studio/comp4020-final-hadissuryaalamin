@@ -46,6 +46,12 @@ The worker updates this file after every task, in the same commit as the task. S
 | T31b | Test the full flows and compare every screen | todo |  | | |
 | T32 | Prepare operational documentation and release evidence | todo |  | | |
 
+## Independent group verification
+
+| Group | Implementation commits | Checks | Notes |
+| --- | --- | --- | --- |
+| 1 | 53b561d, 281074a, f9bc585, 64755eb, a25b29d, 0ae4c4c, a61a750, ef8327a | V1 pass, V2 551 tests pass, V3 64 database and 34 running-server tests pass, V4 28/28 pass, V5 36/36 for both legacy and LangGraph, V7 clean | Verified on 13 December 2026 with disposable loopback PostgreSQL and synthetic fixtures. T05 functional browser coverage remains scheduled for T31a. |
+
 ## Questions for the owner
 
 Add a line here when the PRD, system design, contracts or plan are unclear or disagree. Do not guess. Write the task, what is unclear and the choices you see, then stop that task. Do not edit the PRD, the system design or the plan to settle it.
