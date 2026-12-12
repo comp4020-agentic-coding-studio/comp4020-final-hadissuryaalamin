@@ -1,8 +1,26 @@
-import type { FastifyInstance } from "fastify";
-import type { StocktakeRouteDefinition, StocktakeRouteOptions } from "./types.ts";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import * as z from "zod";
+import type { PostgresDatabase } from "../../db/postgres.ts";
+import { addLine, confirmLine, discardCount, getCount, listToday, saveLine, startCount } from "./counts.ts";
+import { invalidInputError, StocktakeError } from "./errors.ts";
+import {
+  replyStocktakeError,
+  stocktakeActorFromSession,
+  stocktakeGuard,
+  stocktakeHandler,
+} from "./routes.ts";
+import { requireStocktakeDatabase } from "./transaction.ts";
+import {
+  addLineInputSchema,
+  lineConfirmInputSchema,
+  lineSaveInputSchema,
+  type StocktakeActor,
+  type StocktakeRouteDefinition,
+  type StocktakeRouteOptions,
+} from "./types.ts";
 
-/** Counting paths owned by this module (contracts.md §1). T11, T13, T16 and
- * T20 add the handlers. */
+/** Counting paths owned by this module (contracts.md §1). T11 fills the draft
+ * handlers; T13, T16 and T20 add photos, submission and history. */
 export const STOCKTAKE_COUNT_ROUTES: readonly StocktakeRouteDefinition[] = [
   { method: "GET", path: "/today", roles: ["storekeeper"] },
   { method: "POST", path: "/counts", roles: ["storekeeper"] },
@@ -17,6 +35,106 @@ export const STOCKTAKE_COUNT_ROUTES: readonly StocktakeRouteDefinition[] = [
   { method: "POST", path: "/counts/:id/discard", roles: ["storekeeper"] },
 ];
 
-export default async function countRoutes(_app: FastifyInstance, _opts: StocktakeRouteOptions): Promise<void> {
-  // Filled by T11, T13, T16 and T20.
+function parseBody<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success) throw invalidInputError(result.error.issues);
+  return result.data;
+}
+
+function idFrom(request: FastifyRequest, name = "id"): number {
+  const id = Number((request.params as Record<string, string | undefined>)[name]);
+  if (!Number.isSafeInteger(id) || id < 1) throw new StocktakeError("not_found");
+  return id;
+}
+
+/** The same common boundary as `stocktakeHandler`, but the success status
+ * depends on whether the operation created a row (contracts.md §8: creating
+ * returns 201, an already-open count or line returns 200). */
+function dynamicHandler<T>(
+  options: StocktakeRouteOptions,
+  work: (
+    database: PostgresDatabase,
+    actor: StocktakeActor,
+    request: FastifyRequest,
+  ) => Promise<{ result: T; status: number }>,
+) {
+  return async function handler(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    const session = request.session;
+    if (!session) {
+      await reply.code(401).send({ error: "Unauthorized" });
+      return;
+    }
+    try {
+      const database = requireStocktakeDatabase(options.db);
+      const outcome = await work(database, stocktakeActorFromSession(session), request);
+      await reply.code(outcome.status).send(outcome.result);
+    } catch (error) {
+      if (!await replyStocktakeError(reply, error)) throw error;
+    }
+  };
+}
+
+export default async function countRoutes(app: FastifyInstance, opts: StocktakeRouteOptions): Promise<void> {
+  app.get(
+    "/today",
+    { onRequest: stocktakeGuard("storekeeper") },
+    stocktakeHandler(opts, async (database, actor) => listToday(database, actor)),
+  );
+
+  app.post(
+    "/counts",
+    { onRequest: stocktakeGuard("storekeeper") },
+    dynamicHandler(opts, async (database, actor) => {
+      const outcome = await startCount(database, actor);
+      return { result: outcome.count, status: outcome.created ? 201 : 200 };
+    }),
+  );
+
+  app.get(
+    "/counts/:id",
+    { onRequest: stocktakeGuard("admin", "storekeeper", "purchasing") },
+    stocktakeHandler(opts, async (database, actor, request) => getCount(database, idFrom(request), actor)),
+  );
+
+  app.put(
+    "/counts/:id/lines/:itemId",
+    { onRequest: stocktakeGuard("storekeeper") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      saveLine(
+        database,
+        idFrom(request),
+        idFrom(request, "itemId"),
+        parseBody(lineSaveInputSchema, request.body),
+        actor,
+      )),
+  );
+
+  app.post(
+    "/counts/:id/lines/:itemId/confirm",
+    { onRequest: stocktakeGuard("storekeeper") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      confirmLine(
+        database,
+        idFrom(request),
+        idFrom(request, "itemId"),
+        parseBody(lineConfirmInputSchema, request.body),
+        actor,
+      )),
+  );
+
+  app.post(
+    "/counts/:id/lines",
+    { onRequest: stocktakeGuard("storekeeper") },
+    dynamicHandler(opts, async (database, actor, request) => {
+      const outcome = await addLine(database, idFrom(request), parseBody(addLineInputSchema, request.body), actor);
+      return { result: { line: outcome.line }, status: outcome.created ? 201 : 200 };
+    }),
+  );
+
+  app.post(
+    "/counts/:id/discard",
+    { onRequest: stocktakeGuard("storekeeper") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      discardCount(database, idFrom(request), actor)),
+  );
 }
