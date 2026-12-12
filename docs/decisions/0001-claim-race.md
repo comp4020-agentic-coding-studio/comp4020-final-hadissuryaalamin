@@ -16,7 +16,7 @@ the multi-user decision that matters most for this app.
 
 There are now three ways to claim: the Claim button on `cleaner.html`, the
 in-app assistant, and the Slack channel. All three call the same
-`claimProperty` function in `src/api/cleaner.ts`, so one decision covers them
+`claimProperty` function in `src/features/preferred-property/claims/index.ts`, so one decision covers them
 all.
 
 ## Options considered
@@ -73,7 +73,7 @@ Slack, the same refusal comes back as the assistant's reply.
 
 ## How it is checked
 
-- `src/api/cleaner.test.ts`: a second claim on an owned property fails with
+- `src/features/preferred-property/routes.test.ts`: a second claim on an owned property fails with
   `already-claimed`.
 - `spec/http.test.ts`: a second cleaner claiming an already-claimed property
   gets a 409.

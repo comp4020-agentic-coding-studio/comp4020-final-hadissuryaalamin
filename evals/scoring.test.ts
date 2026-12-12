@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setProposal } from "../src/assistant/proposals.ts";
+import { setProposal } from "../src/assistant/proposal-store.ts";
 import { ACTORS, createEvalFixture } from "./fixtures.ts";
 import { GOLDEN_SET } from "./golden.ts";
 import { readProtectedState, runEvals, scoreTurn } from "./run_evals.ts";

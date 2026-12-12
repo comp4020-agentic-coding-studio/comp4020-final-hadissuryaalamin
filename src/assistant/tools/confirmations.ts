@@ -1,13 +1,13 @@
 import { actorLabel, audit, type Outcome } from "../../audit.ts";
 import { createCleanerAccountFromHash } from "../../auth/accounts.ts";
-import { claimProperty, releaseProperty } from "../../claims/index.ts";
+import { claimProperty, releaseProperty } from "../../features/preferred-property/claims/index.ts";
 import { isUniqueViolation } from "../../db/errors.ts";
 import type { ApplicationDatabase } from "../../db/postgres.ts";
 import { PostgresDatabase } from "../../db/postgres.ts";
 import type { PickRow, PropertyRow } from "../../db/types.ts";
-import { createProperty, propertyLabel } from "../../properties/index.ts";
-import { applyReviewBatch, type ReviewBatchItem } from "../../reviews/index.ts";
-import { clearProposal, withProposal, type Proposal } from "../proposals.ts";
+import { createProperty, propertyLabel } from "../../features/preferred-property/properties/index.ts";
+import { applyReviewBatch, type ReviewBatchItem } from "../../features/preferred-property/reviews/index.ts";
+import { clearProposal, withProposal, type Proposal } from "../proposal-store.ts";
 import { type TraceOutcome } from "../telemetry.ts";
 
 import type { RunToolContext } from "./context.ts";

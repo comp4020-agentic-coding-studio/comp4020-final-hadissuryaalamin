@@ -4,7 +4,7 @@ import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createConnection } from "../db/connection.ts";
 
-import slackRoutes from "./slack.ts";
+import slackRoutes from "./routes.ts";
 
 const SECRET = "test-signing-secret";
 const CHANNEL = "C_TEST";

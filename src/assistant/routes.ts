@@ -3,11 +3,11 @@
 import type { ApplicationDatabase } from "../db/postgres.ts";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { buildClearSessionCookieHeader, requireAuth } from "../auth/index.ts";
-import { runAssistant, type HistoryTurn } from "../assistant/client.ts";
+import { runAssistant, type HistoryTurn } from "./client.ts";
 import type { UserRow } from "../db/types.ts";
 import { searchManuals } from "../rag/search.ts";
 import type { ManualAnswerSource } from "../rag/answers.ts";
-import type { ManagedTelemetry } from "../assistant/telemetry.ts";
+import type { ManagedTelemetry } from "./telemetry.ts";
 import { BackgroundTasks } from "../background.ts";
 
 const MAX_MESSAGE_LENGTH = 2000;

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { context, createEvalFixture } from "../../evals/fixtures.ts";
 import { runAssistant } from "./client.ts";
 import * as graph from "./graph.ts";
-import { getProposal, setProposal } from "./proposals.ts";
+import { getProposal, setProposal } from "./proposal-store.ts";
 import { getUsageSummary } from "./usage.ts";
 
 const { createMock, searchMock, constructorMock } = vi.hoisted(() => ({ createMock: vi.fn(), searchMock: vi.fn(), constructorMock: vi.fn() }));

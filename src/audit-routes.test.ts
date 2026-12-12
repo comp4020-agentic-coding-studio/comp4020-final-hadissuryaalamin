@@ -1,13 +1,13 @@
 import fastify, { type FastifyInstance } from "fastify";
 import type Database from "better-sqlite3";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createConnection } from "../db/connection.ts";
-import { createSessionToken, SESSION_COOKIE_NAME } from "../auth/session.ts";
-import type { Role } from "../db/types.ts";
-import cleanerRoutes from "./cleaner.ts";
-import adminRoutes from "./admin.ts";
+import { createConnection } from "./db/connection.ts";
+import { createSessionToken, SESSION_COOKIE_NAME } from "./auth/session.ts";
+import type { Role } from "./db/types.ts";
+import cleanerRoutes from "./features/preferred-property/routes.ts";
+import adminRoutes from "./features/preferred-property/admin-routes.ts";
 
-vi.mock("../realtime/broadcast.ts", () => ({ broadcast: vi.fn() }));
+vi.mock("./realtime/broadcast.ts", () => ({ broadcast: vi.fn() }));
 
 beforeAll(() => {
   process.env.SESSION_SECRET = "test-secret";

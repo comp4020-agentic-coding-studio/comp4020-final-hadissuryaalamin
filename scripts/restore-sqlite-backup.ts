@@ -8,12 +8,13 @@ import { parseArgs } from "node:util";
 import { createConnection } from "../src/db/connection.ts";
 import { verifyPassword } from "../src/auth/password.ts";
 import { createSessionToken, readSessionCookie, verifySessionToken } from "../src/auth/session.ts";
-import adminRoutes from "../src/api/admin.ts";
-import { getReviewsSummary } from "../src/reviews/index.ts";
-import cleanerRoutes from "../src/api/cleaner.ts";
-import { getLeaderboard, getMyStatus } from "../src/cleaners/index.ts";
-import { getPropertiesList } from "../src/properties/index.ts";
+import adminRoutes from "../src/features/preferred-property/admin-routes.ts";
+import { getReviewsSummary } from "../src/features/preferred-property/reviews/index.ts";
+import cleanerRoutes from "../src/features/preferred-property/routes.ts";
+import { getLeaderboard, getMyStatus } from "../src/features/preferred-property/cleaners/index.ts";
+import { getPropertiesList } from "../src/features/preferred-property/properties/index.ts";
 import { getUsageSummary } from "../src/assistant/usage.ts";
+import assistantAdminRoutes from "../src/assistant/admin-routes.ts";
 import { TABLES } from "./sqlite-backup.ts";
 import { verifySqliteBackup } from "./verify-sqlite-backup.ts";
 
@@ -63,6 +64,7 @@ export async function restoreSqliteBackup(options: {
       if (session) request.session = session;
     });
     await app.register(adminRoutes, { db });
+    await app.register(assistantAdminRoutes, { db });
     await app.register(cleanerRoutes, { db });
     await app.ready();
     const cookie = (userId: number, role: "admin" | "cleaner") =>

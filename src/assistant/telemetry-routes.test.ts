@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { waitUntil } from "@vercel/functions";
 import { BatchSpanProcessor, InMemorySpanExporter, TracerProvider } from "@opentelemetry/sdk-trace";
 import { createEvalFixture } from "../../evals/fixtures.ts";
-import assistantRoutes from "../api/assistant.ts";
+import assistantRoutes from "./routes.ts";
 import { createSessionToken, SESSION_COOKIE_NAME } from "../auth/session.ts";
 import { createAssistantTelemetry } from "./telemetry.ts";
 import { getUsageSummary } from "./usage.ts";

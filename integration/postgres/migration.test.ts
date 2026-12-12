@@ -8,16 +8,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createEvalFixture } from "../../evals/fixtures.ts";
 import { createConnection } from "../../src/db/connection.ts";
 import { PostgresDatabase } from "../../src/db/postgres.ts";
-import { PostgresRepository } from "../../src/db/postgres-repository.ts";
-import { getLeaderboard, getMyStatus } from "../../src/cleaners/index.ts";
-import { getPropertiesList } from "../../src/properties/index.ts";
-import { getReviewsSummary } from "../../src/reviews/index.ts";
+import { PostgresAccounts } from "../../src/auth/postgres.ts";
+import { PreferredPropertyPostgres } from "../../src/features/preferred-property/postgres.ts";
+import { getLeaderboard, getMyStatus } from "../../src/features/preferred-property/cleaners/index.ts";
+import { getPropertiesList } from "../../src/features/preferred-property/properties/index.ts";
+import { getReviewsSummary } from "../../src/features/preferred-property/reviews/index.ts";
 import { getUsageSummary } from "../../src/assistant/usage.ts";
 import { hashPassword } from "../../src/auth/password.ts";
 import { createSqliteBackup } from "../../scripts/sqlite-backup.ts";
 import { importSqliteToPostgres, IMPORT_TABLES } from "../../scripts/import-sqlite-postgres.ts";
 import { runTool } from "../../src/assistant/tools.ts";
-import { clearProposal, getProposal, setProposal, withProposal } from "../../src/assistant/proposals.ts";
+import { clearProposal, getProposal, setProposal, withProposal } from "../../src/assistant/proposal-store.ts";
 import { SlackJobs } from "../../src/slack/jobs.ts";
 import { runSlackWorker } from "../../src/slack/worker.ts";
 import { verifyPassword } from "../../src/auth/password.ts";
@@ -37,8 +38,9 @@ import { createHash, randomUUID } from "node:crypto";
 let owner: PostgresDatabase;
 let runtime: PostgresDatabase;
 let peer: PostgresDatabase;
-let repo: PostgresRepository;
-let second: PostgresRepository;
+let accounts: PostgresAccounts;
+let repo: PreferredPropertyPostgres;
+let second: PreferredPropertyPostgres;
 let directory: string;
 let source: string;
 let manifest: string;
@@ -67,8 +69,9 @@ beforeAll(async () => {
   runtimeConnection = runtimeUrl.toString();
   runtime = new PostgresDatabase(runtimeUrl.toString());
   peer = new PostgresDatabase(runtimeUrl.toString());
-  repo = new PostgresRepository(runtime);
-  second = new PostgresRepository(peer);
+  accounts = new PostgresAccounts(runtime);
+  repo = new PreferredPropertyPostgres(runtime);
+  second = new PreferredPropertyPostgres(peer);
   await Promise.all([runtime.query("SELECT 1"), peer.query("SELECT 1")]);
   directory = mkdtempSync(join(tmpdir(), "staycrew-pg-fixture-"));
   fixture = createEvalFixture();
@@ -115,12 +118,12 @@ describe("PostgreSQL migration and read parity", () => {
     expect(await repo.getLeaderboard()).toEqual(getLeaderboard(fixture));
     expect(await repo.getProperties()).toEqual(getPropertiesList(fixture));
     expect(await repo.getReviewsSummary()).toEqual(getReviewsSummary(fixture));
-    expect(await repo.getUsageSummary()).toEqual(getUsageSummary(fixture));
+    expect(await getUsageSummary(runtime)).toEqual(getUsageSummary(fixture));
   });
   it("authenticates an imported hash without exposing it in the result", async () => {
-    expect(await repo.authenticate("admin", password)).toEqual({ user_id: 1, username: "admin", role: "admin" });
-    expect(await repo.authenticate("admin", "wrong-password")).toBeUndefined();
-    expect(await repo.authenticate("admin' OR 1=1 --", password)).toBeUndefined();
+    expect(await accounts.authenticate("admin", password)).toEqual({ user_id: 1, username: "admin", role: "admin" });
+    expect(await accounts.authenticate("admin", "wrong-password")).toBeUndefined();
+    expect(await accounts.authenticate("admin' OR 1=1 --", password)).toBeUndefined();
   });
   it("keeps the original JavaScript review-summary rounding at half-cent boundaries", async () => {
     const edge = createEvalFixture();
@@ -134,7 +137,7 @@ describe("PostgreSQL migration and read parity", () => {
     } finally { edge.close(); }
   });
   it("preserves deleted-ID high-water marks and normal sequence insertion", async () => {
-    const account = await repo.createCleaner("fresh", password);
+    const account = await accounts.createCleaner("fresh", password);
     expect(account.user_id).toBe(43);
     expect((await repo.getMyStatus(account.user_id))?.rank).toBe("normal");
     expect((await repo.createProperty("New", "Example Street")).id).toBe(5);
@@ -161,7 +164,7 @@ describe("PostgreSQL migration and read parity", () => {
     const backup = await createSqliteBackup({ source: emptySource, output: join(directory, "empty-snapshot.db"), sourceLabel: "empty-fixture" });
     await owner.query(`TRUNCATE ${IMPORT_TABLES.map((table) => `staycrew.${table.name}`).join(", ")} RESTART IDENTITY CASCADE`);
     await importSqliteToPostgres({ source: backup.output, manifest: backup.manifestPath, target: owner });
-    expect((await repo.createCleaner("first", password)).user_id).toBe(1);
+    expect((await accounts.createCleaner("first", password)).user_id).toBe(1);
     expect(await repo.getReviewsSummary()).toEqual({ period: null, total_reviews: 0, cleaners_reviewed: 0, average_stars: null });
   });
 });
@@ -494,7 +497,7 @@ describe("durable state across PostgreSQL instances", () => {
     expect(JSON.stringify(value)).not.toContain("pw-fixture");
     expect(await verifyPassword("pw-fixture",value.rows[0].passwordHash)).toBe(true);
     expect(await runTool("execute_pending_action",{ ...ctx,db:peer })).toContain("Created 1 cleaner account(s).");
-    expect(await repo.authenticate("fresh","pw-fixture")).toMatchObject({ role:"cleaner" });
+    expect(await accounts.authenticate("fresh","pw-fixture")).toMatchObject({ role:"cleaner" });
   });
   it("deduplicates simultaneous event deliveries across pools and encrypts their input", async () => {
     const first=new SlackJobs(runtime),second=new SlackJobs(peer);
@@ -598,13 +601,13 @@ describe("PostgreSQL assistant integration", () => {
     process.env.ANTHROPIC_AUTH_TOKEN = "local-replay-only";
     delete process.env.ASSISTANT_TEST_STUB;
     try {
-      const before = await repo.getUsageSummary();
+      const before = await getUsageSummary(runtime);
       for (const turn of scenario.turns) {
         replay.begin(turn);
         expect(await runAssistant(turn.message, ctx)).toContain("Unit 4");
         replay.verify();
       }
-      expect((await repo.getUsageSummary()).totalRequests).toBe(before.totalRequests + 2);
+      expect((await getUsageSummary(runtime)).totalRequests).toBe(before.totalRequests + 2);
       expect((await repo.getMyStatus(2))?.picks.some((pick) => pick.property_id === 4)).toBe(true);
     } finally {
       await replay.close();

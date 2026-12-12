@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from "@opentelemetry/sdk-trace";
 import { createEvalFixture, context } from "../../evals/fixtures.ts";
-import { claimProperty } from "../claims/index.ts";
-import { getProposal, setProposal } from "./proposals.ts";
+import { claimProperty } from "../features/preferred-property/claims/index.ts";
+import { getProposal, setProposal } from "./proposal-store.ts";
 import { runTool } from "./tools.ts";
 import { createAssistantTelemetry } from "./telemetry.ts";
 

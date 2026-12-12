@@ -5,20 +5,22 @@ import type Database from "better-sqlite3";
 // which also exports a live `db` singleton opened at import time against
 // DATA_DIR/./data — avoided here so these tests only ever touch throwaway
 // in-memory DBs (see src/db/schema.test.ts for the same pattern).
-import { createConnection } from "../db/connection.ts";
-import { createSessionToken, SESSION_COOKIE_NAME } from "../auth/index.ts";
-import type { CleanerRow, PickRow } from "../db/types.ts";
+import { createConnection } from "./db/connection.ts";
+import { createSessionToken, SESSION_COOKIE_NAME } from "./auth/index.ts";
+import type { CleanerRow, PickRow } from "./db/types.ts";
 
 // Spy on the realtime broadcast module — these tests assert admin.ts fires
 // it on rank-changing routes, without standing up a real WebSocket.
-vi.mock("../realtime/broadcast.ts", () => ({
+vi.mock("./realtime/broadcast.ts", () => ({
   broadcast: vi.fn(),
   registerClient: vi.fn(),
 }));
-import { broadcast } from "../realtime/broadcast.ts";
-import adminRoutes from "./admin.ts";
-import { createProperty } from "../properties/index.ts";
-import { applyReviewBatch } from "../reviews/index.ts";
+import { broadcast } from "./realtime/broadcast.ts";
+import adminRoutes from "./features/preferred-property/admin-routes.ts";
+import assistantAdminRoutes from "./assistant/admin-routes.ts";
+import slackAdminRoutes from "./slack/admin-routes.ts";
+import { createProperty } from "./features/preferred-property/properties/index.ts";
+import { applyReviewBatch } from "./features/preferred-property/reviews/index.ts";
 
 beforeAll(() => {
   process.env.SESSION_SECRET = "test-secret";
@@ -34,6 +36,8 @@ beforeEach(() => {
 function buildApp(db: Database.Database) {
   const app = fastify();
   app.register(adminRoutes, { db });
+  app.register(assistantAdminRoutes, { db });
+  app.register(slackAdminRoutes, { db });
   return app;
 }
 

@@ -15,12 +15,12 @@
 import type { ApplicationDatabase } from "../db/postgres.ts";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { BackgroundTasks } from "../background.ts";
-import { SlackJobs } from "../slack/jobs.ts";
-import { runSlackWorker, type SlackDeps } from "../slack/worker.ts";
-import { verifySlackSignature } from "../slack/verify.ts";
-import { authorizeRecovery } from "../slack/recovery-auth.ts";
+import { SlackJobs } from "./jobs.ts";
+import { runSlackWorker, type SlackDeps } from "./worker.ts";
+import { verifySlackSignature } from "./verify.ts";
+import { authorizeRecovery } from "./recovery-auth.ts";
 
-export type { SlackDeps } from "../slack/worker.ts";
+export type { SlackDeps } from "./worker.ts";
 
 interface SlackEnvelope {
   type?: string;

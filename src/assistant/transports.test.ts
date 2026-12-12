@@ -1,7 +1,7 @@
 import fastify from "fastify";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { context, createEvalFixture } from "../../evals/fixtures.ts";
-import assistantRoutes from "../api/assistant.ts";
+import assistantRoutes from "./routes.ts";
 import { createSessionToken, SESSION_COOKIE_NAME } from "../auth/session.ts";
 import { SlackJobs } from "../slack/jobs.ts";
 import { runSlackWorker } from "../slack/worker.ts";

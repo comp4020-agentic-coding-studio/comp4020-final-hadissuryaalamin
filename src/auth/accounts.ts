@@ -1,6 +1,6 @@
 import { hashPassword } from "./password.ts";
 import { PostgresDatabase, type ApplicationDatabase } from "../db/postgres.ts";
-import { PostgresRepository } from "../db/postgres-repository.ts";
+import { PostgresAccounts } from "./postgres.ts";
 
 export interface CreateCleanerAccountInput {
   username: string;
@@ -29,7 +29,7 @@ export async function createCleanerAccount(
 /** Internal confirmation path: plaintext passwords never enter proposal storage. */
 export async function createCleanerAccountFromHash(db: ApplicationDatabase, username: string, passwordHash: string): Promise<CreateCleanerAccountResult> {
   if (!/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(passwordHash)) throw new Error("Invalid password hash");
-  if (db instanceof PostgresDatabase) return new PostgresRepository(db).createCleanerHash(username, passwordHash);
+  if (db instanceof PostgresDatabase) return new PostgresAccounts(db).createCleanerHash(username, passwordHash);
 
   const insert = db.transaction((username: string, hash: string): number => {
     const result = db

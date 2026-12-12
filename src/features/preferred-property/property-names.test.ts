@@ -1,15 +1,15 @@
 import fastify from "fastify";
 import Database from "better-sqlite3";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { createConnection } from "../db/connection.ts";
-import { migrate } from "../db/schema.ts";
-import { createSessionToken, SESSION_COOKIE_NAME } from "../auth/session.ts";
-import adminRoutes from "./admin.ts";
-import { propertyNameTaken } from "../properties/index.ts";
-import { runTool } from "../assistant/tools.ts";
-import { getProposal, clearProposal } from "../assistant/proposals.ts";
+import { createConnection } from "../../db/connection.ts";
+import { migrate } from "../../db/schema.ts";
+import { createSessionToken, SESSION_COOKIE_NAME } from "../../auth/session.ts";
+import adminRoutes from "./admin-routes.ts";
+import { propertyNameTaken } from "./properties/index.ts";
+import { runTool } from "../../assistant/tools.ts";
+import { getProposal, clearProposal } from "../../assistant/proposal-store.ts";
 
-vi.mock("../realtime/broadcast.ts", () => ({ broadcast: vi.fn() }));
+vi.mock("../../realtime/broadcast.ts", () => ({ broadcast: vi.fn() }));
 vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 
 beforeAll(() => {

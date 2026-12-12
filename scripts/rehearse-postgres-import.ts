@@ -5,10 +5,11 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { PostgresDatabase } from "../src/db/postgres.ts";
-import { PostgresRepository } from "../src/db/postgres-repository.ts";
-import { getLeaderboard, getMyStatus } from "../src/cleaners/index.ts";
-import { getPropertiesList } from "../src/properties/index.ts";
-import { getReviewsSummary } from "../src/reviews/index.ts";
+import { PostgresAccounts } from "../src/auth/postgres.ts";
+import { PreferredPropertyPostgres } from "../src/features/preferred-property/postgres.ts";
+import { getLeaderboard, getMyStatus } from "../src/features/preferred-property/cleaners/index.ts";
+import { getPropertiesList } from "../src/features/preferred-property/properties/index.ts";
+import { getReviewsSummary } from "../src/features/preferred-property/reviews/index.ts";
 import { getUsageSummary } from "../src/assistant/usage.ts";
 import { importSqliteToPostgres } from "./import-sqlite-postgres.ts";
 import { startPostgresTestServer, POSTGRES_TEST_IMAGE } from "./postgres-test-server.ts";
@@ -32,7 +33,7 @@ export async function rehearsePostgresImport(options: {
     url.username = "staycrew_rehearsal_runtime";
     url.password = password;
     runtime = new PostgresDatabase(url.toString());
-    const repo = new PostgresRepository(runtime);
+    const repo = new PreferredPropertyPostgres(runtime);
     source = new Database(resolve(options.source), { readonly: true, fileMustExist: true });
     const compare = (actual: unknown, expected: unknown) => {
       if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error("PostgreSQL rehearsal query differs from the original snapshot");
@@ -40,12 +41,12 @@ export async function rehearsePostgresImport(options: {
     compare(await repo.getLeaderboard(), getLeaderboard(source));
     compare(await repo.getProperties(), getPropertiesList(source));
     compare(await repo.getReviewsSummary(), getReviewsSummary(source));
-    compare(await repo.getUsageSummary(), getUsageSummary(source));
+    compare(await getUsageSummary(runtime), getUsageSummary(source));
     const cleaners = source.prepare("SELECT user_id FROM cleaners ORDER BY user_id").all() as { user_id: number }[];
     for (const cleaner of cleaners) compare(await repo.getMyStatus(cleaner.user_id), getMyStatus(source, cleaner.user_id));
     let credentialCheck = { performed: false, passed: false };
     if (options.credential) {
-      const authenticated = await repo.authenticate(options.credential.username, options.credential.password);
+      const authenticated = await new PostgresAccounts(runtime).authenticate(options.credential.username, options.credential.password);
       if (!authenticated) throw new Error("Known credential did not authenticate after PostgreSQL import");
       credentialCheck = { performed: true, passed: true };
     }

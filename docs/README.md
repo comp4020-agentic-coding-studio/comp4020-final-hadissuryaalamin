@@ -20,6 +20,7 @@ Use this directory for developing, operating, and reviewing StayCrew. The assist
 
 ## Plans and designs
 
+- [Feature index and specification workflow](features/README.md)
 - [Product roadmap](plans/plan.md)
 - [Independent hosting migration plan](plans/migration.md)
 - [Completed code refactor and verification](plans/refactor-plan.md)

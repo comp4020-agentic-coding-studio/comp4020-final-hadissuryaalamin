@@ -7,7 +7,7 @@ import type { MessageParam } from "@anthropic-ai/sdk/resources/messages";
 import { appendFileSync } from "node:fs";
 import { finishManualAnswer, type ManualAnswerSource } from "../rag/answers.ts";
 import { TOO_SLOW_TEXT } from "./limits.ts";
-import { getProposal } from "./proposals.ts";
+import { getProposal } from "./proposal-store.ts";
 import { disabledTelemetry } from "./telemetry.ts";
 import { TOOLS_FOR_ROLE, type RunToolContext } from "./tools.ts";
 import { recordUsage } from "./usage.ts";

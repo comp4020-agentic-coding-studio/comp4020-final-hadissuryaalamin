@@ -1,14 +1,14 @@
 import fastify, { type FastifyInstance } from "fastify";
 import type Database from "better-sqlite3";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createConnection } from "../db/connection.ts";
-import { createSessionToken, SESSION_COOKIE_NAME } from "../auth/session.ts";
-import type { Role } from "../db/types.ts";
-import cleanerRoutes from "./cleaner.ts";
-import { claimProperty, releaseProperty } from "../claims/index.ts";
-import { broadcast } from "../realtime/broadcast.ts";
+import { createConnection } from "../../db/connection.ts";
+import { createSessionToken, SESSION_COOKIE_NAME } from "../../auth/session.ts";
+import type { Role } from "../../db/types.ts";
+import cleanerRoutes from "./routes.ts";
+import { claimProperty, releaseProperty } from "./claims/index.ts";
+import { broadcast } from "../../realtime/broadcast.ts";
 
-vi.mock("../realtime/broadcast.ts", () => ({
+vi.mock("../../realtime/broadcast.ts", () => ({
   broadcast: vi.fn(),
 }));
 

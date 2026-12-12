@@ -5,7 +5,6 @@
 
 import type Database from "better-sqlite3";
 import { PostgresDatabase, type ApplicationDatabase } from "../db/postgres.ts";
-import { PostgresRepository } from "../db/postgres-repository.ts";
 
 export interface RecordUsageArgs {
   userId: number;
@@ -18,7 +17,10 @@ export function recordUsage(db: Database.Database, args: RecordUsageArgs): void;
 export function recordUsage(db: PostgresDatabase, args: RecordUsageArgs): Promise<void>;
 export function recordUsage(db: ApplicationDatabase, args: RecordUsageArgs): void | Promise<void>;
 export function recordUsage(db: ApplicationDatabase, args: RecordUsageArgs): void | Promise<void> {
-  if (db instanceof PostgresDatabase) return new PostgresRepository(db).recordUsage(args);
+  if (db instanceof PostgresDatabase) {
+    return db.query("INSERT INTO staycrew.assistant_usage (user_id, input_tokens, output_tokens) VALUES ($1, $2, $3)",
+      [args.userId, args.inputTokens, args.outputTokens]).then(() => {});
+  }
   db.prepare(
     "INSERT INTO assistant_usage (user_id, input_tokens, output_tokens) VALUES (?, ?, ?)",
   ).run(args.userId, args.inputTokens, args.outputTokens);
@@ -37,7 +39,11 @@ export function getUsageSummary(db: Database.Database): UsageSummary;
 export function getUsageSummary(db: PostgresDatabase): Promise<UsageSummary>;
 export function getUsageSummary(db: ApplicationDatabase): UsageSummary | Promise<UsageSummary>;
 export function getUsageSummary(db: ApplicationDatabase): UsageSummary | Promise<UsageSummary> {
-  if (db instanceof PostgresDatabase) return new PostgresRepository(db).getUsageSummary();
+  if (db instanceof PostgresDatabase) {
+    return db.query<UsageSummary>(`SELECT count(*) AS "totalRequests",
+      coalesce(sum(input_tokens), 0) AS "totalInputTokens", coalesce(sum(output_tokens), 0) AS "totalOutputTokens",
+      min(created_at) AS since FROM staycrew.assistant_usage`).then(({ rows }) => rows[0]);
+  }
   const row = db
     .prepare(
       `SELECT

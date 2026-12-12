@@ -1,11 +1,9 @@
 import type { PoolClient } from "pg";
-import { PostgresDatabase } from "./postgres.ts";
-import type { CleanerRow, PickRow, PropertyRow, Rank, UserRow } from "./types.ts";
-import { capForRank, computeLeaderboard, computeScore } from "../ranking/index.ts";
-import { hashPassword, verifyPassword } from "../auth/password.ts";
-import type { ClaimResult, ReleaseResult } from "../claims/index.ts";
-import type { ReviewBatchItem } from "../reviews/index.ts";
-import type { RecordUsageArgs, UsageSummary } from "../assistant/usage.ts";
+import type { PostgresDatabase } from "../../db/postgres.ts";
+import type { CleanerRow, PickRow, PropertyRow, Rank } from "../../db/types.ts";
+import type { ClaimResult, ReleaseResult } from "./claims/index.ts";
+import { capForRank, computeLeaderboard, computeScore } from "./ranking/index.ts";
+import type { ReviewBatchItem } from "./reviews/index.ts";
 
 function pgError(error: unknown, code: string, constraint?: string): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === code &&
@@ -27,47 +25,10 @@ const CLEANER_SCORES_SQL = `
     AND r.period = (SELECT max(current.period) FROM staycrew.reviews current WHERE current.cleaner_id = c.user_id)
   GROUP BY c.user_id, u.username, c.rank`;
 
-/** Asynchronous PostgreSQL business operations, shared by future HTTP/agent callers. */
-export class PostgresRepository {
-  readonly db: PostgresDatabase;
+/** PostgreSQL queries and transactions for property selection and cleaner performance. */
+export class PreferredPropertyPostgres {
+  private readonly db: PostgresDatabase;
   constructor(db: PostgresDatabase) { this.db = db; }
-
-  async findUser(username: string): Promise<UserRow | undefined> {
-    return (await this.db.query<UserRow>("SELECT * FROM staycrew.users WHERE username = $1", [username])).rows[0];
-  }
-
-  async seedAdmin(username: string | undefined, password: string | undefined) {
-    if (!username || !password) return { seeded: false };
-    // Serialize bootstrap across function instances without rotating imported accounts.
-    return this.db.transaction(async (client) => {
-      await client.query("SELECT pg_advisory_xact_lock(8020, 1)");
-      if ((await client.query("SELECT id FROM staycrew.users WHERE role = 'admin' LIMIT 1")).rows[0]) return { seeded: false };
-      const hash = await hashPassword(password);
-      await client.query("INSERT INTO staycrew.users (username, password_hash, role) VALUES ($1, $2, 'admin')", [username, hash]);
-      return { seeded: true, username };
-    });
-  }
-
-  async authenticate(username: string, password: string) {
-    const user = await this.findUser(username);
-    if (!user || !await verifyPassword(password, user.password_hash)) return undefined;
-    return { user_id: user.id, username: user.username, role: user.role };
-  }
-
-  async createCleaner(username: string, password: string) {
-    const hash = await hashPassword(password);
-    return this.createCleanerHash(username, hash);
-  }
-
-  async createCleanerHash(username: string, hash: string) {
-    return this.db.transaction(async (client) => {
-      const user = (await client.query<{ id: number }>(
-        "INSERT INTO staycrew.users (username, password_hash, role) VALUES ($1, $2, 'cleaner') RETURNING id", [username, hash],
-      )).rows[0];
-      await client.query("INSERT INTO staycrew.cleaners (user_id) VALUES ($1)", [user.id]);
-      return { user_id: user.id, username };
-    });
-  }
 
   async getMyStatus(userId: number) {
     // One statement provides one consistent snapshot of rank, score and picks.
@@ -117,11 +78,6 @@ export class PostgresRepository {
     return row ? `property ${propertyId} "${row.name}"` : `property ${propertyId}`;
   }
 
-  async actorLabel(userId: number): Promise<{ actor: string; role: string }> {
-    const row = (await this.db.query<{ username: string; role: string }>("SELECT username, role FROM staycrew.users WHERE id = $1", [userId])).rows[0];
-    return row ? { actor: row.username, role: row.role } : { actor: `user#${userId}`, role: "unknown" };
-  }
-
   async getReviewsSummary() {
     const row = (await this.db.query<{
       period: string | null; total_reviews: number; cleaners_reviewed: number; average_stars: number | null;
@@ -129,21 +85,6 @@ export class PostgresRepository {
       count(DISTINCT cleaner_id) AS cleaners_reviewed, avg(stars) AS average_stars
       FROM staycrew.reviews WHERE period = (SELECT max(period) FROM staycrew.reviews)`)).rows[0];
     return { ...row, average_stars: row.average_stars === null ? null : Math.round(row.average_stars * 100) / 100 };
-  }
-
-  async recordUsage(args: RecordUsageArgs): Promise<void> {
-    await this.db.query("INSERT INTO staycrew.assistant_usage (user_id, input_tokens, output_tokens) VALUES ($1, $2, $3)",
-      [args.userId, args.inputTokens, args.outputTokens]);
-  }
-
-  async getUsageSummary(): Promise<UsageSummary> {
-    return (await this.db.query<UsageSummary>(`SELECT count(*) AS "totalRequests",
-      coalesce(sum(input_tokens), 0) AS "totalInputTokens", coalesce(sum(output_tokens), 0) AS "totalOutputTokens",
-      min(created_at) AS since FROM staycrew.assistant_usage`)).rows[0];
-  }
-
-  async findSlackCleaner(slackUserId: string): Promise<CleanerRow | undefined> {
-    return (await this.db.query<CleanerRow>("SELECT * FROM staycrew.cleaners WHERE slack_user_id = $1", [slackUserId])).rows[0];
   }
 
   async claimProperty(userId: number, propertyId: number): Promise<ClaimResult> {

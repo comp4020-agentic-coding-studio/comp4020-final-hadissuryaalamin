@@ -86,7 +86,7 @@ export function migrate(db: Database.Database): void {
     );
     // Property names are unique ignoring case and surrounding spaces. A database
     // that already holds duplicates can't take the index, so it boots without it
-    // until they're removed; the app-level check in api/admin.ts still applies.
+    // until they're removed. The app-level check in the feature's admin routes still applies.
     const duplicateNames = db
       .prepare("SELECT 1 FROM properties GROUP BY lower(trim(name)) HAVING COUNT(*) > 1 LIMIT 1")
       .get();
