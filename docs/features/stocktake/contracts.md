@@ -367,3 +367,5 @@ There are no open points. A task that finds a new gap stops and reports it inste
 ## Gaps found while building
 
 - **T06 and T08, High TO update response.** Section 3.1 requires `high_to_since` and `updated_at` in the response to `PUT /api/stocktake/settings/high-to`. Section 8 declares the exact response as `HighTo`, whose fields are `on` and `since`. The owner's decision is pending on the response shape. See [progress.md](progress.md#questions-for-the-owner).
+
+- **Owner resolution, 13 December 2026.** The response to `PUT /api/stocktake/settings/high-to` is exactly the section 8 `HighTo` shape, `{ on, since }`. `since` is the activation time as an ISO 8601 string in UTC and is null when High TO is off. The database retains `high_to_since` and `updated_at`. This resolution supersedes the response field wording for this endpoint in section 3.1.
