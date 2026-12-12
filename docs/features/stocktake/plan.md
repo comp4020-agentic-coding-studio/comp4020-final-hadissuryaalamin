@@ -6,6 +6,8 @@
 
 ## 1. Scope and sources
 
+**Decision on 12 December 2026:** the owner skipped workflow stage 5, the visual check against the mockups. Nobody compares screenshots with the PNGs. This means layout differences from the mockups, such as spacing, colours and wrapping, will not be caught by a person or a model. The browser tests still check behavior and the measurable requirements: no sideways scrolling at 390 px, keyboard order, labels and 44 px touch targets.
+
 Build the complete approved Stocktake feature, including the requirements marked Should. No requirement is deferred by this plan.
 
 Use these sources in this order:
@@ -995,7 +997,7 @@ Each task is one reviewable work unit. Its acceptance includes the stated proof 
 - Add a pinned Playwright development dependency and the V6 command. This is the plan's only new package. The existing jsdom tests cannot measure layout, scrolling or real focus. It is not installed in Production.
 - Start disposable PostgreSQL and a local application with injected fake image storage.
 - Use synthetic fixtures for 232 items and stub external integrations.
-- Add `pnpm test:stocktake-ui --serve`. It keeps the synthetic app running and prints one login for each role. Workflow stage 5 uses it to compare live pages with the PNGs.
+- Add `pnpm test:stocktake-ui --serve`. It keeps the synthetic app running and prints one login for each role. The owner can use it to look at live pages by hand.
 - Keep generated screenshots/reports ignored.
 - Add a CI browser job with the required browser installation.
 
@@ -1003,9 +1005,9 @@ Each task is one reviewable work unit. Its acceptance includes the stated proof 
 
 **Proof and commands:** The smoke test signs in as each role. The runner refuses a hosted address. Serve mode stops cleanly and removes its database. Run V1, V2, V6, V7.
 
-#### T31b — Test the full flows and compare every screen
+#### T31b — Test the full flows at both widths
 
-**Purpose:** Prove real browser behavior and the supplied layouts.
+**Purpose:** Prove real browser behavior and the measurable layout requirements at both widths.
 
 **Dependencies:** T31a.
 
@@ -1013,13 +1015,13 @@ Each task is one reviewable work unit. Its acceptance includes the stated proof 
 
 **Build:**
 
-- Capture every S1–S16 screen at 390 × 844 and 1440 × 900, including full-page captures where references are taller.
+- Open every S1–S16 screen at 390 × 844 and 1440 × 900 and assert that it renders its main content, has no sideways scrolling and has no console errors.
 - Cover supplied variants and undrawn failure states.
-- Commit only the comparison summary.
+- Screenshots are saved for the owner to look at. They are not compared with the PNGs, and none is committed.
 
 **PRD:** FR-01–FR-46; NFR-01–NFR-06; AC-01–AC-32.
 
-**Proof and commands:** Run V1, V2, V6 and V7. Complete a 232-item count at 390 px without horizontal scrolling. Check keyboard order, focus restoration, 200% zoom, sticky controls, save retry, image expiry and role navigation. Compare screenshots directly with the PNGs and document any accepted difference.
+**Proof and commands:** Run V1, V2, V6 and V7. Complete a 232-item count at 390 px without horizontal scrolling. Check keyboard order, focus restoration, 200% zoom, sticky controls, save retry, image expiry and role navigation. Visual fidelity to the mockups is not checked, by the owner's decision.
 
 #### T32 — Prepare operational documentation and release evidence
 
@@ -1226,9 +1228,9 @@ Finish T01–T32. Require:
 
 - V1–V6 passing.
 - Every PRD coverage row backed by evidence.
-- Every screen compared at both widths.
+- Every screen opened at both widths by the browser tests.
 - No unresolved critical access, concurrency or data-loss issue.
-- Stage 5 visual review and Stage 6 final review under [CLAUDE.md](../../../CLAUDE.md).
+- Stage 6 final review under [CLAUDE.md](../../../CLAUDE.md). Stage 5, the visual check, is skipped by the owner's decision.
 - A PASS verdict, or documented fixes followed by re-review.
 
 ### Step 3 — Obtain separate approval for Preview changes

@@ -4,6 +4,7 @@ The worker updates this file after every task, in the same commit as the task. S
 
 - **Commit:** the short hash of the commit that finished the task.
 - **Checks:** which of V1 to V7 from [plan.md](plan.md) section 7 were run, and the real result. Write `failed` or `not run` when that is the truth.
+- **Visual check:** skipped by the owner on 12 December 2026. Nobody compares screenshots with the mockups.
 - **Notes:** deviations from the plan, files that were not in the plan, and anything the reviewer should look at first.
 
 | Task | Title | Status | Commit | Checks | Notes |
