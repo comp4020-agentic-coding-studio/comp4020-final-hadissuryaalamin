@@ -243,6 +243,8 @@ All routes start with `/api/stocktake`, use JSON unless stated, and require a se
 
 One more route sits outside this prefix: `POST /api/internal/stocktake/purge` deletes expired photos. It accepts only the signed scheduler request described in section 8.
 
+[contracts.md](contracts.md) gives the exact fields and types.
+
 Errors use `{ error, code, ...details }`, where `error` is a sentence the page can show.
 
 | Status | Code | When |
@@ -251,10 +253,11 @@ Errors use `{ error, code, ...details }`, where `error` is a sentence the page c
 | 401, 403 | existing responses | Not signed in, or wrong role |
 | 404 | `not_found` | Unknown ID |
 | 409 | `request_replaced` | Includes `latest_request_id`, which is null when that supplier has no pending request any more. The page then says so and returns to Orders |
-| 409 | `already_decided`, `already_received`, `count_submitted`, `count_discarded`, `cannot_discard`, `image_unavailable` | The state has changed since the page loaded |
+| 409 | `already_decided`, `not_incoming`, `line_finished`, `count_submitted`, `count_discarded`, `cannot_discard`, `image_unavailable` | The state has changed since the page loaded |
 | 409 | `line_changed` | Includes the current line |
 | 409 | `name_taken` | Duplicate item, supplier, category or username |
 | 413, 415 | `image_too_large`, `image_type` | Over 4 MB, or not a complete JPEG |
+| 422 | `count_empty` | The count has no items |
 | 422 | `count_incomplete` | Includes `missing_items` and `missing_areas` |
 | 422 | `supplier_required`, `no_lines_left` | Cannot approve |
 | 503 | `stocktake_unavailable`, `image_storage_unavailable` | PostgreSQL or image storage is missing |
