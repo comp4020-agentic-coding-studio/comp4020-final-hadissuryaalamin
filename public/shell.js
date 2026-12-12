@@ -48,11 +48,31 @@
       ["reviews", "/reviews.html", "Reviews", "star"],
       ["home", "/home.html", "Assistant", "chat"],
     ],
+    // Admin inside the Stocktake area keeps a clear route back to the
+    // existing administration.
+    stocktake: [
+      ["orders", "/stocktake-orders.html", "Orders", "building"],
+      ["history", "/stocktake-history.html", "History", "chart"],
+      ["catalogue", "/stocktake-catalogue.html", "Catalogue", "sliders"],
+      ["accounts", "/stocktake-accounts.html", "Accounts", "users"],
+      ["admin", "/admin.html", "Administration", "shield"],
+    ],
+    storekeeper: [
+      ["count", "/stocktake-count.html", "Count", "check"],
+      ["orders", "/stocktake-orders.html", "Orders", "building"],
+      ["history", "/stocktake-history.html", "History", "chart"],
+    ],
+    purchasing: [
+      ["orders", "/stocktake-orders.html", "Orders", "building"],
+      ["history", "/stocktake-history.html", "History", "chart"],
+    ],
     cleaner: [
       ["cleaner", "/cleaner.html", "My properties", "building"],
       ["home", "/home.html", "Assistant", "chat"],
     ],
   };
+
+  const ROLE_LABELS = { admin: "Admin", cleaner: "Cleaner", storekeeper: "Storekeeper", purchasing: "Purchasing" };
 
   const CAPS = { legend: 5, awesome: 3, normal: 0 };
 
@@ -118,7 +138,7 @@
     <div class="top-right">
       <span id="shell-tier"></span>
       <span class="user-chip"><span class="user-text"><span id="whoami">loading…</span><small id="shell-role"></small></span><span id="shell-avatar">${avatar("?")}</span></span>
-      <button id="logout" type="button" class="ghost icon-text">${icon("logout")}<span>Sign out</span></button>
+      <button id="logout" type="button" class="ghost icon-text" aria-label="Sign out">${icon("logout")}<span>Sign out</span></button>
     </div>
   `;
 
@@ -138,6 +158,12 @@
   app.append(sidebar, main);
   document.body.prepend(app, mobileNav);
 
+  // Hide the protected chrome until the page confirms the session, so no
+  // Admin control is ever painted for another role while /api/session is in
+  // flight. StayCrew.reveal() is called by StayCrewSession.requireRole.
+  app.hidden = true;
+  mobileNav.hidden = true;
+
   function renderNav() {
     const items = NAV[role] ?? [];
     const html = items
@@ -148,10 +174,12 @@
       .join("");
     document.getElementById("shell-nav").innerHTML = html;
     mobileNav.innerHTML = html;
-    mobileNav.hidden = items.length === 0;
+    mobileNav.hidden = !revealed || items.length === 0;
     const current = items.find(([key]) => key === page);
     document.getElementById("shell-crumb").textContent = current ? current[2] : "";
   }
+
+  let revealed = false;
 
   renderNav();
 
@@ -170,9 +198,17 @@
       renderNav();
     },
 
+    /** Shows the protected chrome once the session has been verified. */
+    reveal() {
+      if (revealed) return;
+      revealed = true;
+      app.hidden = false;
+      renderNav();
+    },
+
     setUser(name, userRole, rank) {
       document.getElementById("whoami").textContent = name;
-      document.getElementById("shell-role").textContent = userRole === "admin" ? "Admin" : "Cleaner";
+      document.getElementById("shell-role").textContent = ROLE_LABELS[userRole] ?? String(userRole ?? "");
       document.getElementById("shell-avatar").innerHTML = avatar(name, { me: true });
       document.getElementById("shell-tier").innerHTML = rank ? tierBadge(rank).replace('class="pill', 'class="pill lg') : "";
     },

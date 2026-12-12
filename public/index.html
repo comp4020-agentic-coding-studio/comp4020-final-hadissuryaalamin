@@ -29,25 +29,21 @@
       </form>
       <p class="signin-foot"><a href="/readme/">About this app</a></p>
     </div>
+    <script src="/session.js"></script>
     <script>
       const form = document.getElementById("login-form");
       const status = document.getElementById("login-status");
 
       function destinationFor(role) {
-        return "/home.html";
+        return StayCrewSession.destinationFor(role);
       }
 
-      // Already signed in? Skip straight to the right dashboard.
-      // /api/me is 200 for a cleaner session, 404 ("Not a cleaner") for an
-      // authenticated admin session, 401 for no session at all.
+      // Already signed in? Skip straight to the page for the stored role.
+      // The database identity from /api/session is authoritative.
       (async () => {
         try {
-          const res = await fetch("/api/me");
-          if (res.status === 200) {
-            location.href = destinationFor("cleaner");
-          } else if (res.status === 404) {
-            location.href = destinationFor("admin");
-          }
+          const identity = await StayCrewSession.fetchSession();
+          if (identity) location.href = destinationFor(identity.role);
         } catch {
           // Server unreachable — just show the login form.
         }

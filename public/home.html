@@ -168,6 +168,7 @@
 
     <script src="/realtime.js"></script>
     <script src="/shell.js"></script>
+    <script src="/session.js"></script>
     <script>
       const { icon, avatar, tierBadge, escapeHtml } = StayCrew;
       const chatLog = document.getElementById("chat-log");
@@ -292,27 +293,22 @@
         }
       }
 
-      // Same role-detection pattern as every other page: GET /api/me is 200
-      // for a cleaner session, 404 ("Not a cleaner") for an authenticated
-      // admin, 401 for no session at all.
+      // The Assistant stays an Admin/Cleaner surface. requireRole hides the
+      // shell until /api/session answers and points Storekeepers and
+      // Purchasing at their own pages before anything is revealed.
       async function detectRole() {
-        const res = await fetch("/api/me");
-        if (res.status === 401) {
-          location.href = "/";
-          throw new Error("not signed in");
-        }
-        if (res.status === 200) {
-          const me = await res.json();
-          myName = me.username ?? "cleaner";
-          StayCrew.setRole("cleaner");
-          StayCrew.setUser(myName, "cleaner", me.rank);
-          renderSide(myName, "cleaner", me);
+        const identity = await StayCrewSession.requireRole(["admin", "cleaner"]);
+        if (identity.role === "cleaner") {
+          const res = await fetch("/api/me");
+          const me = res.status === 200 ? await res.json() : null;
+          myName = identity.username;
+          const status = me ?? { username: identity.username, rank: "normal", score: null, picks: [] };
+          StayCrew.setUser(myName, "cleaner", status.rank);
+          renderSide(myName, "cleaner", status);
           renderSuggestions("cleaner");
           return;
         }
-        myName = "admin";
-        StayCrew.setRole("admin");
-        StayCrew.setUser("admin", "admin");
+        myName = identity.username;
         renderSide("admin", "admin", null);
         renderSuggestions("admin");
         chatAttach.hidden = false;
