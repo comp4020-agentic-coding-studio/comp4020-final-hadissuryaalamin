@@ -95,7 +95,9 @@ export function isStocktakeAccessError(error: unknown): error is StocktakeAccess
 }
 
 export function toStocktakeErrorBody(error: StocktakeError): StocktakeErrorBody {
-  return { error: error.message, code: error.code, ...error.details };
+  // Spread details first so the canonical `error` and `code` always win, while
+  // nonreserved detail fields still reach the response (contracts.md §8).
+  return { ...error.details, error: error.message, code: error.code };
 }
 
 export function invalidInputError(issues: readonly { path: readonly PropertyKey[]; message: string }[]): StocktakeError {

@@ -19,6 +19,33 @@ function captureClient(id = 41): { calls: Call[]; client: PoolClient } {
 const storekeeper: StocktakeActor = { userId: 7, role: "storekeeper", via: "web" };
 const system: StocktakeActor = { userId: null, role: "system", via: "system" };
 
+describe("changeDetail", () => {
+  it("keeps old, new and reason authoritative and keeps nonreserved extra fields", () => {
+    expect(changeDetail({ par: 1 }, { par: 2 }, "Admin corrected the PAR", {
+      old: "spoofed old",
+      new: "spoofed new",
+      reason: "spoofed reason",
+      item_id: 9,
+      source: "review",
+    })).toEqual({
+      item_id: 9,
+      source: "review",
+      old: { par: 1 },
+      new: { par: 2 },
+      reason: "Admin corrected the PAR",
+    });
+  });
+
+  it("omits reason when it is not given, even if extras try to add one", () => {
+    const detail = changeDetail({ par: 1 }, { par: 2 }, undefined, {
+      reason: "spoofed reason",
+      item_id: 9,
+    });
+    expect(detail).toEqual({ item_id: 9, old: { par: 1 }, new: { par: 2 } });
+    expect(Object.hasOwn(detail, "reason")).toBe(false);
+  });
+});
+
 describe("recordEvent", () => {
   it("inserts one append-only event with the trusted actor and JSON detail", async () => {
     const { calls, client } = captureClient(51);

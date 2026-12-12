@@ -54,6 +54,19 @@ describe("StocktakeError", () => {
     });
   });
 
+  it("keeps error and code authoritative when details reuse those keys", () => {
+    const error = new StocktakeError("not_found", {
+      error: "Spoofed sentence",
+      code: "invalid_input",
+      latest_request_id: 9,
+    });
+    expect(toStocktakeErrorBody(error)).toEqual({
+      error: "The requested record was not found.",
+      code: "not_found",
+      latest_request_id: 9,
+    });
+  });
+
   it("turns Zod-style issues into invalid_input field messages", () => {
     const error = invalidInputError([
       { path: ["shelf"], message: "Expected a whole number" },

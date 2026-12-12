@@ -102,6 +102,23 @@ describe("stocktake request input", () => {
       expect(accountInputSchema.safeParse({ username: "x", password: "long-password", role }).success).toBe(false);
     }
   });
+
+  it("preserves a nonblank password exactly as entered, including surrounding spaces", () => {
+    const parsed = accountInputSchema.parse({
+      username: "  casey  ",
+      password: "  correct horse  ",
+      role: "storekeeper",
+    });
+    expect(parsed.password).toBe("  correct horse  ");
+    expect(parsed.username).toBe("casey");
+  });
+
+  it("refuses a blank or whitespace-only password without changing role rules", () => {
+    for (const password of ["", "   ", "\t\n"]) {
+      expect(accountInputSchema.safeParse({ username: "casey", password, role: "storekeeper" }).success).toBe(false);
+    }
+    expect(accountInputSchema.safeParse({ username: "casey", password: "pw", role: "admin" }).success).toBe(false);
+  });
 });
 
 describe("authorizeActor", () => {

@@ -43,6 +43,12 @@ export const orderDaysSchema = z.array(z.number().int().min(1).max(7)).min(1).re
 );
 
 const nonEmptyText = z.string().trim().min(1);
+/** Nonblank text kept exactly as entered. Passwords are hashed from the
+ * submitted string, so trimming here would store a different password than
+ * `POST /login` later compares. */
+const nonBlankText = z.string().refine((value) => value.trim().length > 0, {
+  message: "This field is required.",
+});
 const nullableText = z.string().nullable();
 
 export const lineSaveInputSchema = z.object({
@@ -102,7 +108,9 @@ export const categoryInputSchema = z.object({ name: nonEmptyText });
 
 export const accountInputSchema = z.object({
   username: nonEmptyText,
-  password: nonEmptyText,
+  // Validate without transforming: the password must stay exactly as entered,
+  // including surrounding spaces, to match `hashPassword` and `POST /login`.
+  password: nonBlankText,
   role: z.enum(["storekeeper", "purchasing"]),
 });
 

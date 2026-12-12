@@ -47,6 +47,8 @@ export async function recordEvent(
   return result.rows[0].id;
 }
 
+const RESERVED_EVENT_DETAIL_KEYS = new Set(["old", "new", "reason"]);
+
 /** The detail convention: what changed, the replacement and why. Extra
  * context can be passed alongside without replacing those three fields. */
 export function changeDetail(
@@ -55,5 +57,10 @@ export function changeDetail(
   reason?: string,
   extra: Record<string, unknown> = {},
 ): StocktakeEventDetail {
-  return { old: oldValue, new: newValue, ...(reason === undefined ? {} : { reason }), ...extra };
+  const detail: StocktakeEventDetail = { old: oldValue, new: newValue };
+  if (reason !== undefined) detail.reason = reason;
+  for (const [key, value] of Object.entries(extra)) {
+    if (!RESERVED_EVENT_DETAIL_KEYS.has(key)) detail[key] = value;
+  }
+  return detail;
 }
