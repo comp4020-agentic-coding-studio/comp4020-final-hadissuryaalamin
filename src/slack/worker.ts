@@ -43,12 +43,16 @@ export async function runSlackWorker(db: ApplicationDatabase, deps: SlackDeps = 
         try {
           const input = jobs.input(job);
           scope.recordDemoIO({ input });
-          const linkedCleaner = async () => await db.prepare(
-            "SELECT c.* FROM cleaners c JOIN users u ON u.id = c.user_id WHERE c.slack_user_id = ? AND u.role = 'cleaner'",
-          ).get(input.slackUserId) as CleanerRow | undefined;
+          const linkedCleaner = async (userId?: number) => {
+            const sql = "SELECT c.* FROM cleaners c JOIN users u ON u.id = c.user_id WHERE c.slack_user_id = ? AND u.role = 'cleaner'";
+            return (userId === undefined
+              ? await db.prepare(sql).get(input.slackUserId)
+              : await db.prepare(`${sql} AND c.user_id = ?`).get(input.slackUserId, userId)) as CleanerRow | undefined;
+          };
           // Recheck the linked identity on every attempt, cached reply included:
           // a removed or re-roled Slack user must never receive a retained reply.
           const cleaner = await linkedCleaner();
+          const linkedUserId = cleaner?.user_id;
           let response = jobs.response(job);
           let protectedReply = response !== undefined;
           if (!cleaner) { response = NOT_LINKED_REPLY; protectedReply = false; }
@@ -60,10 +64,24 @@ export async function runSlackWorker(db: ApplicationDatabase, deps: SlackDeps = 
               protectedReply = true;
             }
           }
-          // Revalidate as close as practical to outbound delivery. If access was
-          // revoked while the model ran, neither checkpoint nor send its output.
-          if (protectedReply && !await linkedCleaner()) response = NOT_LINKED_REPLY;
+          // A fresh reply belongs to the linked Cleaner this attempt started
+          // with. Comparing the user ID after generation also catches the Slack
+          // identity moving to a different Cleaner while the model was pending;
+          // a removed or re-roled identity fails the same check.
+          if (protectedReply && (linkedUserId === undefined || !await linkedCleaner(linkedUserId))) {
+            response = NOT_LINKED_REPLY;
+            protectedReply = false;
+          }
           if (!await jobs.checkpoint(job,response)) { scope.update({ status: "lease_lost" }); return; }
+          // The checkpoint is awaited, so access can change while it is in
+          // flight. Recheck the same attempt's linked identity before any
+          // protected outbound delivery and replace a retained protected
+          // checkpoint with the existing safe reply where the lease allows.
+          if (protectedReply && linkedUserId !== undefined && !await linkedCleaner(linkedUserId)) {
+            response = NOT_LINKED_REPLY;
+            protectedReply = false;
+            if (!await jobs.checkpoint(job, response)) { scope.update({ status: "lease_lost" }); return; }
+          }
           demoReply = response;
           await send(input.channel,input.threadTs,response);
           await jobs.complete(job);

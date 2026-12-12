@@ -102,6 +102,62 @@ it("never checkpoints or delivers a reply generated after the cleaner changes ro
   expect(postThreadReply).not.toHaveBeenCalledWith("C1", "t1", "protected reply");
 });
 
+it("replaces a protected checkpoint with the safe reply when access is lost during the checkpoint", async () => {
+  await new SlackJobs(db).enqueue("worker-unlinked-during-checkpoint", {
+    channel: "C1",
+    threadTs: "t1",
+    slackUserId: "UEVAL2",
+    text: "hello",
+  });
+  const checkpoints: string[] = [];
+  const originalCheckpoint = SlackJobs.prototype.checkpoint;
+  vi.spyOn(SlackJobs.prototype, "checkpoint").mockImplementation(async function (this: SlackJobs, job, reply) {
+    checkpoints.push(reply);
+    // The identity is revoked while the protected checkpoint is awaited and
+    // before it resolves, so the worker cannot rely on its earlier check.
+    if (reply === "protected reply") unlinkCleaner();
+    return originalCheckpoint.call(this, job, reply);
+  });
+  const runAssistant = vi.fn(async () => "protected reply");
+  const postThreadReply = vi.fn(async () => {});
+
+  expect(await runSlackWorker(db, { runAssistant, postThreadReply })).toBe(1);
+
+  expect(runAssistant).toHaveBeenCalledOnce();
+  expect(checkpoints).toEqual(["protected reply", NOT_LINKED]);
+  expect(postThreadReply).toHaveBeenCalledExactlyOnceWith("C1", "t1", NOT_LINKED);
+  expect(postThreadReply).not.toHaveBeenCalledWith("C1", "t1", "protected reply");
+});
+
+it("refuses a fresh reply when the Slack link moves to another cleaner while the model runs", async () => {
+  await new SlackJobs(db).enqueue("worker-relinked-mid-run", {
+    channel: "C1",
+    threadTs: "t1",
+    slackUserId: "UEVAL2",
+    text: "hello",
+  });
+  const checkpoints: string[] = [];
+  const originalCheckpoint = SlackJobs.prototype.checkpoint;
+  vi.spyOn(SlackJobs.prototype, "checkpoint").mockImplementation(function (this: SlackJobs, job, reply) {
+    checkpoints.push(reply);
+    return originalCheckpoint.call(this, job, reply);
+  });
+  const runAssistant = vi.fn(async () => {
+    // Another cleaner now owns the Slack identity while the model is pending.
+    db.prepare("UPDATE cleaners SET slack_user_id = NULL WHERE user_id = ?").run(CLEANER_ID);
+    db.prepare("UPDATE cleaners SET slack_user_id = 'UEVAL2' WHERE user_id = ?").run(3);
+    return "protected reply";
+  });
+  const postThreadReply = vi.fn(async () => {});
+
+  expect(await runSlackWorker(db, { runAssistant, postThreadReply })).toBe(1);
+
+  expect(runAssistant).toHaveBeenCalledOnce();
+  expect(checkpoints).toEqual([NOT_LINKED]);
+  expect(postThreadReply).toHaveBeenCalledExactlyOnceWith("C1", "t1", NOT_LINKED);
+  expect(postThreadReply).not.toHaveBeenCalledWith("C1", "t1", "protected reply");
+});
+
 it("refuses to deliver a cached reply once the identity is gone", async () => {
   const jobs = new SlackJobs(db);
   await jobs.enqueue("worker-cached", {

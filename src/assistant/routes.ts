@@ -33,9 +33,12 @@ export default async function assistantRoutes(
   opts: { db: ApplicationDatabase; telemetry?: ManagedTelemetry },
 ): Promise<void> {
   const { db } = opts;
-  // The application's onRequest hook resolves the current database identity;
-  // this shared guard runs before route payload parsing on both endpoints.
-  const authed = { preHandler: requireRole("admin", "cleaner") };
+  // The application's onRequest hook resolves the current database identity.
+  // This shared guard is a route-level onRequest hook so it runs after that
+  // identity lookup but before Fastify parses the raw body: a disallowed role
+  // gets 403 even when its JSON is malformed. preHandler would run after
+  // parsing and leak a body-parse 400 instead.
+  const authed = { onRequest: requireRole("admin", "cleaner") };
   const tasks = new BackgroundTasks();
   if (opts.telemetry) {
     app.addHook("onResponse", async () => {

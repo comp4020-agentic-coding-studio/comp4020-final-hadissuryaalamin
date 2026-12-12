@@ -99,6 +99,45 @@ describe("POST /api/assistant", () => {
     expect(runAssistant).not.toHaveBeenCalled();
   });
 
+  it.each(["/api/assistant", "/api/assistant/sources"])(
+    "401s malformed raw JSON without a session on %s before body parsing",
+    async (url) => {
+      const db = createConnection(":memory:");
+      const app = buildApp(db);
+      try {
+        const res = await app.inject({
+          method: "POST",
+          url,
+          headers: { "content-type": "application/json" },
+          payload: '{"message":',
+        });
+        expect(res.statusCode).toBe(401);
+        expect(runAssistant).not.toHaveBeenCalled();
+        expect(searchManuals).not.toHaveBeenCalled();
+      } finally { await app.close(); db.close(); }
+    },
+  );
+
+  it.each(["/api/assistant", "/api/assistant/sources"])(
+    "400s malformed raw JSON for an allowed caller on %s after the guard passes",
+    async (url) => {
+      const db = createConnection(":memory:");
+      const app = buildApp(db);
+      const adminId = insertUser(db, `malformed-admin-${url.includes("sources") ? "sources" : "chat"}`, "admin");
+      try {
+        const res = await app.inject({
+          method: "POST",
+          url,
+          headers: { cookie: cookieHeader(adminId, "admin"), "content-type": "application/json" },
+          payload: '{"message":',
+        });
+        expect(res.statusCode).toBe(400);
+        expect(runAssistant).not.toHaveBeenCalled();
+        expect(searchManuals).not.toHaveBeenCalled();
+      } finally { await app.close(); db.close(); }
+    },
+  );
+
   it.each(["/api/assistant", "/api/assistant/sources"])("clears a deleted user's cookie on %s", async (url) => {
     const db = createConnection(":memory:");
     const app = buildApp(db);
@@ -359,6 +398,29 @@ describe("Stocktake roles stay outside the Assistant surface", () => {
       await app.close();
       db.close();
     });
+
+    it.each(["/api/assistant", "/api/assistant/sources"])(
+      `403s a ${role} on %s when the raw JSON body is malformed`,
+      async (url) => {
+        const db = createConnection(":memory:");
+        const app = buildApp(db);
+        // The cookie claims Admin; the current database row decides the role.
+        const userId = insertStocktakeUser(db, `malformed-${role}-${url.includes("sources") ? "sources" : "chat"}`, role);
+
+        const res = await app.inject({
+          method: "POST",
+          url,
+          headers: { cookie: cookieHeader(userId, "admin"), "content-type": "application/json" },
+          payload: '{"message":',
+        });
+        expect(res.statusCode).toBe(403);
+        expect(res.json()).toEqual({ error: "Forbidden" });
+        expect(runAssistant).not.toHaveBeenCalled();
+        expect(searchManuals).not.toHaveBeenCalled();
+        await app.close();
+        db.close();
+      },
+    );
   }
 });
 

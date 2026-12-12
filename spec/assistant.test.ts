@@ -60,6 +60,16 @@ function postAssistant(body: unknown, cookie?: string): Promise<Response> {
   });
 }
 
+function postRaw(path: "/api/assistant" | "/api/assistant/sources", rawBody: string, cookie?: string): Promise<Response> {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (cookie) headers.cookie = cookie;
+  return fetch(new URL(path, baseUrl), {
+    method: "POST",
+    headers,
+    body: rawBody,
+  });
+}
+
 let adminCookie: string;
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -115,6 +125,22 @@ describe("POST /api/assistant", () => {
     const res = await postAssistant({ message: "a".repeat(2001) }, adminCookie);
     expect(res.status).toBe(400);
   });
+
+  it.each(["/api/assistant", "/api/assistant/sources"] as const)(
+    "401s malformed raw JSON without a session on %s",
+    async (path) => {
+      const res = await postRaw(path, '{"message":');
+      expect(res.status, await res.text()).toBe(401);
+    },
+  );
+
+  it.each(["/api/assistant", "/api/assistant/sources"] as const)(
+    "400s malformed raw JSON for an allowed admin on %s",
+    async (path) => {
+      const res = await postRaw(path, '{"message":', adminCookie);
+      expect(res.status, await res.text()).toBe(400);
+    },
+  );
 });
 
 describe("Assistant stays an Admin/Cleaner surface", () => {
@@ -139,6 +165,16 @@ describe("Assistant stays an Admin/Cleaner surface", () => {
         });
         expect(sources.status, await sources.text()).toBe(403);
       }
+    });
+
+    it.skipIf(!databaseUrl)(`403s a ${role} before parsing malformed raw JSON on both routes`, async () => {
+      const { cookie } = await stocktakeRoleCookie(role);
+
+      const chat = await postRaw("/api/assistant", '{"message":', cookie);
+      expect(chat.status, await chat.text()).toBe(403);
+
+      const sources = await postRaw("/api/assistant/sources", '{"query":', cookie);
+      expect(sources.status, await sources.text()).toBe(403);
     });
   }
 });
