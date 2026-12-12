@@ -10,6 +10,12 @@ import type { Role } from "../db/types.ts";
 
 export const SESSION_COOKIE_NAME = "session";
 
+export const SESSION_ROLES: readonly Role[] = ["admin", "cleaner", "storekeeper", "purchasing"];
+
+export function isSessionRole(value: unknown): value is Role {
+  return typeof value === "string" && (SESSION_ROLES as readonly string[]).includes(value);
+}
+
 export interface SessionPayload {
   user_id: number;
   role: Role;
@@ -63,7 +69,7 @@ export function verifySessionToken(
       typeof parsed === "object" &&
       parsed !== null &&
       typeof (parsed as Record<string, unknown>).user_id === "number" &&
-      ((parsed as Record<string, unknown>).role === "admin" || (parsed as Record<string, unknown>).role === "cleaner")
+      isSessionRole((parsed as Record<string, unknown>).role)
     ) {
       const p = parsed as SessionPayload;
       return { user_id: p.user_id, role: p.role };
@@ -82,7 +88,13 @@ export function readSessionCookie(cookieHeader: string | undefined): string | un
     if (separator === -1) continue;
     const name = part.slice(0, separator).trim();
     if (name === SESSION_COOKIE_NAME) {
-      return decodeURIComponent(part.slice(separator + 1).trim());
+      const value = part.slice(separator + 1).trim();
+      try {
+        return decodeURIComponent(value);
+      } catch {
+        // A malformed escape is a bad cookie, not a server failure.
+        return undefined;
+      }
     }
   }
   return undefined;

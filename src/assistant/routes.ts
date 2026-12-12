@@ -97,6 +97,12 @@ export default async function assistantRoutes(
       }
 
       const { user_id: userId, role } = request.session!;
+      // The Assistant keeps its existing Admin/Cleaner surface; T04 extends this
+      // check to source inspection. Narrowing here also keeps runAssistant's
+      // role type honest after the Stocktake roles were added.
+      if (role !== "admin" && role !== "cleaner") {
+        return reply.code(403).send({ error: "Forbidden" });
+      }
 
       try {
         let sources: ManualAnswerSource[] = [];

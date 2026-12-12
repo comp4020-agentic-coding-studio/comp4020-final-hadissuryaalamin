@@ -1,7 +1,7 @@
 // Row shapes for every table. Shared source of truth for tasks 002-005 —
 // import these instead of re-declaring the same fields elsewhere.
 
-export type Role = "admin" | "cleaner";
+export type Role = "admin" | "cleaner" | "storekeeper" | "purchasing";
 
 export type Rank = "legend" | "awesome" | "normal";
 

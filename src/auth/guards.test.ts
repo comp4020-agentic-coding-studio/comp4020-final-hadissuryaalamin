@@ -1,14 +1,14 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireAuth, requireRole } from "./guards.ts";
-import { createSessionToken, SESSION_COOKIE_NAME } from "./session.ts";
+import type { CurrentSession } from "./current-session.ts";
 
 beforeAll(() => {
   process.env.SESSION_SECRET = "test-secret";
 });
 
-function fakeRequest(cookie?: string): FastifyRequest {
-  return { headers: { cookie } } as unknown as FastifyRequest;
+function fakeRequest(identity?: CurrentSession): FastifyRequest {
+  return { headers: {}, session: identity } as unknown as FastifyRequest;
 }
 
 function fakeReply() {
@@ -19,46 +19,54 @@ function fakeReply() {
   return reply as unknown as FastifyReply & { code: ReturnType<typeof vi.fn>; send: ReturnType<typeof vi.fn> };
 }
 
+const cleaner: CurrentSession = { user_id: 1, username: "cl", role: "cleaner" };
+const admin: CurrentSession = { user_id: 2, username: "ad", role: "admin" };
+const storekeeper: CurrentSession = { user_id: 3, username: "sk", role: "storekeeper" };
+const purchasing: CurrentSession = { user_id: 4, username: "pu", role: "purchasing" };
+
 describe("requireAuth", () => {
-  it("rejects a request with no session cookie", async () => {
-    const request = fakeRequest(undefined);
+  it("rejects a request with no resolved session", async () => {
     const reply = fakeReply();
-    await requireAuth(request, reply);
+    await requireAuth(fakeRequest(), reply);
     expect(reply.code).toHaveBeenCalledWith(401);
   });
 
-  it("accepts a request with a valid session cookie and attaches it", async () => {
-    const token = createSessionToken({ user_id: 1, role: "cleaner" });
-    const request = fakeRequest(`${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`);
+  it("accepts a request with a resolved session", async () => {
+    const request = fakeRequest(cleaner);
     const reply = fakeReply();
     await requireAuth(request, reply);
     expect(reply.code).not.toHaveBeenCalled();
-    expect(request.session).toEqual({ user_id: 1, role: "cleaner" });
+    expect(request.session).toEqual(cleaner);
   });
 });
 
-describe("requireRole('admin')", () => {
-  it("rejects a request with no session with 401", async () => {
-    const request = fakeRequest(undefined);
+describe("requireRole", () => {
+  it("rejects a request with no resolved session with 401", async () => {
     const reply = fakeReply();
-    await requireRole("admin")(request, reply);
+    await requireRole("admin")(fakeRequest(), reply);
     expect(reply.code).toHaveBeenCalledWith(401);
   });
 
-  it("rejects a cleaner session with 403", async () => {
-    const token = createSessionToken({ user_id: 2, role: "cleaner" });
-    const request = fakeRequest(`${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`);
+  it("rejects a resolved identity whose current role is not allowed with 403", async () => {
+    const request = fakeRequest(cleaner);
     const reply = fakeReply();
     await requireRole("admin")(request, reply);
     expect(reply.code).toHaveBeenCalledWith(403);
+    expect(request.session).toEqual(cleaner);
   });
 
-  it("accepts an admin session", async () => {
-    const token = createSessionToken({ user_id: 3, role: "admin" });
-    const request = fakeRequest(`${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`);
+  it("accepts an allowed current role", async () => {
     const reply = fakeReply();
-    await requireRole("admin")(request, reply);
+    await requireRole("admin")(fakeRequest(admin), reply);
     expect(reply.code).not.toHaveBeenCalled();
-    expect(request.session).toEqual({ user_id: 3, role: "admin" });
+  });
+
+  it("accepts any of several allowed roles", async () => {
+    for (const identity of [admin, cleaner, storekeeper, purchasing]) {
+      const reply = fakeReply();
+      await requireRole("admin", "storekeeper", "purchasing")(fakeRequest(identity), reply);
+      if (identity === cleaner) expect(reply.code).toHaveBeenCalledWith(403);
+      else expect(reply.code).not.toHaveBeenCalled();
+    }
   });
 });
