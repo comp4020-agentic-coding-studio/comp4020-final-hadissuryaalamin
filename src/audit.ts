@@ -36,6 +36,14 @@ export function audit(input: AuditInput, sink: (event: AuditEvent) => void = wri
 type ActorLabel = { actor: string; role: string };
 type AuditUser = { username: string; role: string };
 
+/** Scheduled work has no signed-in person. Stocktake's purge job writes its
+ * one summary line with this label (design §8). */
+export const SYSTEM_AUDIT_ACTOR: Readonly<ActorLabel> = Object.freeze({ actor: "system", role: "system" });
+
+export function auditSystem(input: Omit<AuditInput, "actor" | "role">, sink: (event: AuditEvent) => void = writeLine): void {
+  audit({ ...SYSTEM_AUDIT_ACTOR, ...input }, sink);
+}
+
 function formatActorLabel(row: AuditUser | undefined, userId: number): ActorLabel {
   return row ? { actor: row.username, role: row.role } : { actor: `user#${userId}`, role: "unknown" };
 }

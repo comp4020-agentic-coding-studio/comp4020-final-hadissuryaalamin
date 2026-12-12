@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createConnection } from "./db/connection.ts";
-import { actorLabel, audit, type AuditEvent } from "./audit.ts";
+import { SYSTEM_AUDIT_ACTOR, actorLabel, audit, auditSystem, type AuditEvent } from "./audit.ts";
 
 function capture(): { events: AuditEvent[]; sink: (event: AuditEvent) => void } {
   const events: AuditEvent[] = [];
@@ -41,6 +41,22 @@ describe("audit", () => {
       detail: "Lakeside Unit 4",
     });
     expect(events[0].msg).toBe("alice (cleaner) claim ok: Lakeside Unit 4 [web]");
+  });
+
+  it("writes a system actor line for scheduled work", () => {
+    const { events, sink } = capture();
+    expect(SYSTEM_AUDIT_ACTOR).toEqual({ actor: "system", role: "system" });
+    auditSystem(
+      { via: "web", action: "purge-stocktake-images", outcome: "ok", detail: "deleted 3, failed 0" },
+      sink,
+    );
+    expect(events[0]).toMatchObject({
+      actor: "system",
+      role: "system",
+      via: "web",
+      action: "purge-stocktake-images",
+      outcome: "ok",
+    });
   });
 
   it("never carries a password field even if a caller passes one in detail-like extras", () => {
