@@ -363,3 +363,7 @@ type ErrorResponse = { error: string; code: string };
 | Validation detail | `invalid_input` lists each field and a message the page can show beside it |
 
 There are no open points. A task that finds a new gap stops and reports it instead of choosing an answer.
+
+## Gaps found while building
+
+- **T06 and T08, High TO update response.** Section 3.1 requires `high_to_since` and `updated_at` in the response to `PUT /api/stocktake/settings/high-to`. Section 8 declares the exact response as `HighTo`, whose fields are `on` and `since`. The owner's decision is pending on the response shape. See [progress.md](progress.md#questions-for-the-owner).
