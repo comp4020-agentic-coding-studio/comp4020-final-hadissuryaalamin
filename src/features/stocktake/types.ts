@@ -14,6 +14,9 @@ export const PAR_MAX = 99_999;
 export const ENTERED_QUANTITY_MAX = 999_999;
 /** Calculated and accumulated quantities may reach 2,000,000,000 (design §5). */
 export const STORED_QUANTITY_MAX = 2_000_000_000;
+/** `purchase_price` is PostgreSQL numeric(12,2): at most ten whole digits and
+ * two decimal places. Anything above this cannot be stored. */
+export const PURCHASE_PRICE_MAX = 9_999_999_999.99;
 
 export const COUNT_AREAS = [
   "right_shelf", "middle_shelf", "left_shelf", "back_shelf_1", "back_shelf_2",
@@ -85,7 +88,9 @@ export const itemInputSchema = z.object({
   count_unit: nonEmptyText,
   par: parSchema.nullable().default(null),
   supplier_id: idSchema.nullable().default(null),
-  purchase_price: z.number().finite().min(0).nullable().default(null),
+  // The database column is numeric(12,2); a larger value must fail validation
+  // as a structured 400 instead of reaching PostgreSQL as SQLSTATE 22003.
+  purchase_price: z.number().finite().min(0).max(PURCHASE_PRICE_MAX).nullable().default(null),
   supplier_reference: nullableText.default(null),
   notes: nullableText.default(null),
   count_frequency: frequencySchema,

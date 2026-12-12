@@ -523,6 +523,64 @@ describe("Catalogue routes through buildApp", () => {
     expect(missing.statusCode).toBe(404);
   });
 
+  it("refuses a purchase price outside numeric(12,2) on create and update", async () => {
+    const userId = await fixture.user("admin");
+    const headers = { cookie: cookie(userId, "admin") };
+    const category = (await app.inject({
+      method: "POST", url: "/api/stocktake/categories", headers, payload: { name: "Consumables" },
+    })).json();
+
+    const eventsBefore = await eventCount();
+    const tooLarge = await app.inject({
+      method: "POST", url: "/api/stocktake/items", headers,
+      payload: itemInput(category.id, { name: "Oversized Price", purchase_price: 1e15 }),
+    });
+    expect(tooLarge.statusCode).toBe(400);
+    expect(tooLarge.json()).toMatchObject({ code: "invalid_input" });
+    expect(tooLarge.json().fields).toContainEqual(
+      expect.objectContaining({ field: "purchase_price" }),
+    );
+    expect((await owner.query(
+      "SELECT count(*) AS count FROM staycrew.stocktake_items WHERE name = 'Oversized Price'",
+    )).rows[0].count).toBe(0);
+    expect(await eventCount()).toBe(eventsBefore);
+
+    const maximum = await app.inject({
+      method: "POST", url: "/api/stocktake/items", headers,
+      payload: itemInput(category.id, { name: "Maximum Price", purchase_price: 9_999_999_999.99 }),
+    });
+    expect(maximum.statusCode).toBe(201);
+    const item = maximum.json();
+    expect(item.purchase_price).toBe(9_999_999_999.99);
+
+    const updateTooLarge = await app.inject({
+      method: "PUT", url: `/api/stocktake/items/${item.id}`, headers,
+      payload: itemInput(category.id, { name: "Maximum Price", purchase_price: 1e15 }),
+    });
+    expect(updateTooLarge.statusCode).toBe(400);
+    expect(updateTooLarge.json()).toMatchObject({ code: "invalid_input" });
+    expect(updateTooLarge.json().fields).toContainEqual(
+      expect.objectContaining({ field: "purchase_price" }),
+    );
+    expect((await owner.query(
+      "SELECT purchase_price FROM staycrew.stocktake_items WHERE id = $1", [item.id],
+    )).rows[0].purchase_price).toBe(9_999_999_999.99);
+
+    const valid = await app.inject({
+      method: "PUT", url: `/api/stocktake/items/${item.id}`, headers,
+      payload: itemInput(category.id, { name: "Maximum Price", purchase_price: 12.5 }),
+    });
+    expect(valid.statusCode).toBe(200);
+    expect(valid.json()).toMatchObject({ purchase_price: 12.5 });
+
+    const cleared = await app.inject({
+      method: "PUT", url: `/api/stocktake/items/${item.id}`, headers,
+      payload: itemInput(category.id, { name: "Maximum Price", purchase_price: null }),
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json()).toMatchObject({ purchase_price: null });
+  });
+
   it("returns exactly { on, since } from the High TO route", async () => {
     const userId = await fixture.user("admin");
     const headers = { cookie: cookie(userId, "admin") };

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ENTERED_QUANTITY_MAX,
   PAR_MAX,
+  PURCHASE_PRICE_MAX,
   STORED_QUANTITY_MAX,
   accountInputSchema,
   adjustInputSchema,
@@ -71,6 +72,18 @@ describe("stocktake catalogue input", () => {
     expect(itemInputSchema.safeParse({ ...validItem, par: 100_000 }).success).toBe(false);
     expect(itemInputSchema.safeParse({ ...validItem, high_to_pct: 101 }).success).toBe(false);
     expect(itemInputSchema.safeParse({ ...validItem, count_frequency: "hourly" }).success).toBe(false);
+  });
+
+  it("keeps purchase prices inside the numeric(12,2) column range", () => {
+    expect(PURCHASE_PRICE_MAX).toBe(9_999_999_999.99);
+    expect(itemInputSchema.parse({ ...validItem, purchase_price: PURCHASE_PRICE_MAX }).purchase_price)
+      .toBe(PURCHASE_PRICE_MAX);
+    expect(itemInputSchema.safeParse({ ...validItem, purchase_price: 0 }).success).toBe(true);
+    expect(itemInputSchema.safeParse({ ...validItem, purchase_price: 12.5 }).success).toBe(true);
+    expect(itemInputSchema.safeParse({ ...validItem, purchase_price: null }).success).toBe(true);
+    for (const purchase_price of [1e15, 10_000_000_000, Number.POSITIVE_INFINITY, Number.NaN, -0.01]) {
+      expect(itemInputSchema.safeParse({ ...validItem, purchase_price }).success).toBe(false);
+    }
   });
 
   it("requires at least one distinct ISO weekday in a supplier schedule", () => {
