@@ -5,7 +5,7 @@ import { invalidInputError, StocktakeError } from "./errors.ts";
 import { changeDetail, recordEvent } from "./events.ts";
 import { isOrderDay, nextOrderDay, stocktakeDate } from "./schedule.ts";
 import { withStocktakeTransaction } from "./transaction.ts";
-import { authorizeActor, type AdjustInput, type ApproveInput, type Person, type RequestDetail, type RequestLine, type RequestStatus, type StocktakeActor, type SubmitResult } from "./types.ts";
+import { authorizeActor, type AdjustInput, type ApproveInput, type Person, type ReceiveInput, type RequestDetail, type RequestLine, type RequestStatus, type StocktakeActor, type SubmitResult } from "./types.ts";
 
 type Queryable = {
   query(text: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
@@ -411,6 +411,9 @@ function timelineText(action: string, detail: Record<string, unknown>): string {
   if (action === "adjust-line") {
     return `Reduced ${String(detail.name ?? "line")} to ${String(detail.new ?? "")}: ${String(detail.reason ?? "")}`;
   }
+  if (action === "receive-line") {
+    return `Received ${String(detail.new ?? "")} of ${String(detail.name ?? "line")}`;
+  }
   if (action === "close-request") return "Closed";
   return action;
 }
@@ -756,7 +759,7 @@ async function settleRequestStatus(
   );
   const finished = lines.every((line) => line.drop_reason !== null || line.received !== null || line.confirmed === 0);
   if (!finished) return;
-  const status = lines.some((line) => line.received !== null) ? "received" : "closed";
+  const status = lines.some((line) => (line.received ?? 0) > 0) ? "received" : "closed";
   const changed = await client.query(
     "UPDATE staycrew.stocktake_requests SET status = $2 WHERE id = $1 AND status = 'incoming'",
     [requestId, status],
@@ -851,4 +854,75 @@ export async function adjustLine(
     await writeAudit(db, actor, "adjust-line", `request #${requestId} line #${lineId} to ${input.quantity}`);
   }
   return outcome.detail;
+}
+
+/** A delivery is added to the open count storage so the goods are not
+ * ordered twice; the line must be checked again (design section 6). */
+async function addReceiptToOpenCount(client: PoolClient, itemId: number, quantity: number): Promise<void> {
+  await client.query(
+    `UPDATE staycrew.stocktake_count_lines line
+     SET storage = line.storage + $2,
+         confirmed = false,
+         revision = nextval('staycrew.stocktake_count_line_revision_seq')
+     FROM staycrew.stocktake_counts count
+     WHERE count.id = line.count_id
+       AND count.status = 'open'
+       AND line.item_id = $1
+       AND line.storage IS NOT NULL`,
+    [itemId, quantity],
+  );
+}
+
+export async function receiveRequest(
+  db: PostgresDatabase,
+  requestId: number,
+  input: ReceiveInput,
+  actor: StocktakeActor,
+): Promise<RequestDetail> {
+  authorizeActor(actor, ["storekeeper"]);
+  if (actor.userId === null) throw new StocktakeError("stocktake_unavailable");
+  const lineIds = input.lines.map((line) => line.line_id);
+  if (new Set(lineIds).size !== lineIds.length) {
+    throw invalidInputError([{ path: ["lines"], message: "Each line can be received once." }]);
+  }
+  const outcome = await withStocktakeTransaction(db, async (client) => {
+    const request = await lockRequest(client, requestId);
+    const entries: { line: LineStateRow; received: number }[] = [];
+    const finished: number[] = [];
+    for (const entry of input.lines) {
+      const line = await lockLine(client, requestId, entry.line_id);
+      if (lineFinished(line)) finished.push(line.id);
+      entries.push({ line, received: entry.received });
+    }
+    if (finished.length > 0) throw new StocktakeError("line_finished", { line_ids: finished });
+    await requireIncoming(client, request);
+
+    const shortItems: number[] = [];
+    for (const { line, received } of entries) {
+      const expected = line.confirmed ?? Number(line.requested);
+      await client.query(
+        `UPDATE staycrew.stocktake_request_lines
+         SET received = $2, received_by = $3, received_at = clock_timestamp()
+         WHERE id = $1`,
+        [line.id, received, actor.userId],
+      );
+      await recordEvent(client, actor, {
+        action: "receive-line",
+        entityType: "request",
+        entityId: requestId,
+        detail: changeDetail(null, received, undefined, {
+          line_id: line.id,
+          name: line.name,
+          short: Math.max(0, expected - received),
+        }),
+      });
+      if (received > 0) await addReceiptToOpenCount(client, line.item_id, received);
+      if (received < expected) shortItems.push(line.item_id);
+    }
+    await setFollowUp(client, shortItems);
+    await settleRequestStatus(client, requestId, actor);
+    return readRequestDetail(client, requestId);
+  });
+  await writeAudit(db, actor, "receive-lines", `request #${requestId} lines ${lineIds.join(", ")}`);
+  return outcome;
 }

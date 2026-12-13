@@ -2,18 +2,19 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import * as z from "zod";
 import { invalidInputError, StocktakeError } from "./errors.ts";
 import { registerImageUploadErrorHandler, uploadEvidence } from "./images.ts";
-import { adjustLine, approveRequest, rejectRequest } from "./requests.ts";
+import { adjustLine, approveRequest, receiveRequest, rejectRequest } from "./requests.ts";
 import { IMAGE_UPLOAD_ROUTE_OPTIONS, stocktakeGuard, stocktakeHandler } from "./routes.ts";
 import {
   adjustInputSchema,
   approveInputSchema,
+  receiveInputSchema,
   rejectInputSchema,
   type StocktakeRouteDefinition,
   type StocktakeRouteOptions,
 } from "./types.ts";
 
-/** Request paths owned by this module (contracts.md section 1). T19 and T20
- * add the remaining handlers. */
+/** Request paths owned by this module (contracts.md section 1). T20 adds the
+ * remaining read handlers. */
 export const STOCKTAKE_REQUEST_ROUTES: readonly StocktakeRouteDefinition[] = [
   { method: "GET", path: "/requests", roles: ["admin", "storekeeper", "purchasing"] },
   { method: "GET", path: "/requests/:id", roles: ["admin", "storekeeper", "purchasing"] },
@@ -78,5 +79,12 @@ export default async function requestRoutes(app: FastifyInstance, opts: Stocktak
         request.body as Buffer,
         actor,
       ), 201),
+  );
+
+  app.post(
+    "/requests/:id/receive",
+    { onRequest: stocktakeGuard("storekeeper") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      receiveRequest(database, idFrom(request), parseBody(receiveInputSchema, request.body ?? {}), actor)),
   );
 }
