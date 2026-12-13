@@ -148,15 +148,15 @@ Issue IDs run R-001, R-002 and so on. Use this layout for each one:
 - Review:
 
 ### R-010: Count history list overcounts removed/unattached photos and S15 count detail photos cannot be opened
-- Status: open
+- Status: fixed
 - Severity: medium
 - Task: T20, T29
 - Requirement: FR-18, FR-36, AC-21, NFR-05
 - Where: src/features/stocktake/queries.ts:169-170, public/stocktake/history.js:86-103,192-201
 - Problem: First, `listCounts` (`queries.ts:169-170`) counts `SELECT count(*)::int FROM staycrew.stocktake_images img WHERE img.count_id = c.id` without filtering out unattached failed uploads (`attached_at IS NULL`) or photos explicitly removed/replaced before submission (`deleted_at IS NOT NULL` while non-expired), disagreeing with `readCountPhotos` (`images.ts:331-333`). Second, `AC-21` ("After submission, the photos can be opened from that count") and `plan.md` §5 S15 / §6 require opening submitted area photos in the accessible viewer (`StocktakeComponents.photoViewer`, `components.js:198`), which is never called anywhere; `history.js:91-93` renders non-clickable thumbnails.
 - Verify: Align `photo_count` in `src/features/stocktake/queries.ts:169-170` with `readCountPhotos` (`kind = 'count_area'`, `attached_at IS NOT NULL`, and `deleted_at IS NULL OR expired`), and wire usable area photos in `public/stocktake/history.js` to open `StocktakeComponents.photoViewer` via a keyboard-accessible button. Add tests in `integration/postgres/stocktake-queries.test.ts` and `src/features/stocktake/browser-history-accounts.test.ts`. Run V1, V2, V3, V6.
-- Fix:
-- Commit:
+- Fix: Aligned `photo_count` in `listCounts` with `readCountPhotos`: it now counts only `kind = 'count_area'` rows that are attached and not removed, while expired photos still count. Added an integration test with one attached, one unattached and one deleted photo. Wired usable S15 area photos to a keyboard-accessible button that opens `StocktakeComponents.photoViewer`, with a jsdom test that clicks the thumbnail and asserts the viewer image. Checked with `pnpm check:postgres` (268 database tests and 50 running-server tests passed), `pnpm typecheck`, `pnpm test:unit` (850 passed) and `git diff --check`.
+- Commit: b013ce8
 - Review:
 
 ### R-011: S13 High TO percentage input treats blank as 0% and replaces validation errors with a generic failure message
