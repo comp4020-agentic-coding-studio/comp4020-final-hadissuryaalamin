@@ -24,7 +24,8 @@ role on every request rather than trusting the cookie's copy.
 | Maintain items, suppliers, categories and High TO | yes | no | no | no |
 | Create Storekeeper and Purchasing accounts | yes | no | no | no |
 | Start, save, confirm, add to, photograph, submit or discard a count | no | yes | no | no |
-| Read Today, counts and count history | yes | yes | yes | no |
+| Read Today | no | yes | no | no |
+| Read counts and count history | yes | yes | yes | no |
 | Read requests, statuses, reasons and evidence | yes | yes | yes | no |
 | Approve, drop from, reject or reduce a request | no | no | yes | no |
 | Record a delivery | no | yes | no | no |

@@ -18,6 +18,8 @@
     pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+    checklist: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="m8 10 1.5 1.5L12 9"/><path d="m8 15 1.5 1.5L12 14"/><path d="M14 11h3M14 16h3"/>',
+    basket: '<path d="M4 9h16l-1.5 10a2 2 0 0 1-2 1.7H7.5a2 2 0 0 1-2-1.7z"/><path d="m8 9 3-5M16 9l-3-5"/><path d="M9 13v4M15 13v4"/>',
     plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
     minus: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
     upload: '<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
@@ -52,19 +54,19 @@
     // Admin inside the Stocktake area keeps a clear route back to the
     // existing administration.
     stocktake: [
-      ["orders", "/stocktake-orders.html", "Orders", "building"],
+      ["orders", "/stocktake-orders.html", "Orders", "basket"],
       ["history", "/stocktake-history.html", "History", "chart"],
       ["catalogue", "/stocktake-catalogue.html", "Catalogue", "sliders"],
       ["accounts", "/stocktake-accounts.html", "Accounts", "users"],
       ["admin", "/admin.html", "Administration", "shield"],
     ],
     storekeeper: [
-      ["count", "/stocktake-count.html", "Count", "check"],
-      ["orders", "/stocktake-orders.html", "Orders", "building"],
+      ["count", "/stocktake-count.html", "Count", "checklist"],
+      ["orders", "/stocktake-orders.html", "Orders", "basket"],
       ["history", "/stocktake-history.html", "History", "chart"],
     ],
     purchasing: [
-      ["orders", "/stocktake-orders.html", "Orders", "building"],
+      ["orders", "/stocktake-orders.html", "Orders", "basket"],
       ["history", "/stocktake-history.html", "History", "chart"],
     ],
     cleaner: [

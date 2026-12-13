@@ -321,6 +321,15 @@ describe("shared shell", () => {
     );
     expect(hrefs).toContain("/stocktake-catalogue.html");
   });
+
+  it("uses checklist and basket icons for Count and Orders", () => {
+    const { dom } = harness("storekeeper");
+    const links = Array.from(dom.window.document.querySelectorAll("#shell-nav a"));
+    const svgFor = (href: string) =>
+      links.find((link) => link.getAttribute("href") === href)?.querySelector("svg")?.innerHTML ?? "";
+    expect(svgFor("/stocktake-count.html")).toContain("M9 4V3h6v1");
+    expect(svgFor("/stocktake-orders.html")).toContain("M4 9h16");
+  });
 });
 
 describe("page scripts", () => {
