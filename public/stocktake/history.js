@@ -89,8 +89,12 @@
         const photo = photoFor(count, entry.area);
         let body;
         if (photo && photo.image_id !== null) {
-          body = '<img class="st-area-photo" src="/api/stocktake/images/' + encodeURIComponent(photo.image_id) +
-            '" alt="" loading="lazy" decoding="async">';
+          const src = "/api/stocktake/images/" + encodeURIComponent(photo.image_id);
+          const title = entry.label + " photo";
+          body = '<button type="button" class="st-area-photo-button" data-photo-src="' + C.escape(src) +
+            '" data-photo-title="' + C.escape(title) + '">' +
+            '<img class="st-area-photo" src="' + C.escape(src) + '" alt="' + C.escape(entry.label) +
+            '" loading="lazy" decoding="async"></button>';
         } else if (photo && photo.expired) {
           body = '<span class="st-area-photo st-photo-empty">Photo deleted after 90 days</span>';
         } else {
@@ -195,6 +199,16 @@
       const item = target.closest("[data-count-id]");
       if (item) {
         select(item.getAttribute("data-count-id"));
+        return;
+      }
+      const photo = target.closest("[data-photo-src]");
+      if (photo) {
+        const title = photo.getAttribute("data-photo-title");
+        C.photoViewer({
+          title: title,
+          src: photo.getAttribute("data-photo-src"),
+          alt: title,
+        }).open();
         return;
       }
       if (target.closest('[data-action="load-more"]')) loadMore();

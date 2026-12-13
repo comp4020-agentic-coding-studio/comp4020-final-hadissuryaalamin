@@ -338,6 +338,20 @@ describe("Count history", () => {
     expect(history.next_before).toBeNull();
   });
 
+  it("counts only attached, non-removed area photos", async () => {
+    const who = await user();
+    const countId = await submittedCount({
+      userId: who.userId,
+      lines: [{ itemId: await fixture.item() }],
+      photos: [{ area: "right_shelf" }],
+    });
+    const now = new Date().toISOString();
+    await fixture.image({ count_id: countId, area: "middle_shelf", stored_at: now, attached_at: null });
+    await fixture.image({ count_id: countId, area: "back_shelf_1", stored_at: now, attached_at: now, deleted_at: now });
+    const history = await listCounts(runtime, {}, who.actor);
+    expect(history.counts[0].photo_count).toBe(1);
+  });
+
   it("pages 30 at a time", async () => {
     const who = await user();
     for (let index = 0; index < 31; index += 1) await submittedCount({ userId: who.userId });

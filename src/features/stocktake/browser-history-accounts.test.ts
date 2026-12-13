@@ -188,6 +188,22 @@ describe("S15 count history", () => {
     expect(h.root.innerHTML).toContain("Old Soap");
   });
 
+  it("opens a usable area photo in the accessible viewer", async () => {
+    const h = harness("stocktake-history");
+    h.fetchMock.mockImplementation(async (url: string) => {
+      if (url === "/api/stocktake/counts") return jsonResponse(200, { counts: [summary()], next_before: null });
+      if (url === "/api/stocktake/counts/2") return jsonResponse(200, count());
+      return jsonResponse(404, { error: "Not found", code: "not_found" });
+    });
+    const controller = h.history.mount({ root: h.root, document: h.dom.window.document });
+    await controller.load();
+    const button = h.root.querySelector("[data-photo-src]") as HTMLElement;
+    expect(button.tagName).toBe("BUTTON");
+    button.click();
+    const dialog = h.dom.window.document.querySelector(".st-dialog");
+    expect(dialog?.querySelector("img")?.getAttribute("src")).toBe("/api/stocktake/images/11");
+  });
+
   it("appends the next page of counts", async () => {
     const h = harness("stocktake-history");
     h.fetchMock.mockImplementation(async (url: string) => {

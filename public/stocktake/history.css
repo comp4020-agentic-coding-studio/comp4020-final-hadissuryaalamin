@@ -22,6 +22,7 @@
 .st-area-card { display: grid; gap: 0.35rem; margin: 0; }
 .st-area-card figcaption { font-weight: 600; color: var(--text); }
 .st-area-photo { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius); object-fit: cover; background: var(--surface-sunk); color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 0.4rem; }
+.st-area-photo-button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 
 @media (min-width: 900px) {
   .st-history-layout { grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); align-items: start; }

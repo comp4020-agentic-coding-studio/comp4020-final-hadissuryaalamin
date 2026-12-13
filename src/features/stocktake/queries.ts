@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import type { PostgresDatabase } from "../../db/postgres.ts";
+import { expiredCountPhotoCondition } from "./images.ts";
 import { readRequestDetail } from "./requests.ts";
 import {
   authorizeActor,
@@ -167,7 +168,9 @@ export async function listCounts(
             c.submitted_by, u.username AS submitted_username, c.submitted_at,
             count(cl.item_id)::int AS line_count,
             (SELECT count(*)::int FROM staycrew.stocktake_images img
-             WHERE img.count_id = c.id) AS photo_count
+             WHERE img.kind = 'count_area' AND img.count_id = c.id
+               AND img.attached_at IS NOT NULL
+               AND (img.deleted_at IS NULL OR ${expiredCountPhotoCondition("img")})) AS photo_count
      FROM staycrew.stocktake_counts c
      JOIN staycrew.users u ON u.id = c.submitted_by
      LEFT JOIN staycrew.stocktake_count_lines cl ON cl.count_id = c.id
