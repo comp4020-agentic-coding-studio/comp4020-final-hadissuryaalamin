@@ -84,14 +84,14 @@ Issue IDs run R-001, R-002 and so on. Use this layout for each one:
 - Review:
 
 ### R-005: Deleting a Cleaner account never closes their open WebSockets (disconnectUser is never called)
-- Status: open
+- Status: fixed
 - Severity: high
 - Task: T04
 - Requirement: FR-02, AC-01 (ST-20)
 - Where: src/features/preferred-property/admin-routes.ts:176-212, src/realtime/broadcast.ts:24-34
 - Problem: `plan.md` T04 and §10 `ST-20` (High) require closing a deleted Cleaner's open WebSockets after successful account deletion. T03 added `disconnectUser(userId)` to `src/realtime/broadcast.ts`, but `admin-routes.ts` never imports or calls it. When `DELETE /api/cleaners/:id` succeeds, the deleted Cleaner's open `/ws` connection stays registered and continues receiving `ranks:changed`, `pick:claimed`, and `pick:released` broadcasts.
 - Verify: Call `disconnectUser(cleanerId)` after successful deletion in `src/features/preferred-property/admin-routes.ts` (both PostgreSQL and SQLite paths, before `broadcast`). Add a running-server test in `spec/realtime.test.ts` proving a Cleaner's open WebSocket closes on `DELETE /api/cleaners/:id` and receives no subsequent broadcasts. Run V1, V2, V3.
-- Fix:
+- Fix: Imported `disconnectUser` in `admin-routes.ts` and call it with the deleted cleaner's id after a successful delete on both the PostgreSQL path (before `broadcast`) and the SQLite path. Added a `closed` promise to the `SocketHandle` test helper and a `spec/realtime.test.ts` case that opens a Cleaner socket, deletes the account, waits for the socket to close, then triggers a `ranks:changed` broadcast and asserts the deleted socket received none. Added `disconnectUser: vi.fn()` to the `src/admin-routes.test.ts` broadcast mock so the SQLite delete tests keep passing. Checked with `pnpm check:postgres` (267 database tests and 50 running-server tests passed, including the new socket-close case), `pnpm typecheck` and `pnpm test:unit` (841 passed).
 - Commit:
 - Review:
 

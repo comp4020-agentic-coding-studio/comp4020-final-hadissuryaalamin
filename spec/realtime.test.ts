@@ -111,6 +111,8 @@ interface SocketHandle {
   messages: RealtimeMessage[];
   /** Resolves with the first (already-seen or future) message matching `predicate`, or rejects after `timeoutMs`. */
   waitFor(predicate: (msg: RealtimeMessage) => boolean, timeoutMs?: number): Promise<RealtimeMessage>;
+  /** Resolves when the server closes the socket. */
+  closed: Promise<void>;
   close(): void;
 }
 
@@ -123,6 +125,7 @@ function connectSocket(cookie: string): Promise<SocketHandle> {
 
     const messages: RealtimeMessage[] = [];
     const waiters: { predicate: (msg: RealtimeMessage) => boolean; settle: (msg: RealtimeMessage) => void }[] = [];
+    const closed = new Promise<void>((resolve) => ws.once("close", () => resolve()));
 
     ws.on("message", (data) => {
       const msg = JSON.parse(data.toString()) as RealtimeMessage;
@@ -138,6 +141,7 @@ function connectSocket(cookie: string): Promise<SocketHandle> {
     ws.once("open", () => {
       resolve({
         messages,
+        closed,
         waitFor(predicate, timeoutMs = 3000) {
           const already = messages.find(predicate);
           if (already) return Promise.resolve(already);
@@ -261,6 +265,23 @@ describe("realtime broadcasts over /ws", () => {
 
       const msg = await socket.waitFor((m) => m.type === "ranks:changed");
       expect(msg).toEqual({ type: "ranks:changed" });
+    } finally {
+      socket.close();
+    }
+  });
+
+  it("closes a deleted cleaner's socket and stops its broadcasts", async () => {
+    const cleaner = await createAndLoginCleaner(adminCookie);
+    const socket = await connectSocket(cleaner.cookie);
+    try {
+      const deleted = await request(`/api/cleaners/${cleaner.userId}`, { method: "DELETE", cookie: adminCookie });
+      expect(deleted.status, await deleted.text()).toBe(204);
+      await socket.closed;
+
+      const other = await createAndLoginCleaner(adminCookie);
+      await setRank(adminCookie, other.userId, "legend");
+      await waitForSettled(socket);
+      expect(socket.messages.filter((m) => m.type === "ranks:changed")).toHaveLength(0);
     } finally {
       socket.close();
     }
