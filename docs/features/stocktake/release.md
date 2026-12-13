@@ -91,6 +91,21 @@ named Vault secret exists. The enable file fails loudly if the job already
 exists or a precondition is missing. `scripts/disable-stocktake-purge.sql`
 removes the job.
 
+The checked-in file targets Production. It posts to
+`https://staycrew-v2.vercel.app/api/internal/stocktake/purge` and reads the
+`staycrew_production_cron_secret` Vault secret. Do not run it verbatim against
+Preview. For the Preview rehearsal (§6 step 7), substitute:
+
+| Production value | Preview value |
+| --- | --- |
+| `https://staycrew-v2.vercel.app` | the Preview deployment URL |
+| `staycrew_production_cron_secret` | a Preview-only Vault secret name |
+| no cookie header | a `cookie` header with the Preview deployment-protection `_vercel_jwt` |
+
+The Preview deployment must set `CRON_SECRET` to the same value as the Preview
+Vault secret, or the route returns 503. The Preview job must be removed after
+the rehearsal so it cannot keep posting to Preview.
+
 Each run selects at most 100 rows, marks them deleted under the shared
 Stocktake lock, deletes the objects outside the lock, then marks successful
 rows purged under the lock. Eligible rows are count photos older than 90 days,
@@ -116,7 +131,9 @@ so the release package is reviewable; none was performed by the implementation.
 4. Deploy the reviewed application revision.
 5. Import synthetic data and create synthetic accounts.
 6. Run the complete web flow and the access checks.
-7. Enable the hourly purge schedule in Preview.
+7. Enable the hourly purge schedule in Preview with the Preview substitutions
+   in §5 (Preview URL, Preview Vault secret, deployment-protection cookie), not
+   the Production values in the checked-in file.
 8. Prove scheduled deletion, retry after storage failure, expired-photo
    denial, retained count history and retained evidence.
 9. Record the result before requesting Production approval.

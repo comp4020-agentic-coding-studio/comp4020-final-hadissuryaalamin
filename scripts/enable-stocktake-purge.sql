@@ -3,6 +3,13 @@
 -- does not send a request by itself. Never run it from implementation or test
 -- work, and never place the scheduler secret in this file.
 --
+-- This file targets Production: it posts to
+-- https://staycrew-v2.vercel.app/api/internal/stocktake/purge and reads the
+-- staycrew_production_cron_secret Vault secret. Do not run it verbatim against
+-- Preview. For the Preview rehearsal, substitute the Preview deployment URL, a
+-- Preview-only Vault secret name, and a cookie header carrying the Preview
+-- deployment-protection _vercel_jwt. See docs/features/stocktake/release.md §5.
+--
 -- Preconditions: pg_cron, pg_net, pgcrypto and Vault are enabled (the Slack
 -- recovery setup already provisions them), and the named scheduler secret
 -- already exists in Vault. The HTTP route uses the same secret as the Slack

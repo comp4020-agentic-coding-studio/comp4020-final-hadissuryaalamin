@@ -184,13 +184,13 @@ Issue IDs run R-001, R-002 and so on. Use this layout for each one:
 - Review:
 
 ### R-013: release.md Preview purge step points to scripts/enable-stocktake-purge.sql, which hardcodes the Production URL and Vault secret
-- Status: open
+- Status: fixed
 - Severity: low
 - Task: T32, T14
 - Requirement: FR-36, AC-27 (ST-45)
 - Where: docs/features/stocktake/release.md:82-91,119, scripts/enable-stocktake-purge.sql:24-45
 - Problem: `release.md` §6 ("Preview", step 7) instructs enabling the hourly purge schedule in Preview via §5 (`scripts/enable-stocktake-purge.sql`), but `scripts/enable-stocktake-purge.sql:24,32,35` hardcodes `staycrew_production_cron_secret` and `https://staycrew-v2.vercel.app/api/internal/stocktake/purge` (Production). Running that file verbatim against a Preview database would post Preview cron requests to Production (`ST-45`).
 - Verify: Clarify in `docs/features/stocktake/release.md` §5–§6 and `scripts/enable-stocktake-purge.sql` that the checked-in SQL targets Production and document the Preview URL, Vault secret, and Preview deployment-protection substitution required for the Preview rehearsal before Production enablement. Run V7.
-- Fix:
+- Fix: Added a Production-target note to `release.md` §5 with a substitution table (Preview deployment URL, Preview-only Vault secret name, `cookie` header carrying the Preview deployment-protection `_vercel_jwt`), the matching `CRON_SECRET` requirement, and a reminder to remove the Preview job after the rehearsal. Rewrote §6 Preview step 7 to use those substitutions instead of the checked-in Production values. Added the same Production-target warning and substitution list to the header comment of `scripts/enable-stocktake-purge.sql`. Docs only, no code change. Checked with `git diff --check` (V7), `pnpm typecheck` and `pnpm test:unit` (852 passed).
 - Commit:
 - Review:
