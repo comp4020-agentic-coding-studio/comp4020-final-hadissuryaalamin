@@ -1,0 +1,533 @@
+// S1 and S2 counting screens (task T22a). The server owns every calculation:
+// a save returns the line with its preview fields, and this page only renders
+// them. Drafts, retry and conflict handling arrive in T22b.
+
+(function () {
+  const C = window.StocktakeComponents;
+
+  function formatDate(iso) {
+    const date = new Date(String(iso) + "T00:00:00Z");
+    return new Intl.DateTimeFormat("en-AU", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    }).format(date);
+  }
+
+  function counted(count) {
+    return count.lines.filter((line) => line.confirmed).length;
+  }
+
+  function progressText(count) {
+    return counted(count) + " of " + count.lines.length + " counted";
+  }
+
+  function progressHtml(count) {
+    const total = count.lines.length;
+    const done = counted(count);
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    return (
+      '<div class="st-progress">' +
+      "<span>" + done + " of " + total + " counted</span>" +
+      '<div class="stat-bar" role="progressbar" aria-label="Counted items" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + done + '"><i style="width:' + pct + '%"></i></div>' +
+      "<span>" + total + " items due</span>" +
+      "</div>"
+    );
+  }
+
+  function categories(count) {
+    const groups = new Map();
+    for (const line of count.lines) {
+      const group = groups.get(line.category) || { name: line.category, counted: 0, total: 0 };
+      group.total += 1;
+      if (line.confirmed) group.counted += 1;
+      groups.set(line.category, group);
+    }
+    return Array.from(groups.values());
+  }
+
+  function visibleLines(count, filter) {
+    const query = String(filter.query || "").trim().toLowerCase();
+    return count.lines.filter((line) => {
+      if (filter.category && line.category !== filter.category) return false;
+      if (filter.notCounted && line.confirmed) return false;
+      if (query && !(line.name.toLowerCase().includes(query) || line.category.toLowerCase().includes(query))) return false;
+      return true;
+    });
+  }
+
+  function increaseLabels(line) {
+    const labels = [];
+    if (line.high_to_pct > 0) labels.push("High TO +" + line.high_to_pct + "%");
+    if (line.cover_pct > 0) labels.push("Weekend cover +" + line.cover_pct + "%");
+    return labels;
+  }
+
+  function parBreakdown(line) {
+    if (line.par === null || line.par === undefined) return "";
+    const pct = (line.high_to_pct || 0) + (line.cover_pct || 0);
+    return " · PAR " + line.par + (pct > 0 ? " +" + pct + "%" : "") + ", rounded up";
+  }
+
+  // The shared stepper has no field marker, so add one for the page's own
+  // change and step handlers.
+  function stepper(field, label, value) {
+    return C.stepper({ id: field, label, value })
+      .replace('<input id="' + field + '"', '<input data-field="' + field + '" id="' + field + '"')
+      .replace('data-step="-1"', 'data-step="-1" data-field="' + field + '"')
+      .replace('data-step="1"', 'data-step="1" data-field="' + field + '"');
+  }
+
+  function itemCardHtml(line, options = {}) {
+    const increases = increaseLabels(line);
+    const identity = C.itemIdentity(
+      { name: line.name, count_unit: line.count_unit, category: line.category, image_id: line.image_id },
+      { increase: increases.join(" · ") },
+    );
+    const fromLast = line.from_last_count && !line.confirmed
+      ? '<div class="st-from-last"><span class="pill st-status st-closed">From last count</span><span>Confirm or edit to count it</span></div>' +
+        '<button type="button" class="ghost" data-action="confirm" data-item-id="' + line.item_id + '">Confirm count</button>'
+      : "";
+    const parNote = line.no_par
+      ? '<p class="st-note">No PAR. This item is counted but not ordered automatically.</p>'
+      : '<p class="st-par-note">Effective PAR <strong>' + C.escape(line.effective_par) + "</strong>" + parBreakdown(line) + "</p>";
+    const next = options.nextLine
+      ? '<div class="st-next"><span>Next <strong>' + C.escape(options.nextLine.name) + "</strong> " + C.escape(options.nextLine.count_unit) + "</span><span>" +
+        (options.nextLine.confirmed ? "Counted" : "Not counted") + "</span></div>"
+      : "";
+    return (
+      '<section class="card st-item-card" data-item-id="' + line.item_id + '">' +
+      identity +
+      fromLast +
+      '<div class="st-fields">' + stepper("shelf", "Shelf", line.shelf) + stepper("storage", "Storage", line.storage) + "</div>" +
+      '<div class="card st-preview-card"><h2>Stock vs PAR</h2>' + C.quantityPreview(line) + parNote + "</div>" +
+      next +
+      "</section>"
+    );
+  }
+
+  function allItemRow(line, current) {
+    const photo = line.image_id
+      ? '<img class="st-photo" src="/api/stocktake/images/' + encodeURIComponent(line.image_id) + '" alt="" loading="lazy" decoding="async">'
+      : '<span class="st-photo st-photo-empty" role="img" aria-label="No photo">No photo</span>';
+    const check = line.confirmed ? '<span class="st-check" aria-label="Counted">✓</span>' : "";
+    const status = line.confirmed ? "Counted" : line.from_last_count ? "From last count" : "Not counted";
+    const chip = line.on_hand !== null && line.on_hand !== undefined && line.effective_par !== null && line.effective_par !== undefined
+      ? '<span class="st-chip ' + (line.on_hand < line.effective_par ? "st-chip-low" : "st-chip-ok") + '">' + C.escape(line.on_hand) + " / " + C.escape(line.effective_par) + "</span>"
+      : '<span class="st-chip st-chip-none">Not counted</span>';
+    return (
+      '<button type="button" class="st-all-row" data-action="select-item" data-item-id="' + line.item_id + '" aria-current="' + (current ? "true" : "false") + '">' +
+      '<span class="st-all-photo">' + photo + check + "</span>" +
+      '<span class="st-all-text"><strong>' + C.escape(line.name) + "</strong><small>" + C.escape(line.category) + "</small><span>" + status + "</span></span>" +
+      chip +
+      "</button>"
+    );
+  }
+
+  function allItemsListHtml(count, filter, currentItemId) {
+    const lines = visibleLines(count, filter);
+    if (lines.length === 0) return C.empty("No items match", "Try another search or filter.");
+    const groups = [];
+    for (const line of lines) {
+      let group = groups.find((item) => item.name === line.category);
+      if (!group) {
+        group = { name: line.category, lines: [] };
+        groups.push(group);
+      }
+      group.lines.push(line);
+    }
+    return groups
+      .map((group) => {
+        const all = count.lines.filter((line) => line.category === group.name);
+        const done = all.filter((line) => line.confirmed).length;
+        return (
+          '<section class="st-all-group"><h3>' + C.escape(group.name) + " <span>" + done + " of " + all.length + " counted</span></h3>" +
+          group.lines.map((line) => allItemRow(line, line.item_id === currentItemId)).join("") +
+          "</section>"
+        );
+      })
+      .join("");
+  }
+
+  function allItemsHtml(count, filter, currentItemId) {
+    return (
+      '<div class="st-all-head"><h2>All items</h2><button type="button" class="ghost st-all-close" data-action="close-all">Close</button></div>' +
+      '<div class="st-toolbar"><input id="st-search" type="search" aria-label="Search items" placeholder="Search items" value="' + C.escape(filter.query || "") + '"></div>' +
+      '<div id="st-all-list">' + allItemsListHtml(count, filter, currentItemId) + "</div>"
+    );
+  }
+
+  function addableHtml(items) {
+    if (!items || items.length === 0) return "";
+    return (
+      '<section class="st-addable"><h3>Add an item that is not due</h3>' +
+      items
+        .map(
+          (item) =>
+            '<div class="st-addable-row"><span><strong>' + C.escape(item.name) + "</strong><small>" + C.escape(item.category) + " · " + C.escape(item.count_unit) + "</small></span>" +
+            '<button type="button" class="ghost" data-action="add-item" data-item-id="' + item.item_id + '">Add</button></div>',
+        )
+        .join("") +
+      "</section>"
+    );
+  }
+
+  function summaryHtml(today) {
+    const open = today.open_count;
+    let card;
+    if (open) {
+      card =
+        '<section class="card st-summary-card"><h2>Count in progress</h2><p class="st-big">' + progressText(open) + "</p>" +
+        progressHtml(open) + "<p>Started " + C.escape(formatDate(open.count_date)) + ".</p></section>";
+    } else if (today.due_count > 0) {
+      card =
+        '<section class="card st-summary-card"><h2>Due today</h2><p class="st-big">' + today.due_count + " items</p>" +
+        (today.is_order_day
+          ? '<span class="pill st-status st-ok">Order day</span>'
+          : '<span class="pill st-status st-closed">Not an order day</span>') +
+        "<p>" +
+        (today.is_order_day
+          ? "Submitting the count creates a request for each supplier ordered today."
+          : "No request is created today. Shortages wait for " + C.escape(formatDate(today.next_order_day)) + ".") +
+        "</p></section>";
+    } else if (today.next_kind === "correction") {
+      card =
+        '<section class="card st-summary-card"><h2>Today\'s count is submitted</h2>' +
+        "<p>A correction starts empty and needs at least one item. Photos are not needed again.</p></section>";
+    } else {
+      card = '<section class="card">' + C.empty("Nothing is due today", "The next count appears on its due day.") + "</section>";
+    }
+    const reminder = today.undelivered && today.undelivered.length
+      ? '<div class="st-reminder" role="status"><strong>' + today.undelivered.length + " orders are still incoming.</strong><span>Record anything that has arrived.</span></div>"
+      : "";
+    const canStart = Boolean(open) || today.due_count > 0 || today.next_kind === "correction";
+    const label = open ? "Resume count" : today.next_kind === "correction" ? "Start correction" : "Start count";
+    return (
+      '<div class="st-count-head"><div><h1>Stock count</h1><p class="st-count-meta">' + C.escape(formatDate(today.date)) + "</p></div></div>" +
+      card +
+      reminder +
+      '<div id="st-save-status"></div>' +
+      (canStart ? C.actionBar('<button type="button" class="primary" data-action="start">' + label + "</button>") : "")
+    );
+  }
+
+  function countHtml(count, today, state) {
+    const current = currentLineOf(count, state.currentItemId);
+    const categoryHtml = categories(count)
+      .map((group) => {
+        const pressed = state.filter.category === group.name;
+        return (
+          '<button type="button" class="st-category" data-category="' + C.escape(group.name) + '" aria-pressed="' + pressed + '">' +
+          "<span><strong>" + C.escape(group.name) + "</strong><small>" + (group.total - group.counted) + " not counted</small></span>" +
+          "<span>" + group.counted + " of " + group.total + "</span></button>"
+        );
+      })
+      .join("");
+    const main = current
+      ? itemCardHtml(current, { highToOn: count.high_to_on, nextLine: nextLineOf(count, current) })
+      : C.empty("No items yet", "Add an item from All items.");
+    return (
+      '<div class="st-count-head">' +
+      '<div><h1>Stock count</h1><p class="st-count-meta">' + C.escape(formatDate(count.count_date)) + (today.is_order_day ? " · Order day" : "") + "</p></div>" +
+      '<div class="st-progress-wrap">' + progressHtml(count) + '<div id="st-save-status">' + C.saveStatus(state.saveState) + "</div>" +
+      '<button type="button" class="ghost" data-action="review">Review count</button></div>' +
+      "</div>" +
+      '<div class="st-toolbar"><button type="button" class="ghost" data-action="all-items">All items</button>' +
+      '<button type="button" class="ghost" data-action="not-counted" aria-pressed="' + state.filter.notCounted + '">Not counted</button></div>' +
+      '<div class="st-count-layout">' +
+      '<aside class="st-categories" aria-label="Categories">' + categoryHtml + "</aside>" +
+      '<div class="st-count-main">' + main + "</div>" +
+      '<aside class="st-all-panel" data-open="' + state.allOpen + '" aria-label="All items">' + allItemsHtml(count, state.filter, state.currentItemId) + addableHtml(today.addable_items) + "</aside>" +
+      "</div>" +
+      C.actionBar('<button type="button" class="ghost" data-action="previous">Previous</button><button type="button" class="primary" data-action="confirm-next">Confirm and next</button>')
+    );
+  }
+
+  function currentLineOf(count, itemId) {
+    return count.lines.find((line) => line.item_id === itemId) || count.lines[0] || null;
+  }
+
+  function nextLineOf(count, current) {
+    const index = count.lines.findIndex((line) => line.item_id === current.item_id);
+    return index >= 0 && index < count.lines.length - 1 ? count.lines[index + 1] : null;
+  }
+
+  function firstUncountedId(count) {
+    const line = count.lines.find((item) => !item.confirmed) || count.lines[0];
+    return line ? line.item_id : null;
+  }
+
+  function readQuantity(input) {
+    if (!input) return null;
+    const raw = String(input.value).trim();
+    if (raw === "") return null;
+    const value = Number(raw);
+    return Number.isSafeInteger(value) && value >= 0 ? value : null;
+  }
+
+  function mount(options = {}) {
+    const doc = options.document || document;
+    const root = options.root || doc.getElementById("stocktake-count");
+    const api = options.api || window.StocktakeApi;
+    const state = {
+      today: null,
+      count: null,
+      currentItemId: null,
+      filter: { category: null, query: "", notCounted: false },
+      saveState: "saved",
+      allOpen: false,
+    };
+    let last = Promise.resolve();
+    const track = (promise) => {
+      last = promise.catch(() => {});
+      return promise;
+    };
+    const settled = () => last;
+
+    function findLine(itemId) {
+      return state.count ? state.count.lines.find((line) => line.item_id === itemId) || null : null;
+    }
+
+    function currentLine() {
+      return state.count ? currentLineOf(state.count, state.currentItemId) : null;
+    }
+
+    function replaceLine(line) {
+      if (!state.count || !line) return;
+      const index = state.count.lines.findIndex((item) => item.item_id === line.item_id);
+      if (index === -1) state.count.lines.push(line);
+      else state.count.lines[index] = line;
+    }
+
+    function setSaveStatus(saveState, message) {
+      const element = root.querySelector("#st-save-status");
+      if (element) element.innerHTML = C.saveStatus(saveState, message);
+    }
+
+    function render(renderOptions = {}) {
+      if (!state.today) return;
+      root.innerHTML = state.count ? countHtml(state.count, state.today, state) : summaryHtml(state.today);
+      if (renderOptions.focusField) {
+        const input = root.querySelector('input[data-field="' + renderOptions.focusField + '"]');
+        if (input) input.focus();
+      }
+    }
+
+    async function load() {
+      try {
+        state.today = await api.request("/api/stocktake/today");
+        state.count = state.today.open_count;
+        state.currentItemId = state.count ? firstUncountedId(state.count) : null;
+        render();
+      } catch (error) {
+        root.innerHTML = '<section class="card">' + C.empty("Stocktake is unavailable", api.messageFor(error)) + "</section>";
+      }
+    }
+
+    async function start() {
+      try {
+        const result = await api.request("/api/stocktake/counts", { method: "POST" });
+        state.count = result;
+        state.today.open_count = result;
+        state.currentItemId = firstUncountedId(result);
+        render();
+      } catch (error) {
+        setSaveStatus("unsaved", api.messageFor(error));
+      }
+    }
+
+    async function saveLine(itemId, shelf, storage, focusField) {
+      const line = findLine(itemId);
+      if (!line || !state.count) return;
+      setSaveStatus("saving");
+      try {
+        const response = await api.request("/api/stocktake/counts/" + state.count.id + "/lines/" + itemId, {
+          method: "PUT",
+          body: { shelf, storage, revision: line.revision },
+        });
+        replaceLine(response.line);
+        state.saveState = "saved";
+        render({ focusField });
+      } catch (error) {
+        state.saveState = "unsaved";
+        setSaveStatus("unsaved", api.messageFor(error));
+      }
+    }
+
+    async function confirmLine(itemId) {
+      const line = findLine(itemId);
+      if (!line || !state.count) return;
+      setSaveStatus("saving");
+      try {
+        const response = await api.request("/api/stocktake/counts/" + state.count.id + "/lines/" + itemId + "/confirm", {
+          method: "POST",
+          body: { revision: line.revision },
+        });
+        replaceLine(response.line);
+        state.saveState = "saved";
+        render();
+      } catch (error) {
+        state.saveState = "unsaved";
+        setSaveStatus("unsaved", api.messageFor(error));
+      }
+    }
+
+    async function addItem(itemId) {
+      if (!state.count) return;
+      try {
+        const response = await api.request("/api/stocktake/counts/" + state.count.id + "/lines", {
+          method: "POST",
+          body: { item_id: itemId },
+        });
+        replaceLine(response.line);
+        state.currentItemId = itemId;
+        state.filter = { category: null, query: "", notCounted: false };
+        state.allOpen = false;
+        render();
+      } catch (error) {
+        setSaveStatus("unsaved", api.messageFor(error));
+      }
+    }
+
+    function next() {
+      if (!state.count) return;
+      const index = state.count.lines.findIndex((line) => line.item_id === state.currentItemId);
+      if (index >= 0 && index < state.count.lines.length - 1) {
+        state.currentItemId = state.count.lines[index + 1].item_id;
+        render();
+      }
+    }
+
+    function previous() {
+      if (!state.count) return;
+      const index = state.count.lines.findIndex((line) => line.item_id === state.currentItemId);
+      if (index > 0) {
+        state.currentItemId = state.count.lines[index - 1].item_id;
+        render();
+      }
+    }
+
+    function selectItem(itemId) {
+      state.currentItemId = itemId;
+      state.allOpen = false;
+      render();
+    }
+
+    function setFilter(patch) {
+      Object.assign(state.filter, patch);
+      render();
+    }
+
+    async function confirmAndNext() {
+      const line = currentLine();
+      if (!line) return;
+      if (!line.confirmed) {
+        await confirmLine(line.item_id);
+        const updated = findLine(line.item_id);
+        if (!updated || !updated.confirmed) return;
+      }
+      next();
+    }
+
+    function step(button) {
+      const field = button.dataset.field;
+      const input = root.querySelector('input[data-field="' + field + '"]');
+      if (!input || !state.count) return;
+      const current = readQuantity(input);
+      const value = Math.max(0, (current === null ? 0 : current) + Number(button.dataset.step));
+      input.value = String(value);
+      const line = currentLine();
+      if (!line) return;
+      const shelf = readQuantity(root.querySelector('input[data-field="shelf"]'));
+      const storage = readQuantity(root.querySelector('input[data-field="storage"]'));
+      track(saveLine(line.item_id, shelf, storage, field));
+    }
+
+    function onClick(event) {
+      const target = event.target && event.target.closest
+        ? event.target.closest("[data-action], [data-step], [data-category]")
+        : null;
+      if (!target) return;
+      if (target.dataset.step) {
+        step(target);
+        return;
+      }
+      if (target.dataset.category !== undefined) {
+        state.filter.category = state.filter.category === target.dataset.category ? null : target.dataset.category;
+        render();
+        return;
+      }
+      const action = target.dataset.action;
+      if (action === "start") track(start());
+      else if (action === "all-items") {
+        state.allOpen = !state.allOpen;
+        render();
+      } else if (action === "close-all") {
+        state.allOpen = false;
+        render();
+      } else if (action === "not-counted") {
+        state.filter.notCounted = !state.filter.notCounted;
+        render();
+      } else if (action === "select-item") selectItem(Number(target.dataset.itemId));
+      else if (action === "add-item") track(addItem(Number(target.dataset.itemId)));
+      else if (action === "previous") previous();
+      else if (action === "next") next();
+      else if (action === "confirm") track(confirmLine(Number(target.dataset.itemId)));
+      else if (action === "confirm-next") track(confirmAndNext());
+      else if (action === "review" && typeof options.onReview === "function") options.onReview(state);
+    }
+
+    function onChange(event) {
+      const input = event.target && event.target.closest ? event.target.closest("[data-field]") : null;
+      if (!input || !state.count) return;
+      const line = currentLine();
+      if (!line) return;
+      const shelf = readQuantity(root.querySelector('[data-field="shelf"]'));
+      const storage = readQuantity(root.querySelector('[data-field="storage"]'));
+      track(saveLine(line.item_id, shelf, storage, input.dataset.field));
+    }
+
+    function onInput(event) {
+      if (!event.target || event.target.id !== "st-search" || !state.count) return;
+      state.filter.query = event.target.value;
+      const list = root.querySelector("#st-all-list");
+      if (list) list.innerHTML = allItemsListHtml(state.count, state.filter, state.currentItemId);
+    }
+
+    root.addEventListener("click", onClick);
+    root.addEventListener("change", onChange);
+    root.addEventListener("input", onInput);
+
+    return {
+      state,
+      load,
+      start,
+      saveLine,
+      confirmLine,
+      addItem,
+      next,
+      previous,
+      selectItem,
+      setFilter,
+      render,
+      settled,
+    };
+  }
+
+  window.StocktakeCount = {
+    mount,
+    summaryHtml,
+    itemCardHtml,
+    allItemsHtml,
+    allItemsListHtml,
+    addableHtml,
+    visibleLines,
+    categories,
+    counted,
+    progressText,
+    progressHtml,
+    formatDate,
+    readQuantity,
+  };
+})();
