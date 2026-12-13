@@ -3,6 +3,19 @@
 
 .st-page { display: flex; flex-direction: column; gap: 1.25rem; }
 
+/* Touch targets: every Stocktake control is at least 44 px tall (design §11).
+   The base button and segmented tab rules are shorter, so raise them here. */
+.st-page button,
+.st-page input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.st-page select,
+.st-page textarea,
+.st-dialog button,
+.st-dialog input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.st-dialog select,
+.st-dialog textarea { min-height: 2.75rem; }
+/* Short tab labels ("All") would otherwise be narrower than 44 px. */
+.st-page .segmented button { min-width: 2.75rem; }
+
 /* Status badges: text plus colour, never colour alone. */
 .st-status { white-space: nowrap; }
 .st-status.st-pending { color: #92400e; background: #fffbeb; border-color: #fde68a; }

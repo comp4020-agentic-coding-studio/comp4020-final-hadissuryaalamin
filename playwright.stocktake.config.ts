@@ -16,9 +16,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [["list"]],
-  use: { baseURL, trace: "off" },
-  projects: [
-    { name: "desktop", use: { viewport: { width: 1440, height: 900 } } },
-    { name: "phone", use: { viewport: { width: 390, height: 844 } } },
-  ],
+  // One project: the spec sets 390x844 and 1440x900 itself so a single
+  // data-changing flow covers both widths without repeating against the
+  // same disposable database.
+  use: { baseURL, trace: "off", viewport: { width: 390, height: 844 } },
 });

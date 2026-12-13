@@ -96,7 +96,7 @@ Issue IDs run R-001, R-002 and so on. Use this layout for each one:
 - Review:
 
 ### R-006: V6 browser suite skips the desktop project, fails on 6 of 7 calendar weekdays, omits required S1–S16 screens/states, and lacks 44 px target checks
-- Status: open
+- Status: fixed
 - Severity: high
 - Task: T31b, T31a
 - Requirement: FR-01–FR-46, NFR-01, NFR-02, NFR-05, AC-04, AC-16, AC-18–AC-21, AC-28–AC-31
@@ -107,7 +107,7 @@ Issue IDs run R-001, R-002 and so on. Use this layout for each one:
   3. At 1440×900, S1 ("Count not started" with due items/reminder) and S2 regular 3-column count are never opened because the shared DB already submitted today's count at 390 px, and S3 at 1440×900 (`lines 352-354`) injects `innerHTML` instead of navigating. Across both widths, S4 not-ready, S7 drop/reject/No-supplier/replaced, S8 adjust+evidence, S12 supplier dialog, and S14 photo upload/deactivation are untested.
   4. Despite Stage 5 visual review being skipped and plan §1/§6/T31b mandating measurable browser checks including ≥ 44 px touch targets, `stocktake.spec.ts` performs zero 44 px bounding-box checks.
 - Verify: Make V6 weekday-independent across all 7 ISO weekdays; remove the dead skipped project (either run one Playwright project that explicitly tests both viewports, including sign-in at both widths, or isolate state per project); open every S1–S16 screen genuinely at both 390×844 and 1440×900 including S1/S2/S3 regular count at 1440 px, S4 not-ready, S7 drop/reject/No-supplier/replaced, S8 adjust+evidence, S12 supplier form, and S14 item photo + deactivation; and assert ≥ 44 px touch target dimensions on interactive controls. Run V6.
-- Fix:
+- Fix: Removed the `project.name !== "phone"` skip; the spec now runs once and sets both viewports itself. Reordered the count tests so the 1440 px test opens S1/S2/S3/S4-not-ready first and leaves the count open, then the 390 px test resumes, uploads the remaining photos, and submits. Added a 390 px correction test that replaces the supplier-2 request. Made ordering weekday-independent: the runner already seeds supplier 1 with all 7 order days; the correction test now calls `enableDailyOrdering(page, 2)` (order_days 1–7) instead of `enableSundayOrdering`, and the orders flow finds the pending supplier, No-supplier, and replaced requests by status/name instead of `.first()`. Added S7 drop/restore/reject/No-supplier/replaced, S8 adjust+evidence, S12 supplier form, S14 item photo+deactivation, and S4 not-ready. Added `expectTouchTargets` (≥44 px width and height) on every screen and dialog; added `.st-page .segmented button { min-width: 2.75rem }` so the "All" tab meets 44 px. Checked with `pnpm test:stocktake-ui` (18 passed), `pnpm typecheck`, `pnpm test:unit` (841 passed), `git diff --check`.
 - Commit:
 - Review:
 

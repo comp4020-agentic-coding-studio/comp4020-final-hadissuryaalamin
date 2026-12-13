@@ -75,16 +75,40 @@ async function seedSyntheticData(owner: PostgresDatabase): Promise<void> {
   }
 
   const frequencies = ["daily", "twice_weekly", "weekly", "monthly"];
+  const itemIds: number[] = [];
   for (let n = 1; n <= 232; n++) {
-    await owner.query(
+    const row = await owner.query(
       `INSERT INTO staycrew.stocktake_items
          (import_key, name, category_id, count_unit, par, supplier_id, purchase_price, count_frequency, high_to_pct, active)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 15, true)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 15, true) RETURNING id`,
       [`SYN-${String(n).padStart(4, "0")}`, `Synthetic item ${n}`, categoryIds[(n - 1) % 8], "each",
         n % 10 === 0 ? null : 10 + (n % 40), n % 7 === 0 ? null : supplierIds[(n - 1) % 30],
         n % 5 === 0 ? null : 1.5 + (n % 10), frequencies[(n - 1) % 4]],
     );
+    itemIds.push(Number(row.rows[0].id));
   }
+
+  // A pending No-supplier request gives the orders screens their read-only
+  // state on every weekday. Its count is discarded so it never blocks the
+  // regular count the browser suite starts.
+  const admin = await owner.query("SELECT id FROM staycrew.users WHERE username = 'ui-admin'");
+  const seededCount = await owner.query(
+    `INSERT INTO staycrew.stocktake_counts (count_date, kind, status, started_by)
+     VALUES (CURRENT_DATE - 1, 'regular', 'discarded', $1) RETURNING id`,
+    [admin.rows[0].id],
+  );
+  const seededRequest = await owner.query(
+    `INSERT INTO staycrew.stocktake_requests (po_number, supplier_id, status, count_id)
+     VALUES (NULL, NULL, 'pending', $1) RETURNING id`,
+    [seededCount.rows[0].id],
+  );
+  await owner.query(
+    `INSERT INTO staycrew.stocktake_request_lines
+       (request_id, item_id, requested, name, count_unit, price, source_count_id,
+        shelf, storage, incoming, par, high_to_pct, cover_pct, effective_par)
+     VALUES ($1, $2, 5, 'Synthetic item 7', 'each', NULL, $3, 0, 0, 0, 17, 15, 0, 20)`,
+    [seededRequest.rows[0].id, itemIds[6], seededCount.rows[0].id],
+  );
 }
 
 async function main(): Promise<void> {
