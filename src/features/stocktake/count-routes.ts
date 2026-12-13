@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import * as z from "zod";
 import type { PostgresDatabase } from "../../db/postgres.ts";
-import { addLine, confirmLine, discardCount, getCount, listToday, saveLine, startCount } from "./counts.ts";
+import { addLine, confirmLine, discardCount, getCount, listToday, saveLine, startCount, submitCount } from "./counts.ts";
 import { invalidInputError, StocktakeError } from "./errors.ts";
 import {
   registerImageUploadErrorHandler,
@@ -169,5 +169,11 @@ export default async function countRoutes(app: FastifyInstance, opts: StocktakeR
     { onRequest: stocktakeGuard("storekeeper") },
     stocktakeHandler(opts, async (database, actor, request) =>
       discardCount(database, idFrom(request), actor)),
+  );
+  app.post(
+    "/counts/:id/submit",
+    { onRequest: stocktakeGuard("storekeeper") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      submitCount(database, idFrom(request), actor)),
   );
 }

@@ -12,8 +12,10 @@ import { appliedHighToPct, calculateLine } from "./calculation.ts";
 import { StocktakeError } from "./errors.ts";
 import { changeDetail, recordEvent } from "./events.ts";
 import { readCountPhotos } from "./images.ts";
+import { buildRequestsForCount } from "./requests.ts";
 import {
   coverPctForDate,
+  followUpAfterCount,
   dueItems,
   isOrderDay,
   nextOrderDay,
@@ -22,6 +24,7 @@ import {
 import { withStocktakeTransaction } from "./transaction.ts";
 import {
   authorizeActor,
+  COUNT_AREAS,
   type AddLineInput,
   type Area,
   type Count,
@@ -34,6 +37,7 @@ import {
   type LineSaveInput,
   type Person,
   type StocktakeActor,
+  type SubmitResult,
   type TodayResponse,
 } from "./types.ts";
 
@@ -705,4 +709,163 @@ export async function discardCount(
   });
   await writeAudit(db, actor, "discard-count", `count #${countId}`);
   return outcome;
+}
+
+type FollowUpRow = {
+  item_id: number;
+  follow_up_since: string | null;
+  order_days: number[] | null;
+};
+
+/** The item current follow-up flag and effective supplier order days, read
+ * once for the whole count so submission can apply design section 6 step 3. */
+async function readFollowUpState(
+  source: Queryable,
+  itemIds: readonly number[],
+): Promise<Map<number, FollowUpRow>> {
+  const state = new Map<number, FollowUpRow>();
+  if (itemIds.length === 0) return state;
+  const result = await rows<FollowUpRow>(
+    source,
+    `SELECT i.id AS item_id,
+            i.follow_up_since::text AS follow_up_since,
+            CASE WHEN supplier.id IS NOT NULL AND supplier.active
+                 THEN supplier.order_days::int[] ELSE NULL END AS order_days
+     FROM staycrew.stocktake_items i
+     LEFT JOIN staycrew.stocktake_suppliers supplier ON supplier.id = i.supplier_id
+     WHERE i.id = ANY($1::bigint[])`,
+    [itemIds],
+  );
+  for (const row of result) state.set(row.item_id, row);
+  return state;
+}
+
+/** Submit a complete count (task T16, design section 6). Readiness, line
+ * snapshots, follow-up flags, request rebuilding and the saved response all
+ * happen in one transaction. A retry returns the stored result unchanged. */
+export async function submitCount(
+  db: PostgresDatabase,
+  countId: number,
+  actor: StocktakeActor,
+): Promise<SubmitResult> {
+  authorizeActor(actor, ["storekeeper"]);
+  if (actor.userId === null) throw new StocktakeError("stocktake_unavailable");
+  const outcome = await withStocktakeTransaction(db, async (client) => {
+    const row = (await rows<{
+      count_date: string;
+      kind: Count["kind"];
+      status: Count["status"];
+      result: SubmitResult | null;
+    }>(
+      client,
+      `SELECT count_date::text AS count_date, kind, status, result
+       FROM staycrew.stocktake_counts WHERE id = $1 FOR UPDATE`,
+      [countId],
+    ))[0];
+    if (!row) throw new StocktakeError("not_found");
+    if (row.status === "submitted") return { result: row.result as SubmitResult, changed: false };
+    if (row.status === "discarded") throw new StocktakeError("count_discarded");
+
+    const highTo = await readHighTo(client);
+    const lines = await readLines(client, countId, row.count_date, highTo.on);
+    if (lines.length === 0) throw new StocktakeError("count_empty");
+
+    const missingItems = lines
+      .filter((line) => !line.confirmed)
+      .map((line) => ({ item_id: line.item_id, name: line.name }));
+    const photos = await readCountPhotos(client, countId);
+    const covered = new Set(
+      photos.filter((photo) => photo.image_id !== null).map((photo) => photo.area),
+    );
+    const missingAreas = row.kind === "correction"
+      ? []
+      : COUNT_AREAS.filter((area) => !covered.has(area));
+    if (missingItems.length > 0 || missingAreas.length > 0) {
+      throw new StocktakeError("count_incomplete", {
+        missing_items: missingItems,
+        missing_areas: missingAreas,
+      });
+    }
+
+    await client.query(
+      `UPDATE staycrew.stocktake_count_lines cl
+       SET par = source.par,
+           high_to_pct = source.high_to_pct,
+           cover_pct = source.cover_pct,
+           effective_par = source.effective_par,
+           incoming = source.incoming,
+           shortage = source.shortage
+       FROM unnest($2::bigint[], $3::int[], $4::int[], $5::int[], $6::bigint[], $7::bigint[], $8::bigint[])
+         AS source(item_id, par, high_to_pct, cover_pct, effective_par, incoming, shortage)
+       WHERE cl.count_id = $1 AND cl.item_id = source.item_id`,
+      [
+        countId,
+        lines.map((line) => line.item_id),
+        lines.map((line) => line.par),
+        lines.map((line) => line.high_to_pct),
+        lines.map((line) => line.cover_pct),
+        lines.map((line) => line.effective_par),
+        lines.map((line) => line.incoming),
+        lines.map((line) => line.preview_order),
+      ],
+    );
+
+    const followUp = await readFollowUpState(client, lines.map((line) => line.item_id));
+    const changedFollowUp: { item_id: number; follow_up_since: string | null }[] = [];
+    for (const line of lines) {
+      const state = followUp.get(line.item_id);
+      if (!state) continue;
+      const orderDay = isOrderDay(state.order_days, row.count_date);
+      let next = followUpAfterCount(state.follow_up_since, row.count_date, orderDay);
+      if (next === null && !orderDay && (line.preview_order ?? 0) > 0) next = row.count_date;
+      if (next !== state.follow_up_since) {
+        changedFollowUp.push({ item_id: line.item_id, follow_up_since: next });
+      }
+    }
+    if (changedFollowUp.length > 0) {
+      await client.query(
+        `UPDATE staycrew.stocktake_items i
+         SET follow_up_since = source.follow_up_since
+         FROM unnest($1::bigint[], $2::date[]) AS source(item_id, follow_up_since)
+         WHERE i.id = source.item_id`,
+        [
+          changedFollowUp.map((item) => item.item_id),
+          changedFollowUp.map((item) => item.follow_up_since),
+        ],
+      );
+    }
+
+    const built = await buildRequestsForCount(client, countId);
+    const submittedAt = (await rows<{ submitted_at: string }>(
+      client,
+      `UPDATE staycrew.stocktake_counts
+       SET status = 'submitted', submitted_by = $2, submitted_at = clock_timestamp()
+       WHERE id = $1
+       RETURNING submitted_at`,
+      [countId, actor.userId],
+    ))[0].submitted_at;
+    const result: SubmitResult = {
+      count_id: countId,
+      count_date: row.count_date,
+      submitted_at: submittedAt,
+      requests: built.requests,
+      waiting: built.waiting,
+    };
+    await client.query(
+      "UPDATE staycrew.stocktake_counts SET result = $2 WHERE id = $1",
+      [countId, JSON.stringify(result)],
+    );
+    await recordEvent(client, actor, {
+      action: "submit-count",
+      entityType: "count",
+      entityId: countId,
+      detail: changeDetail(
+        { status: "open" },
+        { status: "submitted", request_ids: built.requests.map((request) => request.request_id) },
+      ),
+    });
+    return { result, changed: true };
+  });
+  if (outcome.changed) await writeAudit(db, actor, "submit-count", `count #${countId}`);
+  return outcome.result;
 }
