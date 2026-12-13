@@ -60,7 +60,8 @@
       '<tr class="st-catalogue-row' + (item.active ? "" : " st-inactive") +
       '" data-item-id="' + C.escape(item.id) + '">' +
       '<td data-label="Photo">' + photoHtml(item) + "</td>" +
-      '<td data-label="Name"><strong>' + C.escape(item.name) + "</strong></td>" +
+      '<td data-label="Name"><button type="button" class="st-link" data-action="edit-item" data-item-id="' +
+      C.escape(item.id) + '"><strong>' + C.escape(item.name) + "</strong></button></td>" +
       '<td data-label="Category">' + C.escape(category ? category.name : "") + "</td>" +
       '<td data-label="Unit">' + C.escape(item.count_unit) + "</td>" +
       '<td data-label="PAR">' + par + "</td>" +
@@ -187,18 +188,23 @@
       [
         { value: "items", label: "Items" },
         { value: "suppliers", label: "Suppliers" },
+        { value: "high-to", label: "High TO" },
       ],
       tab,
     );
     const add =
       tab === "suppliers"
         ? '<button type="button" class="primary" data-action="add-supplier">Add supplier</button>'
-        : "";
+        : tab === "items"
+          ? '<button type="button" class="primary" data-action="add-item">Add item</button>'
+          : "";
     const panel =
       tab === "suppliers"
         ? '<div class="st-suppliers">' + S.listHtml(suppliers) +
           '<p class="st-note">Weekend cover raises PAR on the chosen day for the next count. The saved PAR does not change.</p></div>'
-        : itemsPanelHtml(catalogue, opts);
+        : tab === "high-to"
+          ? window.StocktakeHighTo.listHtml(catalogue, opts)
+          : itemsPanelHtml(catalogue, opts);
     return (
       '<div class="st-catalogue">' +
       '<div class="st-catalogue-head"><div><h1>Catalogue</h1>' +
@@ -219,11 +225,18 @@
       query: "",
       categoryId: "",
       missing: null,
+      highToQuery: "",
+      zeroOnly: false,
       error: null,
       categoryError: null,
       loading: false,
     };
     let searchTimer = null;
+    let highToTimer = null;
+
+    function highToOn() {
+      return Boolean(state.catalogue && state.catalogue.high_to && state.catalogue.high_to.on);
+    }
 
     function render() {
       root.innerHTML = listHtml(state.catalogue, {
@@ -231,6 +244,9 @@
         query: state.query,
         categoryId: state.categoryId,
         missing: state.missing,
+        highToQuery: state.highToQuery,
+        zeroOnly: state.zeroOnly,
+        highToOn: highToOn(),
         error: state.error,
         categoryError: state.categoryError,
         loading: state.loading,
@@ -244,6 +260,19 @@
         return;
       }
       results.innerHTML = resultsHtml(state.catalogue, state);
+    }
+
+    function renderHighToResults() {
+      const results = root.querySelector("#st-high-to-results");
+      if (!results) {
+        render();
+        return;
+      }
+      results.innerHTML = window.StocktakeHighTo.resultsHtml(state.catalogue, {
+        query: state.highToQuery,
+        zeroOnly: state.zeroOnly,
+        highToOn: highToOn(),
+      });
     }
 
     async function load() {
@@ -346,6 +375,49 @@
       });
     }
 
+    function openItemForm(item) {
+      return window.StocktakeItemEditor.openForm({
+        item,
+        catalogue: state.catalogue,
+        highToOn: highToOn(),
+        api,
+        images: window.StocktakeImages,
+        messageFor: api.messageFor,
+        onSave: async (input) => {
+          await window.StocktakeItemEditor.save(api, item, input);
+          await load();
+        },
+        onPhotoChanged: () => load(),
+      });
+    }
+
+    async function setHighTo(on) {
+      try {
+        const result = await window.StocktakeHighTo.saveSwitch(api, on);
+        if (state.catalogue) state.catalogue.high_to = result;
+        state.error = null;
+        render();
+      } catch (error) {
+        state.error = api.messageFor(error);
+        render();
+      }
+    }
+
+    async function setHighToPct(itemId, pct) {
+      const item = ((state.catalogue && state.catalogue.items) || []).find(
+        (entry) => Number(entry.id) === Number(itemId),
+      );
+      if (!item) return;
+      try {
+        await window.StocktakeHighTo.savePct(api, item, pct);
+        state.error = null;
+        await load();
+      } catch (error) {
+        state.error = api.messageFor(error);
+        render();
+      }
+    }
+
     root.addEventListener("click", (event) => {
       const target = event.target;
       if (!target || !target.closest) return;
@@ -362,6 +434,26 @@
       const addSupplier = target.closest('[data-action="add-supplier"]');
       if (addSupplier) {
         openSupplierForm(null);
+        return;
+      }
+      const addItem = target.closest('[data-action="add-item"]');
+      if (addItem) {
+        openItemForm(null);
+        return;
+      }
+      const editItem = target.closest('[data-action="edit-item"]');
+      if (editItem) {
+        const id = Number(editItem.getAttribute("data-item-id"));
+        const item = ((state.catalogue && state.catalogue.items) || []).find(
+          (entry) => Number(entry.id) === id,
+        );
+        if (item) openItemForm(item);
+        return;
+      }
+      const zeroFilter = target.closest('[data-action="filter-zero"]');
+      if (zeroFilter) {
+        state.zeroOnly = !state.zeroOnly;
+        render();
         return;
       }
       const editSupplier = target.closest('[data-action="edit-supplier"]');
@@ -388,18 +480,39 @@
     });
 
     root.addEventListener("input", (event) => {
-      if (!event.target || event.target.id !== "st-catalogue-search") return;
-      state.query = event.target.value;
-      if (searchTimer !== null) win.clearTimeout(searchTimer);
-      searchTimer = win.setTimeout(() => {
-        searchTimer = null;
-        renderResults();
-      }, 250);
+      if (!event.target) return;
+      if (event.target.id === "st-catalogue-search") {
+        state.query = event.target.value;
+        if (searchTimer !== null) win.clearTimeout(searchTimer);
+        searchTimer = win.setTimeout(() => {
+          searchTimer = null;
+          renderResults();
+        }, 250);
+        return;
+      }
+      if (event.target.id === "st-high-to-search") {
+        state.highToQuery = event.target.value;
+        if (highToTimer !== null) win.clearTimeout(highToTimer);
+        highToTimer = win.setTimeout(() => {
+          highToTimer = null;
+          renderHighToResults();
+        }, 250);
+      }
     });
 
     root.addEventListener("change", (event) => {
-      if (!event.target || event.target.id !== "st-category-filter") return;
-      setCategory(event.target.value);
+      if (!event.target) return;
+      if (event.target.id === "st-category-filter") {
+        setCategory(event.target.value);
+        return;
+      }
+      if (event.target.id === "st-high-to-switch") {
+        setHighTo(event.target.checked);
+        return;
+      }
+      if (event.target.getAttribute && event.target.getAttribute("data-high-to-input")) {
+        setHighToPct(event.target.getAttribute("data-high-to-input"), event.target.value);
+      }
     });
 
     return {
@@ -413,9 +526,13 @@
       renameCategory,
       saveSupplier,
       openSupplierForm,
+      openItemForm,
+      setHighTo,
+      setHighToPct,
       render,
       destroy() {
         if (searchTimer !== null) win.clearTimeout(searchTimer);
+        if (highToTimer !== null) win.clearTimeout(highToTimer);
       },
     };
   }

@@ -1,0 +1,43 @@
+/* S13 High TO and S14 item editor (task T28). Scoped to the catalogue page;
+   shared tokens and .st- helpers stay in common.css. */
+
+.st-link { padding: 0; border: 0; background: none; color: var(--green-800); font: inherit; text-align: left; cursor: pointer; }
+.st-link:hover strong { text-decoration: underline; }
+.st-link:focus-visible { outline: 2px solid var(--green-800); outline-offset: 2px; border-radius: 0.3rem; }
+
+.st-high-to { display: grid; gap: 0.9rem; }
+.st-high-to-card { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.st-high-to-copy { display: grid; gap: 0.25rem; min-width: 0; }
+.st-high-to-copy h2 { margin: 0; font-size: 1.1rem; }
+.st-high-to-copy p { margin: 0; color: var(--text-muted); }
+.st-high-to-since { color: #92400e; font-weight: 700; }
+.st-high-to-table td { vertical-align: middle; }
+.st-high-to-table td small { display: block; color: var(--text-muted); }
+.st-high-to-table input { width: 5.5rem; min-height: 2.75rem; text-align: right; }
+.st-raised { color: var(--green-800); font-weight: 700; }
+
+.st-item-form { gap: 1rem; }
+.st-photo-field { display: grid; gap: 0.4rem; }
+.st-field-label { font-weight: 700; color: var(--text); }
+.st-photo-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.st-item-photo { width: 5.5rem; height: 5.5rem; border-radius: var(--radius); object-fit: cover; background: var(--surface-sunk); display: grid; place-items: center; color: var(--text-muted); font-size: 0.8rem; }
+.st-photo-actions { display: grid; gap: 0.5rem; }
+.st-photo-pick { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.4rem 1rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); font-weight: 600; cursor: pointer; }
+.st-photo-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.st-photo-pick:focus-within { outline: 2px solid var(--green-800); outline-offset: 2px; }
+.st-photo-remove { min-height: 2.75rem; color: var(--danger); }
+.st-form-grid { display: grid; gap: 0.75rem; }
+.st-form-grid > label { display: grid; gap: 0.3rem; font-weight: 600; color: var(--text); }
+.st-form-grid input, .st-form-grid select, .st-form-grid textarea { min-height: 2.75rem; }
+.st-form-grid textarea { min-height: 5rem; padding: 0.5rem; }
+.st-form-wide { grid-column: 1 / -1; }
+.st-par-preview { margin: 0; }
+
+@media (min-width: 720px) {
+  .st-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  .st-high-to-card { align-items: flex-start; }
+  .st-high-to-table input { width: 100%; }
+}
