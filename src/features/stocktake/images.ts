@@ -14,6 +14,7 @@ import { withStocktakeTransaction } from "./transaction.ts";
 import {
   authorizeActor,
   type Area,
+  type EvidenceResponse,
   type ItemPhotoResponse,
   type Photo,
   type StocktakeActor,
@@ -602,4 +603,49 @@ export function registerImageUploadErrorHandler(app: FastifyInstance): void {
     }
     return payload;
   });
+}
+
+async function requireAdjustableLine(source: Queryable, requestId: number, lineId: number): Promise<void> {
+  const request = (await rows<{ status: string }>(
+    source,
+    "SELECT status FROM staycrew.stocktake_requests WHERE id = $1",
+    [requestId],
+  ))[0];
+  if (!request) throw new StocktakeError("not_found");
+  if (request.status !== "incoming") throw new StocktakeError("not_incoming", { status: request.status });
+  const line = (await rows<{ drop_reason: string | null; received: number | null; confirmed: number | null }>(
+    source,
+    "SELECT drop_reason, received, confirmed FROM staycrew.stocktake_request_lines WHERE id = $1 AND request_id = $2",
+    [lineId, requestId],
+  ))[0];
+  if (!line) throw new StocktakeError("not_found");
+  if (line.drop_reason !== null || line.received !== null || line.confirmed === 0) {
+    throw new StocktakeError("line_finished", { line_ids: [lineId] });
+  }
+}
+
+/** Evidence is uploaded before the lock and attached by the adjustment that
+ * uses it (design §8). It stays hidden until then. */
+export async function uploadEvidence(
+  db: PostgresDatabase,
+  storage: StocktakeImageStorage | undefined,
+  requestId: number,
+  lineId: number,
+  bytes: Buffer | Uint8Array,
+  actor: StocktakeActor,
+  metadataStore: ImageMetadataStore = postgresImageMetadataStore(db),
+): Promise<EvidenceResponse> {
+  authorizeActor(actor, ["purchasing"]);
+  if (actor.userId === null) throw new StocktakeError("stocktake_unavailable");
+  await requireAdjustableLine(db, requestId, lineId);
+  const uploaded = await uploadImage(metadataStore, storage, {
+    kind: "order_evidence",
+    countId: null,
+    area: null,
+    requestLineId: lineId,
+    itemId: null,
+    bytes,
+    createdBy: actor.userId,
+  });
+  return { image_id: uploaded.id };
 }

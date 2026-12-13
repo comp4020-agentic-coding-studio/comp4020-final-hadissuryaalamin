@@ -1,17 +1,19 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import * as z from "zod";
 import { invalidInputError, StocktakeError } from "./errors.ts";
-import { approveRequest, rejectRequest } from "./requests.ts";
-import { stocktakeGuard, stocktakeHandler } from "./routes.ts";
+import { registerImageUploadErrorHandler, uploadEvidence } from "./images.ts";
+import { adjustLine, approveRequest, rejectRequest } from "./requests.ts";
+import { IMAGE_UPLOAD_ROUTE_OPTIONS, stocktakeGuard, stocktakeHandler } from "./routes.ts";
 import {
+  adjustInputSchema,
   approveInputSchema,
   rejectInputSchema,
   type StocktakeRouteDefinition,
   type StocktakeRouteOptions,
 } from "./types.ts";
 
-/** Request paths owned by this module (contracts.md section 1). T18, T19 and
- * T20 add the remaining handlers. */
+/** Request paths owned by this module (contracts.md section 1). T19 and T20
+ * add the remaining handlers. */
 export const STOCKTAKE_REQUEST_ROUTES: readonly StocktakeRouteDefinition[] = [
   { method: "GET", path: "/requests", roles: ["admin", "storekeeper", "purchasing"] },
   { method: "GET", path: "/requests/:id", roles: ["admin", "storekeeper", "purchasing"] },
@@ -35,6 +37,8 @@ function idFrom(request: FastifyRequest, name = "id"): number {
 }
 
 export default async function requestRoutes(app: FastifyInstance, opts: StocktakeRouteOptions): Promise<void> {
+  registerImageUploadErrorHandler(app);
+
   app.post(
     "/requests/:id/approve",
     { onRequest: stocktakeGuard("purchasing") },
@@ -47,5 +51,32 @@ export default async function requestRoutes(app: FastifyInstance, opts: Stocktak
     { onRequest: stocktakeGuard("purchasing") },
     stocktakeHandler(opts, async (database, actor, request) =>
       rejectRequest(database, idFrom(request), parseBody(rejectInputSchema, request.body ?? {}), actor)),
+  );
+
+  app.put(
+    "/requests/:id/lines/:lineId/confirmed",
+    { onRequest: stocktakeGuard("purchasing") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      adjustLine(
+        database,
+        idFrom(request),
+        idFrom(request, "lineId"),
+        parseBody(adjustInputSchema, request.body ?? {}),
+        actor,
+      )),
+  );
+
+  app.post(
+    "/requests/:id/lines/:lineId/evidence",
+    { onRequest: stocktakeGuard("purchasing"), ...IMAGE_UPLOAD_ROUTE_OPTIONS },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      uploadEvidence(
+        database,
+        opts.imageStorage,
+        idFrom(request),
+        idFrom(request, "lineId"),
+        request.body as Buffer,
+        actor,
+      ), 201),
   );
 }

@@ -5,7 +5,7 @@ import { invalidInputError, StocktakeError } from "./errors.ts";
 import { changeDetail, recordEvent } from "./events.ts";
 import { isOrderDay, nextOrderDay, stocktakeDate } from "./schedule.ts";
 import { withStocktakeTransaction } from "./transaction.ts";
-import { authorizeActor, type ApproveInput, type Person, type RequestDetail, type RequestLine, type RequestStatus, type StocktakeActor, type SubmitResult } from "./types.ts";
+import { authorizeActor, type AdjustInput, type ApproveInput, type Person, type RequestDetail, type RequestLine, type RequestStatus, type StocktakeActor, type SubmitResult } from "./types.ts";
 
 type Queryable = {
   query(text: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
@@ -408,6 +408,10 @@ function timelineText(action: string, detail: Record<string, unknown>): string {
   if (action === "drop-line") {
     return `Dropped ${String(detail.name ?? "line")}: ${String(detail.reason ?? "")}`;
   }
+  if (action === "adjust-line") {
+    return `Reduced ${String(detail.name ?? "line")} to ${String(detail.new ?? "")}: ${String(detail.reason ?? "")}`;
+  }
+  if (action === "close-request") return "Closed";
   return action;
 }
 
@@ -445,6 +449,33 @@ export async function readRequestDetail(
     [requestId],
   );
 
+  const adjustmentRows = await rows<EventRow>(
+    source,
+    `SELECT e.at, e.action, e.detail, e.actor_id, u.username
+     FROM staycrew.stocktake_events e
+     LEFT JOIN staycrew.users u ON u.id = e.actor_id
+     WHERE e.entity_type = 'request' AND e.entity_id = $1 AND e.action = 'adjust-line'
+     ORDER BY e.at, e.id`,
+    [requestId],
+  );
+  const adjustmentsByLine = new Map<number, RequestLine["adjustments"]>();
+  for (const event of adjustmentRows) {
+    if (event.actor_id === null) continue;
+    const lineId = Number(event.detail.line_id);
+    const list = adjustmentsByLine.get(lineId) ?? [];
+    list.push({
+      at: event.at,
+      by: person(event.actor_id, event.username),
+      from: Number(event.detail.old),
+      to: Number(event.detail.new),
+      reason: String(event.detail.reason ?? ""),
+      image_id: event.detail.image_id === null || event.detail.image_id === undefined
+        ? null
+        : Number(event.detail.image_id),
+    });
+    adjustmentsByLine.set(lineId, list);
+  }
+
   const lines: RequestLine[] = lineRows.map((line) => {
     const expected = line.confirmed ?? line.requested;
     const received = line.received === null ? null : Number(line.received);
@@ -472,7 +503,7 @@ export async function readRequestDetail(
       high_to_pct: Number(line.high_to_pct),
       cover_pct: Number(line.cover_pct),
       effective_par: Number(line.effective_par),
-      adjustments: [],
+      adjustments: adjustmentsByLine.get(line.id) ?? [],
     };
   });
 
@@ -662,4 +693,162 @@ export async function rejectRequest(
   });
   await writeAudit(db, actor, "reject-request", `request #${requestId}`);
   return outcome;
+}
+
+type LineStateRow = {
+  id: number;
+  item_id: number;
+  name: string;
+  requested: number;
+  confirmed: number | null;
+  received: number | null;
+  drop_reason: string | null;
+};
+
+type EvidenceRow = {
+  id: number;
+  kind: string;
+  request_line_id: number | null;
+  created_by: number;
+  stored_at: string | null;
+  attached_at: string | null;
+  deleted_at: string | null;
+  purged_at: string | null;
+  created_at: string;
+};
+
+const EVIDENCE_LIFETIME_MS = 24 * 60 * 60 * 1000;
+
+async function lockLine(client: PoolClient, requestId: number, lineId: number): Promise<LineStateRow> {
+  const row = (await rows<LineStateRow>(
+    client,
+    `SELECT id, item_id, name, requested, confirmed, received, drop_reason
+     FROM staycrew.stocktake_request_lines
+     WHERE id = $1 AND request_id = $2
+     FOR UPDATE`,
+    [lineId, requestId],
+  ))[0];
+  if (!row) throw new StocktakeError("not_found");
+  return row;
+}
+
+function lineFinished(line: LineStateRow): boolean {
+  return line.drop_reason !== null || line.received !== null || line.confirmed === 0;
+}
+
+async function requireIncoming(client: PoolClient, request: DecisionRow): Promise<void> {
+  if (request.status !== "incoming") {
+    throw new StocktakeError("not_incoming", { status: request.status });
+  }
+}
+
+/** All lines finished means Received when something arrived and Closed when
+ * nothing did (design §6). T19 reuses this after a receipt. */
+async function settleRequestStatus(
+  client: PoolClient,
+  requestId: number,
+  actor: StocktakeActor,
+): Promise<void> {
+  const lines = await rows<{ drop_reason: string | null; received: number | null; confirmed: number | null }>(
+    client,
+    "SELECT drop_reason, received, confirmed FROM staycrew.stocktake_request_lines WHERE request_id = $1",
+    [requestId],
+  );
+  const finished = lines.every((line) => line.drop_reason !== null || line.received !== null || line.confirmed === 0);
+  if (!finished) return;
+  const status = lines.some((line) => line.received !== null) ? "received" : "closed";
+  const changed = await client.query(
+    "UPDATE staycrew.stocktake_requests SET status = $2 WHERE id = $1 AND status = 'incoming'",
+    [requestId, status],
+  );
+  if (changed.rowCount === 0) return;
+  await recordEvent(client, actor, {
+    action: "close-request",
+    entityType: "request",
+    entityId: requestId,
+    detail: changeDetail({ status: "incoming" }, { status }),
+  });
+}
+
+export async function adjustLine(
+  db: PostgresDatabase,
+  requestId: number,
+  lineId: number,
+  input: AdjustInput,
+  actor: StocktakeActor,
+): Promise<RequestDetail> {
+  authorizeActor(actor, ["purchasing"]);
+  if (actor.userId === null) throw new StocktakeError("stocktake_unavailable");
+  const reason = input.reason;
+  if (reason.trim() === "") {
+    throw invalidInputError([{ path: ["reason"], message: "A reason is required." }]);
+  }
+  const outcome = await withStocktakeTransaction(db, async (client) => {
+    const request = await lockRequest(client, requestId);
+    await requireIncoming(client, request);
+    const line = await lockLine(client, requestId, lineId);
+    if (lineFinished(line)) throw new StocktakeError("line_finished", { line_ids: [lineId] });
+    const expected = line.confirmed ?? Number(line.requested);
+    if (input.quantity > expected) {
+      throw invalidInputError([{
+        path: ["quantity"],
+        message: "The confirmed quantity must be lower than the expected quantity.",
+      }]);
+    }
+    if (input.quantity === expected) {
+      return { detail: await readRequestDetail(client, requestId), changed: false };
+    }
+
+    let imageId: number | null = null;
+    if (input.evidence_image_id !== undefined && input.evidence_image_id !== null) {
+      imageId = input.evidence_image_id;
+      const image = (await rows<EvidenceRow>(
+        client,
+        `SELECT id, kind, request_line_id, created_by, stored_at, attached_at, deleted_at, purged_at, created_at
+         FROM staycrew.stocktake_images
+         WHERE id = $1`,
+        [imageId],
+      ))[0];
+      const usable = image !== undefined &&
+        image.kind === "order_evidence" &&
+        image.request_line_id === lineId &&
+        image.created_by === actor.userId &&
+        image.stored_at !== null &&
+        image.attached_at === null &&
+        image.deleted_at === null &&
+        image.purged_at === null &&
+        Date.parse(image.created_at) > Date.now() - EVIDENCE_LIFETIME_MS;
+      if (!usable) throw new StocktakeError("image_unavailable");
+    }
+
+    const eventId = await recordEvent(client, actor, {
+      action: "adjust-line",
+      entityType: "request",
+      entityId: requestId,
+      detail: changeDetail(expected, input.quantity, reason, {
+        line_id: lineId,
+        name: line.name,
+        image_id: imageId,
+      }),
+    });
+    await client.query(
+      "UPDATE staycrew.stocktake_request_lines SET confirmed = $2 WHERE id = $1",
+      [lineId, input.quantity],
+    );
+    if (imageId !== null) {
+      await client.query(
+        `UPDATE staycrew.stocktake_images
+         SET attached_at = clock_timestamp(), event_id = $2
+         WHERE id = $1 AND attached_at IS NULL`,
+        [imageId, eventId],
+      );
+    }
+    await setFollowUp(client, [line.item_id]);
+    await settleRequestStatus(client, requestId, actor);
+    return { detail: await readRequestDetail(client, requestId), changed: true };
+  });
+  if (outcome.changed) {
+    await writeAudit(db, actor, "adjust-line", `request #${requestId} line #${lineId} to ${input.quantity}`);
+  }
+  return outcome.detail;
 }
