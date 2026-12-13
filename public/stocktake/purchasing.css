@@ -1,0 +1,64 @@
+/* S7 pending request and S8 incoming request (task T25). Scoped to the orders page. */
+
+.st-purchasing { display: grid; gap: 1rem; }
+.st-purchasing .st-line-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-start; justify-content: space-between; }
+.st-purchasing .st-line-head .st-item { flex: 1 1 12rem; }
+.st-purchasing .st-quantities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.st-purchasing .st-quantities small { display: block; color: var(--text-muted); font-size: 0.78rem; }
+.st-purchasing .st-par { margin: 0; color: var(--text-body); font-weight: 600; }
+.st-purchasing .st-price { margin: 0; color: var(--text-body); }
+
+.st-high-to {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--warning-border, #e6c15a);
+  border-radius: var(--radius-lg);
+  background: var(--warning-soft, #fdf3d3);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.st-replaced {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunk);
+}
+.st-replaced p { margin: 0; color: var(--text); }
+
+.st-drop-form,
+.st-reject-form,
+.st-adjust-form {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+}
+.st-drop-form label,
+.st-reject-form label,
+.st-adjust-form label { font-weight: 700; }
+.st-drop-form textarea,
+.st-reject-form textarea,
+.st-adjust-form input[type="text"],
+.st-adjust-form input[type="number"] { min-height: 2.75rem; }
+.st-drop-form textarea,
+.st-reject-form textarea { min-height: 5rem; resize: vertical; }
+.st-form-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.st-form-actions button { min-height: 2.75rem; flex: 1 1 8rem; }
+
+.st-evidence-attached { display: grid; gap: 0.35rem; }
+.st-evidence-attached p { margin: 0; }
+.st-evidence-attached button { min-height: 2.75rem; justify-self: start; }
+
+.st-purchasing .st-action-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.st-purchasing .st-action-bar button { min-height: 2.75rem; flex: 1 1 8rem; }
+
+@media (min-width: 900px) {
+  .st-purchasing .st-quantities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .st-purchasing .st-action-bar { justify-content: flex-end; }
+  .st-purchasing .st-action-bar button { flex: 0 0 auto; min-width: 10rem; }
+}

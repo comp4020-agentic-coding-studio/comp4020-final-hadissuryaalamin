@@ -102,10 +102,28 @@
       loading: false,
     };
     let searchTimer = null;
+    const purchasing =
+      window.StocktakePurchasing && window.StocktakePurchasing.mount
+        ? window.StocktakePurchasing.mount({
+            root,
+            document: doc,
+            window: win,
+            role,
+            onOpenRequest: (id) => openRequest(id),
+            onBack: () => back(),
+            onChanged: (detail) => {
+              state.detail = detail;
+            },
+          })
+        : null;
 
     function render() {
       if (state.detail) {
-        root.innerHTML = window.StocktakeRequestView.detailHtml(state.detail, { role: state.role });
+        if (purchasing && window.StocktakePurchasing.usesPurchasingView(state.detail, state.role)) {
+          purchasing.render(state.detail);
+        } else {
+          root.innerHTML = window.StocktakeRequestView.detailHtml(state.detail, { role: state.role });
+        }
         return;
       }
       root.innerHTML = listHtml(state.list, {
@@ -201,6 +219,7 @@
       render,
       destroy() {
         poller.destroy();
+        if (purchasing && purchasing.destroy) purchasing.destroy();
         if (searchTimer !== null) win.clearTimeout(searchTimer);
       },
     };
