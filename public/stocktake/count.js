@@ -389,8 +389,13 @@
       if (element) element.innerHTML = C.saveStatus(saveState, message);
     }
 
+    let lastView = null;
     function render(renderOptions = {}) {
       if (!state.today) return;
+      if (state.view !== lastView) {
+        lastView = state.view;
+        window.scrollTo(0, 0);
+      }
       if (state.view === "result" && state.result) {
         root.innerHTML = window.StocktakeCountResult.resultHtml(state.result, state.count, state.today);
       } else if (state.view === "photos" && state.count) {

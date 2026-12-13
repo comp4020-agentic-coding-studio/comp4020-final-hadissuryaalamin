@@ -18,6 +18,8 @@
 
 /* Status badges: text plus colour, never colour alone. */
 .st-status { white-space: nowrap; }
+/* Pills are inline-flex; keep them from stretching when a grid card stretches its items. */
+.st-page .pill { justify-self: start; }
 .st-status.st-pending { color: #92400e; background: #fffbeb; border-color: #fde68a; }
 .st-status.st-incoming { color: #1e40af; background: #eff6ff; border-color: #bfdbfe; }
 .st-status.st-received, .st-status.st-ok { color: var(--green-800); background: var(--green-50); border-color: var(--green-100); }

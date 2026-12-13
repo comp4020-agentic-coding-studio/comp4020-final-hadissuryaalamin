@@ -75,15 +75,18 @@
 
   function missingHtml(missing) {
     if (!missing || missing.ready) return "";
+    const shown = missing.missingItems.slice(0, 8);
+    const extra = missing.missingItems.length - shown.length;
     const items = missing.missingItems.length
       ? '<div class="st-missing-group"><h3>Items not counted</h3><ul>' +
-        missing.missingItems
+        shown
           .map(
             (item) =>
               '<li><button type="button" class="ghost" data-action="edit-item" data-item-id="' + item.item_id + '">' +
               C.escape(item.name) + "</button></li>",
           )
           .join("") +
+        (extra > 0 ? '<li class="st-missing-more">+ ' + extra + " more</li>" : "") +
         "</ul></div>"
       : "";
     const photoAreas = missing.missingAreas.length

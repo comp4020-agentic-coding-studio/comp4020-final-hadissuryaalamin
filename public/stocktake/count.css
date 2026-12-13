@@ -9,7 +9,7 @@
 
 .st-summary-card { display: grid; gap: 0.6rem; }
 .st-summary-card h2 { margin: 0; }
-.st-big { margin: 0; font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text); }
+.st-big { margin: 0; font-size: 2.75rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text); }
 .st-summary-card p { margin: 0; color: var(--text-body); }
 
 .st-reminder { display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; align-items: baseline; padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
@@ -76,7 +76,7 @@
 }
 
 @media (max-width: 720px) {
-  .st-big { font-size: 1.7rem; }
+  .st-big { font-size: 2.25rem; }
   .st-all-row { grid-template-columns: 2.6rem minmax(0, 1fr); }
   .st-all-row .st-chip { grid-column: 2; justify-self: start; }
   .st-all-photo .st-photo { width: 2.6rem; height: 2.6rem; }

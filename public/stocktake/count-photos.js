@@ -67,9 +67,9 @@
     } else if (photo && photo.expired) {
       body =
         '<p class="st-photo-status">Photo deleted after 90 days</p>' +
-        '<button type="button" class="ghost" data-action="take-photo" data-area="' + entry.area + '">Take photo</button>';
+        '<div class="st-photo-actions"><button type="button" class="ghost" data-action="take-photo" data-area="' + entry.area + '">Take photo</button></div>';
     } else {
-      body = '<button type="button" class="ghost" data-action="take-photo" data-area="' + entry.area + '">Take photo</button>';
+      body = '<div class="st-photo-actions"><button type="button" class="ghost" data-action="take-photo" data-area="' + entry.area + '">Take photo</button></div>';
     }
     return (
       '<section class="card st-area-card" data-area="' + entry.area + '">' +
