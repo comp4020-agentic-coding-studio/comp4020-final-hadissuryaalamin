@@ -3,6 +3,7 @@ import * as z from "zod";
 import { invalidInputError, StocktakeError } from "./errors.ts";
 import { registerImageUploadErrorHandler, uploadEvidence } from "./images.ts";
 import { adjustLine, approveRequest, receiveRequest, rejectRequest } from "./requests.ts";
+import { getRequestDetail, listRequests, requestListQuerySchema } from "./queries.ts";
 import { IMAGE_UPLOAD_ROUTE_OPTIONS, stocktakeGuard, stocktakeHandler } from "./routes.ts";
 import {
   adjustInputSchema,
@@ -31,6 +32,12 @@ function parseBody<T>(schema: z.ZodType<T>, value: unknown): T {
   return result.data;
 }
 
+function parseQuery<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success) throw invalidInputError(result.error.issues);
+  return result.data;
+}
+
 function idFrom(request: FastifyRequest, name = "id"): number {
   const id = Number((request.params as Record<string, string | undefined>)[name]);
   if (!Number.isSafeInteger(id) || id < 1) throw new StocktakeError("not_found");
@@ -39,6 +46,20 @@ function idFrom(request: FastifyRequest, name = "id"): number {
 
 export default async function requestRoutes(app: FastifyInstance, opts: StocktakeRouteOptions): Promise<void> {
   registerImageUploadErrorHandler(app);
+
+  app.get(
+    "/requests",
+    { onRequest: stocktakeGuard("admin", "storekeeper", "purchasing") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      listRequests(database, parseQuery(requestListQuerySchema, request.query), actor)),
+  );
+
+  app.get(
+    "/requests/:id",
+    { onRequest: stocktakeGuard("admin", "storekeeper", "purchasing") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      getRequestDetail(database, idFrom(request), actor)),
+  );
 
   app.post(
     "/requests/:id/approve",

@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import * as z from "zod";
 import type { PostgresDatabase } from "../../db/postgres.ts";
 import { addLine, confirmLine, discardCount, getCount, listToday, saveLine, startCount, submitCount } from "./counts.ts";
+import { countListQuerySchema, listCounts } from "./queries.ts";
 import { invalidInputError, StocktakeError } from "./errors.ts";
 import {
   registerImageUploadErrorHandler,
@@ -44,6 +45,12 @@ export const STOCKTAKE_COUNT_ROUTES: readonly StocktakeRouteDefinition[] = [
 ];
 
 function parseBody<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success) throw invalidInputError(result.error.issues);
+  return result.data;
+}
+
+function parseQuery<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
   if (!result.success) throw invalidInputError(result.error.issues);
   return result.data;
@@ -107,6 +114,13 @@ export default async function countRoutes(app: FastifyInstance, opts: StocktakeR
       const outcome = await startCount(database, actor);
       return { result: outcome.count, status: outcome.created ? 201 : 200 };
     }),
+  );
+
+  app.get(
+    "/counts",
+    { onRequest: stocktakeGuard("admin", "storekeeper", "purchasing") },
+    stocktakeHandler(opts, async (database, actor, request) =>
+      listCounts(database, parseQuery(countListQuerySchema, request.query), actor)),
   );
 
   app.get(

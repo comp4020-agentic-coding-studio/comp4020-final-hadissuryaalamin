@@ -83,6 +83,12 @@ type LineRow = {
   cover_day: number | null;
   cover_pct: number | null;
   incoming: number;
+  stored_par: number | null;
+  stored_high_to_pct: number | null;
+  stored_cover_pct: number | null;
+  stored_effective_par: number | null;
+  stored_incoming: number | null;
+  stored_shortage: number | null;
 };
 
 type OpenCountRow = { id: number };
@@ -138,6 +144,37 @@ async function readHighTo(source: Queryable): Promise<HighTo> {
 function toCountLine(row: LineRow, countDate: string, highToOn: boolean): CountLine {
   const supplierActive = row.supplier_id !== null && row.supplier_active === true;
   const supplierName = supplierActive ? row.supplier_name : null;
+  // A submitted count keeps the numbers it was submitted with (T20). The
+  // snapshot columns are written by submitCount; an open count has none.
+  if (row.stored_cover_pct !== null) {
+    const onHand = row.shelf === null || row.storage === null ? null : row.shelf + row.storage;
+    const shortage = row.stored_shortage;
+    return {
+      item_id: row.item_id,
+      name: row.name,
+      category: row.category_name,
+      count_unit: row.count_unit,
+      image_id: row.image_id,
+      supplier_name: supplierName,
+      due_reason: row.due_reason,
+      shelf: row.shelf,
+      storage: row.storage,
+      confirmed: row.confirmed,
+      from_last_count: row.from_last_count,
+      revision: Number(row.revision),
+      counted_by: row.counted_by === null ? null : person(row.counted_by, row.counted_username),
+      counted_at: row.counted_at,
+      on_hand: onHand,
+      incoming: Number(row.stored_incoming ?? 0),
+      par: row.stored_par,
+      high_to_pct: Number(row.stored_high_to_pct ?? 0),
+      cover_pct: Number(row.stored_cover_pct),
+      effective_par: row.stored_effective_par,
+      preview_order: shortage,
+      result: shortage === null || shortage === 0 ? 'ok' : supplierActive ? 'order' : 'no_supplier',
+      no_par: row.stored_par === null,
+    };
+  }
   const coverPct = supplierActive
     ? coverPctForDate(
       { cover_day: row.cover_day, cover_pct: Number(row.cover_pct ?? 0) },
@@ -211,6 +248,12 @@ async function readLines(
             cl.counted_by,
             counted.username AS counted_username,
             cl.counted_at,
+            cl.par AS stored_par,
+            cl.high_to_pct AS stored_high_to_pct,
+            cl.cover_pct AS stored_cover_pct,
+            cl.effective_par AS stored_effective_par,
+            cl.incoming AS stored_incoming,
+            cl.shortage AS stored_shortage,
             i.par,
             i.high_to_pct AS item_high_to_pct,
             i.supplier_id,
