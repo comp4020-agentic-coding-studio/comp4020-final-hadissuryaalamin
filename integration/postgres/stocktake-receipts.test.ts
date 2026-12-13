@@ -370,17 +370,27 @@ describe("Receipts", () => {
     )).rejects.toMatchObject({ code: "line_changed" });
   });
 
-  it("leaves an empty open-count storage empty", async () => {
+  it("leaves an empty open-count storage empty and still forces a recheck", async () => {
     const keeper = await storekeeper();
     const supplierId = await fixture.supplier();
     const itemId = await item("Empty Storage Rice", supplierId);
     const countId = await openCount(itemId, { shelf: 5, storage: null, confirmed: false });
+    const before = await countLineRow(countId, itemId);
     const request = await incomingRequest(supplierId, [{ itemId, requested: 10 }]);
 
     await receiveRequest(runtime, request.requestId, { lines: [{ line_id: request.lineIds[0], received: 4 }] }, keeper.actor);
     const after = await countLineRow(countId, itemId);
     expect(after.storage).toBeNull();
     expect(after.confirmed).toBe(false);
+    expect(after.revision).toBeGreaterThan(before.revision);
+
+    await expect(saveLine(
+      runtime,
+      countId,
+      itemId,
+      { shelf: 5, storage: null, revision: before.revision },
+      keeper.actor,
+    )).rejects.toMatchObject({ code: "line_changed" });
   });
 });
 

@@ -72,14 +72,14 @@ Issue IDs run R-001, R-002 and so on. Use this layout for each one:
 - Review:
 
 ### R-004: Receiving goods during an open count skips revision increment when storage is blank, permitting stale offline saves to double-order
-- Status: open
+- Status: fixed
 - Severity: high
 - Task: T19
 - Requirement: FR-14, FR-15, FR-28, NFR-02, NFR-03, AC-07 (ST-02, ST-31)
 - Where: src/features/stocktake/requests.ts:861-874
 - Problem: `system-design.md` §6, `contracts.md` §7 (Q3), and `plan.md` T19 require a delivery receipt during an open count to keep a blank `storage` value blank while **always** clearing `confirmed` and issuing a new `revision`. `addReceiptToOpenCount` puts `AND line.storage IS NOT NULL` in the `WHERE` clause (`requests.ts:871`), so when `line.storage` is `NULL` on the server (e.g. first count or only shelf saved so far), receiving goods drops `incoming` to 0 without incrementing `line.revision`. A Storekeeper's offline pre-delivery draft typed against that initial revision will then be accepted by `saveLine` without `409 line_changed`, omitting the delivered stock from both `on_hand` and `incoming` and double-ordering it.
 - Verify: Move the null check in `addReceiptToOpenCount` (`src/features/stocktake/requests.ts:861-874`) from `WHERE` into `SET storage = CASE WHEN line.storage IS NULL THEN NULL ELSE line.storage + $2 END` so `confirmed = false` and `revision = nextval(...)` always execute for open-count lines. Extend `integration/postgres/stocktake-receipts.test.ts:373-385` to assert `after.revision > before.revision` and `409 line_changed` on a stale `saveLine`. Run V1, V2, V3.
-- Fix:
+- Fix: Moved the blank-storage check from the `WHERE` clause into `SET storage = CASE WHEN line.storage IS NULL THEN NULL ELSE line.storage + $2 END` in `addReceiptToOpenCount`, so every open-count line now clears `confirmed` and takes a new `revision` even when storage is blank. Extended the empty-storage receipt test to capture the revision before the receipt, assert `after.revision > before.revision`, and assert a stale `saveLine` with the old revision rejects with `line_changed`. Checked with `pnpm check:postgres` (267 database tests and 49 running-server tests passed), `pnpm typecheck` and `pnpm test:unit` (841 passed).
 - Commit:
 - Review:
 

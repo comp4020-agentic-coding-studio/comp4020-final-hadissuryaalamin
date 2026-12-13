@@ -861,14 +861,13 @@ export async function adjustLine(
 async function addReceiptToOpenCount(client: PoolClient, itemId: number, quantity: number): Promise<void> {
   await client.query(
     `UPDATE staycrew.stocktake_count_lines line
-     SET storage = line.storage + $2,
+     SET storage = CASE WHEN line.storage IS NULL THEN NULL ELSE line.storage + $2 END,
          confirmed = false,
          revision = nextval('staycrew.stocktake_count_line_revision_seq')
      FROM staycrew.stocktake_counts count
      WHERE count.id = line.count_id
        AND count.status = 'open'
-       AND line.item_id = $1
-       AND line.storage IS NOT NULL`,
+       AND line.item_id = $1`,
     [itemId, quantity],
   );
 }
