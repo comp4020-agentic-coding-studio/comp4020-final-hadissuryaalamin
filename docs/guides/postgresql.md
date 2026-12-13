@@ -77,7 +77,45 @@ verification confirmed the official migration history and an idempotent push.
 Supabase Auth, and unused services are disabled locally. Hosted settings must
 be configured separately. Keep `staycrew` out of exposed API schemas.
 
-The December 8 Stocktake migrations remain in the migration history so existing databases can keep their stock records.
+The December 8 Stocktake migrations remain in the migration history. The
+12 December 2026 migrations retire those tables and create the Stocktake v2
+schema; see [Stocktake](#stocktake) below.
+
+## Stocktake
+
+Stocktake is PostgreSQL only. Its routes return `503 stocktake_unavailable` on
+SQLite, and the rest of StayCrew keeps its existing SQLite comparison path.
+Apply the two migrations in order:
+
+1. `supabase/migrations/20261212090000_stocktake_retire_legacy.sql` drops the
+   nine legacy Stocktake tables, child tables first, with no `CASCADE`.
+2. `supabase/migrations/20261212090100_stocktake_v2.sql` adds the Storekeeper
+   and Purchasing roles, the ten `staycrew.stocktake_*` tables, two sequences
+   and one order-day helper function.
+
+The drop is permanent. The owner confirmed on 12 December 2026 that the legacy
+tables held only test data. See the [Stocktake release
+record](../features/stocktake/release.md) for the drop list, rollback limits and
+the full release checklist.
+
+The private Catalogue import uses an explicit owner connection and never the
+runtime URL:
+
+```sh
+node scripts/import-stocktake.ts --items <items.csv> --suppliers <suppliers.csv> [--dry-run]
+```
+
+Set `IMPORT_DATABASE_URL` privately. The importer validates every row before
+one transaction, inserts only missing rows, and never updates existing rows.
+Its report contains aggregate counts only.
+
+Private photos use a Supabase Storage bucket configured by `SUPABASE_URL`,
+`SUPABASE_STORAGE_KEY` and `STOCKTAKE_BUCKET`. All three are required; without
+them the photo routes return `503 image_storage_unavailable`. The hourly purge
+is created by `scripts/enable-stocktake-purge.sql` and removed by
+`scripts/disable-stocktake-purge.sql`. Both are owner release actions and are
+not run by tests. The job needs `pg_cron`, `pg_net`, `pgcrypto`, Vault and the
+existing `staycrew_production_cron_secret`; the route needs `CRON_SECRET`.
 
 ## Separate runtime and owner access
 

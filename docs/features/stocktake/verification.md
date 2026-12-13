@@ -1,7 +1,7 @@
 # Stocktake: baseline verification record
 
-**Status:** Baseline recorded for task T01
-**Date:** 12 December 2026
+**Status:** Baseline recorded for task T01; final verification recorded for T32
+**Date:** 12 December 2026 (baseline), 13 December 2026 (final)
 **Host:** Windows 11 Home, `cmd.exe`
 **Branch:** `feat/stocktake`
 **Worktree:** `.claude/worktrees/epic-stocktake`
@@ -129,6 +129,107 @@ Exit code 0. No trailing whitespace, no conflict markers.
 - V2 ran 502 tests and V3 ran 60, but neither includes the Stocktake suites that T02a to T20 add.
 - V3 needs Docker Desktop running. It was, reported above. `pnpm test` alone expects a running application and was not used (plan §7).
 - Two artifacts of this run are outside Git: `data/evals/**` and `data/postgres-tests/**` are new report files written by the commands themselves.
+
+## 4. Final verification (T32)
+
+Recorded on 13 December 2026 from the repository root, after T01–T31b. Every
+command below exited 0. Results are copied as the commands printed them.
+
+| Label | Command | Exit code | Result |
+| --- | --- | --- | --- |
+| **V1** | `pnpm typecheck` | 0 | Pass. `$ tsc --noEmit`, no diagnostics |
+| **V2** | `pnpm test:unit` | 0 | Pass. 87 test files, 837 tests, 0 failed |
+| **V3** | `pnpm check:postgres` | 0 | Pass. 17 database files/267 tests and 7 running-server files/49 tests, 0 failed |
+| **V4** | `pnpm eval --mode replay` | 0 | Pass. `replay: 28/28 messages across 22 scenarios passed` |
+| **V5** | `pnpm eval:stage3` | 0 | Pass. All eight groups full, `Exact replies: 36/36. Paid API calls: 0.` |
+| **V6** | `pnpm test:stocktake-ui` | 0 | Pass. 16 passed, 16 desktop tests skipped by the config, 57.8s |
+| **V7** | `git diff --check` | 0 | Pass. No whitespace or conflict-marker output |
+
+### V2 — `pnpm test:unit`
+
+```text
+$ vitest run --config vitest.unit.config.ts
+ Test Files  87 passed (87)
+      Tests  837 passed (837)
+   Duration  29.17s
+```
+
+### V3 — `pnpm check:postgres`
+
+```text
+$ node scripts/test-postgres.ts
+PostgreSQL 17.10 (Debian 17.10-1.pgdg13+1); disposable tmpfs database, loopback-only
+
+ Test Files  17 passed (17)
+      Tests  267 passed (267)
+   Duration  138.86s
+
+ Test Files  7 passed (7)
+      Tests  49 passed (49)
+   Duration  10.03s
+```
+
+Both phases ran: the disposable PostgreSQL database suite, then the
+running-server HTTP, WebSocket, Assistant, Slack and Stocktake contracts.
+Reports were written under ignored `data/postgres-tests/`.
+
+### V4 — `pnpm eval --mode replay`
+
+```text
+$ node evals/run_evals.ts "--mode" "replay"
+replay: 28/28 messages across 22 scenarios passed
+Scripted protocol replay; NOT model accuracy or model latency
+```
+
+### V5 — `pnpm eval:stage3`
+
+```text
+$ node evals/stage3/run_evals.ts
+legacy database: 7/7
+legacy claims: 14/14
+legacy manual: 4/4
+legacy refusal: 11/11
+langgraph database: 7/7
+langgraph claims: 14/14
+langgraph manual: 4/4
+langgraph refusal: 11/11
+Exact replies: 36/36. Paid API calls: 0.
+```
+
+### V6 — `pnpm test:stocktake-ui`
+
+```text
+$ node scripts/test-stocktake-ui.ts
+Running 32 tests using 1 worker
+  16 skipped
+  16 passed (57.8s)
+```
+
+The runner started disposable loopback PostgreSQL, applied the migrations,
+seeded synthetic data, served the real `buildApp` with in-memory image storage,
+and refused a hosted target. The 16 desktop tests are skipped by the config;
+the 16 phone tests passed. Screenshots were saved under ignored
+`data/stocktake-ui/screenshots/` for the owner. Visual comparison with the
+mockups is skipped by the owner's decision.
+
+### V7 — `git diff --check`
+
+```text
+(no output)
+```
+
+Exit code 0. No trailing whitespace, no conflict markers.
+
+### Final interpretation
+
+- Every plan §7 command passed on the final tree.
+- The visual check (stage 5) was skipped by the owner. No screenshot was
+  compared with a mockup.
+- The private import dry run, the real import totals and the Preview scheduler
+  proof remain release evidence. They are not part of this repository.
+- Q1 and Q2 in PRD §16 still need owner answers before launch. ST-34 and ST-40
+  are recorded as accepted boundaries and follow-ups in
+  [release.md](release.md) §10.
 
 ## Open points
 

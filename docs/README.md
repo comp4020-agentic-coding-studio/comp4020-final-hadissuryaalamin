@@ -15,6 +15,7 @@ Use this directory for developing, operating, and reviewing StayCrew. The assist
 | Understand proposals, jobs, and cross-instance state | [Serverless state](guides/serverless-state.md) |
 | Verify a Preview deployment | [Vercel Preview](guides/vercel-preview.md) |
 | Release or recover Production | [Production cutover](guides/production-cutover.md) |
+| Operate Stocktake: import, storage, purge and release | [Stocktake release](features/stocktake/release.md) |
 | Back up and restore SQLite | [SQLite backups](guides/sqlite-backup.md) |
 | Find local runtime files and generated reports | [Local data](guides/local-data.md) |
 
