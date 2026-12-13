@@ -48,14 +48,14 @@ Issue IDs run R-001, R-002 and so on. Use this layout for each one:
 - Review:
 
 ### R-002: Missing /stocktake/images.js on Catalogue and Orders pages crashes S14 item photo upload and skips S8 evidence resizing
-- Status: open
+- Status: fixed
 - Severity: high
 - Task: T28, T25
 - Requirement: FR-43, FR-30, AC-20, AC-29, SA-19
 - Where: public/stocktake-catalogue.html:16-24, public/stocktake/catalogue.js:384, public/stocktake/item-editor.js:215-216, public/stocktake-orders.html:17-24, public/stocktake/purchasing.js:677-683
 - Problem: Neither `public/stocktake-catalogue.html` nor `public/stocktake-orders.html` includes `<script src="/stocktake/images.js"></script>`. On Catalogue, `window.StocktakeImages` is `undefined`, so `StocktakeItemEditor.uploadPhoto` (`images.toJpeg(file, "item")`) throws `TypeError` on every item photo upload — breaking FR-43 / AC-29 completely in the browser. On Orders, `purchasing.js:677` falls back to sending the raw `File` without resizing to 1,600 px, converting to JPEG, or stripping EXIF/location data (`system-design.md` §8), causing >4 MB or non-JPEG camera photos to fail with 413/415.
 - Verify: Load `/stocktake/images.js` in both `public/stocktake-catalogue.html` and `public/stocktake-orders.html` before the feature modules. Add end-to-end Playwright coverage in `spec/browser/stocktake.spec.ts` uploading an item photo in S14, verifying its `<img src="/api/stocktake/images/...">` across Catalogue, Count, and Orders, removing it (`AC-29`), and uploading evidence on S8 (`AC-20`). Run V1, V2, V6.
-- Fix:
+- Fix: Added `<script src="/stocktake/images.js"></script>` after `components.js` on `public/stocktake-catalogue.html` and `public/stocktake-orders.html`, so `StocktakeImages` exists before `item-editor.js` and `purchasing.js`. Added a `page scripts` test in `browser-components.test.ts` that reads both pages and asserts `images.js` loads before the module that resizes photos. Checked with the focused vitest run, `pnpm typecheck` and `pnpm test:unit`. The end-to-end photo upload/removal and S8 evidence coverage requested here is part of the R-006 browser-suite work.
 - Commit:
 - Review:
 

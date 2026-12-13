@@ -301,3 +301,17 @@ describe("image conversion", () => {
     expect(images.maxEdgeFor("unknown")).toBe(1600);
   });
 });
+
+describe("page scripts", () => {
+  it("loads images.js before the modules that resize photos", () => {
+    for (const [page, module] of [
+      ["stocktake-catalogue.html", "item-editor.js"],
+      ["stocktake-orders.html", "purchasing.js"],
+    ]) {
+      const html = readFileSync(new URL("../../../public/" + page, import.meta.url), "utf8");
+      const images = html.indexOf("/stocktake/images.js");
+      expect(images).toBeGreaterThan(-1);
+      expect(images).toBeLessThan(html.indexOf("/stocktake/" + module));
+    }
+  });
+});
