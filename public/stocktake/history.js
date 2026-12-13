@@ -124,11 +124,13 @@
     const more = state.nextBefore
       ? '<button type="button" class="ghost" data-action="load-more">Load more counts</button>'
       : "";
+    const subtitle = state.subtitle || "Read only";
     return (
       '<div class="st-history"><div class="st-history-head"><div><h1>Count history</h1>' +
-      '<p class="st-count-meta">Read only</p></div></div>' + error +
+      '<p class="st-count-meta">' + C.escape(subtitle) + "</p></div></div>" + error +
       '<div class="st-history-layout">' + listHtml(state.counts, state.selectedId) + more +
-      '<div class="st-history-panel">' + detailHtml(state.detail) + "</div></div></div>"
+      '<div class="st-history-panel">' + detailHtml(state.detail) + "</div></div>" +
+      '<p class="st-history-note">Photos are kept for 90 days. The count and its quantities stay.</p></div>'
     );
   }
 
@@ -143,6 +145,7 @@
       nextBefore: null,
       loading: false,
       error: null,
+      subtitle: opts.subtitle || "Read only",
     };
 
     function render() {

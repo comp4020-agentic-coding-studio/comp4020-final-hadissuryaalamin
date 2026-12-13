@@ -21,8 +21,8 @@
     <script>
       (async function () {
         try {
-          await StayCrewSession.requireRole(["storekeeper", "purchasing", "admin"]);
-          const controller = StocktakeHistory.mount({});
+          const identity = await StayCrewSession.requireRole(["storekeeper", "purchasing", "admin"]);
+          const controller = StocktakeHistory.mount({ subtitle: StayCrewSession.roleLabel(identity.role) + " · Read only" });
           await controller.load();
         } catch (error) {
           // requireRole redirects a signed-out or wrong-role visitor.

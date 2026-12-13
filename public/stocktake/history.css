@@ -6,15 +6,19 @@
 .st-history-list { display: grid; gap: 0.6rem; align-content: start; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .st-history-list h2 { margin: 0; font-size: 1.05rem; }
 .st-history-items { display: grid; gap: 0.4rem; }
-.st-history-item { display: grid; gap: 0.2rem; width: 100%; padding: 0.75rem 0.9rem; text-align: left; border: 1px solid transparent; border-radius: var(--radius); background: var(--surface-sunk); color: var(--text); }
+.st-history-item { position: relative; display: grid; gap: 0.2rem; width: 100%; padding: 0.75rem 2.25rem 0.75rem 0.9rem; text-align: left; border: 1px solid transparent; border-radius: var(--radius); background: var(--surface-sunk); color: var(--text); }
+.st-history-item::after { content: "›"; position: absolute; right: 0.9rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 1.4rem; line-height: 1; }
 .st-history-item:hover { border-color: var(--border-strong); }
 .st-history-item[aria-current="true"] { border-color: var(--green-800); background: var(--green-50); }
+.st-history-item[aria-current="true"] strong { color: var(--green-800); }
 .st-history-item strong { color: var(--text); }
 .st-history-item span { color: var(--text-muted); font-size: 0.85rem; }
 .st-history-panel { padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .st-history-detail { display: grid; gap: 0.75rem; }
 .st-history-detail h2 { margin: 0; }
 .st-history-detail h3 { margin: 0.5rem 0 0; font-size: 1rem; }
+.st-history-table th:not(:first-child), .st-history-table td:not(:first-child) { text-align: right; }
+.st-history-table td:last-child { font-weight: 700; }
 .st-history-table td { vertical-align: middle; }
 .st-history-table td small { display: block; color: var(--text-muted); }
 .st-history-photos { display: grid; gap: 0.6rem; }
@@ -23,6 +27,7 @@
 .st-area-card figcaption { font-weight: 600; color: var(--text); }
 .st-area-photo { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius); object-fit: cover; background: var(--surface-sunk); color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 0.4rem; }
 .st-area-photo-button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.st-history-note { margin: 0; color: var(--text-muted); font-size: 0.85rem; }
 
 @media (min-width: 900px) {
   .st-history-layout { grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); align-items: start; }

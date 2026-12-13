@@ -16,6 +16,10 @@
     return entry ? entry.label : String(role);
   }
 
+  function roleClass(role) {
+    return ROLES.some((entry) => entry.value === role) ? "st-role-" + role : "";
+  }
+
   function listHtml(accounts) {
     const list = accounts || [];
     if (list.length === 0) return C.empty("No accounts yet", "Create the first Storekeeper or Purchasing account.");
@@ -27,7 +31,7 @@
         .map(
           (account) =>
             '<tr><td data-label="Username"><strong>' + C.escape(account.username) + "</strong></td>" +
-            '<td data-label="Role"><span class="pill st-status st-role">' + C.escape(roleLabel(account.role)) + "</span></td>" +
+            '<td data-label="Role"><span class="pill st-status ' + roleClass(account.role) + '">' + C.escape(roleLabel(account.role)) + "</span></td>" +
             '<td data-label="Status"><span class="pill st-status st-active">Active</span></td></tr>',
         )
         .join("") +
