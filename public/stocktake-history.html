@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>History · StayCrew</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/staycrew-icon-32.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/stocktake/common.css" />
+    <link rel="stylesheet" href="/stocktake/history.css" />
+  </head>
+  <body data-page="history" data-role="stocktake">
+    <main id="stocktake-history" class="st-page"></main>
+
+    <script src="/shell.js"></script>
+    <script src="/session.js"></script>
+    <script src="/stocktake/api.js"></script>
+    <script src="/stocktake/components.js"></script>
+    <script src="/stocktake/count-photos.js"></script>
+    <script src="/stocktake/history.js"></script>
+    <script>
+      (async function () {
+        try {
+          await StayCrewSession.requireRole(["storekeeper", "purchasing", "admin"]);
+          const controller = StocktakeHistory.mount({});
+          await controller.load();
+        } catch (error) {
+          // requireRole redirects a signed-out or wrong-role visitor.
+        }
+      })();
+    </script>
+  </body>
+</html>
