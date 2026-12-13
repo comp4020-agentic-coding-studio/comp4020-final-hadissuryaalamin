@@ -151,7 +151,7 @@ export async function runEvals(mode: "replay" | "live", only?: string, createDat
   }));
   const latencies = results.map((row) => row.latencyMs).sort((a, b) => a - b);
   const passed = results.filter((row) => row.passed).length;
-  const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 }).trim();
   return {
     version: 1, generatedAt: new Date().toISOString(), mode, node: process.version, database: createDatabase ? "postgresql" : "sqlite",
     fixtureVersion: 1, goldenSetSha256: createHash("sha256").update(JSON.stringify(GOLDEN_SET)).digest("hex"),
