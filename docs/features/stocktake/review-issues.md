@@ -160,15 +160,15 @@ Issue IDs run R-001, R-002 and so on. Use this layout for each one:
 - Review:
 
 ### R-011: S13 High TO percentage input treats blank as 0% and replaces validation errors with a generic failure message
-- Status: open
+- Status: fixed
 - Severity: low
 - Task: T28
 - Requirement: FR-08, NFR-02
 - Where: public/stocktake/high-to.js:108-115, public/stocktake/catalogue.js:406-419,513-515
 - Problem: In `StocktakeHighTo.savePct`, `Number("")` evaluates to `0`, so clearing a percentage input silently saves `0%`. When an invalid value (such as `150` or `12.5`) is entered, `savePct` throws a plain `Error("Enter a whole number from 0 to 100.")` with no `code`, which `catalogue.js:416` passes through `api.messageFor(error)`, replacing the validation text with `"Something went wrong. Try again."`.
 - Verify: Reject blank input strings in `public/stocktake/high-to.js:108` and preserve client-side validation messages in `public/stocktake/catalogue.js:416`. Add a regression test in `src/features/stocktake/browser-item-editor.test.ts`. Run V1, V2.
-- Fix:
-- Commit:
+- Fix: `savePct` now trims the input and rejects a blank string before `Number("")` can become `0`, so clearing the field no longer saves 0%. `catalogue.js` keeps a client-side validation message (an error without a `code`) instead of replacing it with the generic failure text. Added a regression test that rejects a blank percentage without a request and asserts the `150` validation message stays on screen. Checked with `pnpm typecheck`, `pnpm test:unit` (851 passed) and `git diff --check`.
+- Commit: 6309d13
 - Review:
 
 ### R-012: Access decision 0012 misstates GET /today roles, and shell navigation uses placeholder icons for Count and Orders
