@@ -2,10 +2,10 @@
 // record goes through escape() before it reaches innerHTML.
 
 (function () {
+  const ENTITIES = { "&": "\u0026amp;", "<": "\u0026lt;", ">": "\u0026gt;", '"': "\u0026quot;", "'": "\u0026#39;" };
+
   function escape(value) {
-    const div = document.createElement("div");
-    div.textContent = value === null || value === undefined ? "" : String(value);
-    return div.innerHTML;
+    return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, (char) => ENTITIES[char]);
   }
 
   const STATUS_LABELS = {

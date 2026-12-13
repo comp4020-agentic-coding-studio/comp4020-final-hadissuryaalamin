@@ -159,6 +159,22 @@ describe("S14 item editor", () => {
     expect(html).toContain("Monthly");
   });
 
+  it("keeps quotes inside the name attribute without injecting attributes", () => {
+    const h = harness();
+    const hostile = '14" Mop" autofocus onfocus="alert(1)';
+    const root = h.dom.window.document.createElement("div");
+    root.innerHTML = h.editor.formHtml(item({ name: hostile }), {}, "", {
+      categories: catalogue().categories,
+      suppliers: catalogue().suppliers,
+      highToOn: true,
+    });
+    const nameInput = root.querySelector('input[name="name"]') as HTMLInputElement;
+    expect(nameInput.value).toBe(hostile);
+    expect(nameInput.hasAttribute("autofocus")).toBe(false);
+    expect(nameInput.hasAttribute("onfocus")).toBe(false);
+    expect(root.querySelectorAll("[onfocus]")).toHaveLength(0);
+  });
+
   it("shows a placeholder without a photo and the image with one", () => {
     const h = harness();
     const options = { categories: catalogue().categories, suppliers: catalogue().suppliers, highToOn: true };

@@ -76,10 +76,10 @@
 
   const CAPS = { legend: 5, awesome: 3, normal: 0 };
 
+  const ENTITIES = { "&": "\u0026amp;", "<": "\u0026lt;", ">": "\u0026gt;", '"': "\u0026quot;", "'": "\u0026#39;" };
+
   function escapeHtml(value) {
-    const div = document.createElement("div");
-    div.textContent = value ?? "";
-    return div.innerHTML;
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ENTITIES[char]);
   }
 
   function initials(name) {

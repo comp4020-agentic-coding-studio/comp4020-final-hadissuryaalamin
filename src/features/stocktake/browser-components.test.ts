@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const SOURCES = ["api.js", "components.js", "images.js"].map((name) =>
   readFileSync(new URL("../../../public/stocktake/" + name, import.meta.url), "utf8"),
 );
+const SHELL = readFileSync(new URL("../../../public/shell.js", import.meta.url), "utf8");
 
 interface Harness {
   dom: JSDOM;
@@ -21,6 +22,7 @@ function harness(): Harness {
     { url: "http://localhost/stocktake-count.html", runScripts: "outside-only" },
   );
   for (const source of SOURCES) dom.window.eval(source);
+  dom.window.eval(SHELL);
   const h = {
     dom,
     api: (dom.window as any).StocktakeApi,
@@ -153,6 +155,14 @@ describe("API helper", () => {
 });
 
 describe("shared components", () => {
+  it("escapes quotes as well as angle brackets", () => {
+    const { dom, components } = harness();
+    expect(components.escape('14" Mop')).toBe("14\u0026quot; Mop");
+    expect(components.escape("Bob's mop")).toBe("Bob\u0026#39;s mop");
+    expect((dom.window as any).StayCrew.escapeHtml('14" Mop')).toBe("14\u0026quot; Mop");
+    expect((dom.window as any).StayCrew.escapeHtml("Bob's mop")).toBe("Bob\u0026#39;s mop");
+  });
+
   it("labels known statuses and escapes hostile text", () => {
     const { components } = harness();
     expect(components.statusBadge("pending")).toContain(">Pending<");

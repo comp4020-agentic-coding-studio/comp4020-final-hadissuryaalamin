@@ -36,14 +36,14 @@ Issue IDs run R-001, R-002 and so on. Use this layout for each one:
 ```
 
 ### R-001: HTML escaping helpers leave quotes unescaped, enabling attribute-breakout XSS and truncating quoted names
-- Status: open
+- Status: fixed
 - Severity: high
 - Task: T21, T05
 - Requirement: FR-02, FR-03, FR-08, FR-30, NFR-06
 - Where: public/stocktake/components.js:5-9, public/shell.js:79-83 (interpolated inside double-quoted attributes at public/stocktake/item-editor.js:96,100,111, public/stocktake/high-to.js:62, public/stocktake/count.js:167,249, public/stocktake/catalogue.js:139,168, public/stocktake/suppliers.js:87,89,91,93, public/stocktake/purchasing.js:153, public/stocktake/orders.js:75, public/stocktake/accounts.js:50)
 - Problem: `StocktakeComponents.escape` and `StayCrew.escapeHtml` use `div.textContent = value; return div.innerHTML;`, which escapes `&`, `<`, and `>` but never escapes `"` or `'`. Interpolating `C.escape(...)` inside `value="..."`, `aria-label="..."`, `data-category="..."`, or `alt="..."` allows attribute-injection XSS without angle brackets (for example, `12" Squeegee" autofocus onfocus="alert(1)`) and truncates legitimate inch-mark item names (such as `14" Mop Head` becoming `14`) when opened and saved in S14.
 - Verify: Escape `"` (`&quot;`) and `'` (`&#39;`) in `public/stocktake/components.js` and `public/shell.js`. Add unit tests in `src/features/stocktake/browser-components.test.ts` and `src/features/stocktake/browser-item-editor.test.ts` proving `14" Mop" autofocus onfocus="alert(1)` produces a single escaped attribute value with no injected attributes. Run V1, V2, V6.
-- Fix:
+- Fix: Replaced the `div.innerHTML` escaping in `public/stocktake/components.js` and `public/shell.js` with a character map that escapes `&`, `<`, `>`, `"` and `'`. Added quote tests in `browser-components.test.ts` for both `StocktakeComponents.escape` and `StayCrew.escapeHtml`, and a `browser-item-editor.test.ts` case that parses `formHtml` output for `14" Mop" autofocus onfocus="alert(1)"` and asserts the name value round-trips with no injected `autofocus`/`onfocus` attributes. Checked with `pnpm typecheck`, `pnpm test:unit` (839 passed) and the focused vitest run.
 - Commit:
 - Review:
 
