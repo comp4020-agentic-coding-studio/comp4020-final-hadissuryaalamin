@@ -172,15 +172,15 @@ Issue IDs run R-001, R-002 and so on. Use this layout for each one:
 - Review:
 
 ### R-012: Access decision 0012 misstates GET /today roles, and shell navigation uses placeholder icons for Count and Orders
-- Status: open
+- Status: fixed
 - Severity: low
 - Task: T32, T05
 - Requirement: FR-02, NFR-05
 - Where: docs/decisions/0012-stocktake-access.md:27, public/shell.js:54,61,62,66
 - Problem: `docs/decisions/0012-stocktake-access.md:27` lists `"Read Today, counts and count history"` as `yes` for Admin, Storekeeper, and Purchasing, whereas `GET /api/stocktake/today` is Storekeeper-only (`system-design.md` §7, `contracts.md` §3.2, `count-routes.ts:34`). Also, `public/shell.js:54,61,62,66` uses `"building"` for Orders and `"check"` for Count instead of the checklist and shopping-basket icons specified in `system-design.md` §11 (`line 357`) and `plan.md` §6 (`line 252`).
 - Verify: Separate `"Read Today"` (Storekeeper only) from `"Read counts and count history"` (all three Stocktake roles) in `docs/decisions/0012-stocktake-access.md:27`, and add checklist and basket icons in `public/shell.js`. Run V1, V2, V7.
-- Fix:
-- Commit:
+- Fix: Split the access table row into `Read Today` (Storekeeper only, matching `GET /api/stocktake/today` in `count-routes.ts`) and `Read counts and count history` (all three Stocktake roles). Added `checklist` and `basket` icons to `public/shell.js` and used them for Count and Orders in the Stocktake, Storekeeper and Purchasing navigation. Added a shared-shell test that asserts the Count and Orders nav links render those icons. Checked with `pnpm typecheck`, `pnpm test:unit` (852 passed) and `git diff --check` (V7).
+- Commit: 153ad1a
 - Review:
 
 ### R-013: release.md Preview purge step points to scripts/enable-stocktake-purge.sql, which hardcodes the Production URL and Vault secret
