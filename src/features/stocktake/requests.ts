@@ -1,11 +1,11 @@
-// Pending-request rebuilding (task T15, design §6). Called inside the
-// submission transaction: it replaces only the pending quantities a count
-// recalculates, carries every other line unchanged, and allocates PO numbers.
-
+import { actorLabel, audit } from "../../audit.ts";
 import type { PoolClient } from "pg";
-import { StocktakeError } from "./errors.ts";
-import { isOrderDay, nextOrderDay } from "./schedule.ts";
-import type { SubmitResult } from "./types.ts";
+import type { PostgresDatabase } from "../../db/postgres.ts";
+import { invalidInputError, StocktakeError } from "./errors.ts";
+import { changeDetail, recordEvent } from "./events.ts";
+import { isOrderDay, nextOrderDay, stocktakeDate } from "./schedule.ts";
+import { withStocktakeTransaction } from "./transaction.ts";
+import { authorizeActor, type ApproveInput, type Person, type RequestDetail, type RequestLine, type RequestStatus, type StocktakeActor, type SubmitResult } from "./types.ts";
 
 type Queryable = {
   query(text: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
@@ -306,4 +306,360 @@ export async function buildRequestsForCount(
   }
 
   return { requests, waiting };
+}
+
+type DecisionRow = {
+  id: number;
+  status: RequestStatus;
+  supplier_id: number | null;
+  decided_by: number | null;
+};
+
+type DetailRow = {
+  id: number;
+  po_number: string | null;
+  supplier_id: number | null;
+  supplier_name: string | null;
+  status: RequestStatus;
+  count_id: number;
+  count_date: string;
+  created_at: string;
+  decided_at: string | null;
+  reject_reason: string | null;
+  replaced_by: number | null;
+  decided_by: number | null;
+  decided_by_username: string | null;
+};
+
+type DetailLineRow = {
+  id: number;
+  item_id: number;
+  name: string;
+  count_unit: string;
+  image_id: number | null;
+  price: number | null;
+  requested: number;
+  confirmed: number | null;
+  received: number | null;
+  received_by: number | null;
+  received_by_username: string | null;
+  received_at: string | null;
+  drop_reason: string | null;
+  source_count_id: number;
+  shelf: number;
+  storage: number;
+  incoming: number;
+  par: number;
+  high_to_pct: number;
+  cover_pct: number;
+  effective_par: number;
+};
+
+type EventRow = {
+  at: string;
+  action: string;
+  detail: Record<string, unknown>;
+  actor_id: number | null;
+  username: string | null;
+};
+
+async function writeAudit(
+  db: PostgresDatabase,
+  actor: StocktakeActor,
+  action: string,
+  detail: string,
+): Promise<void> {
+  if (actor.userId === null) return;
+  const label = await actorLabel(db, actor.userId);
+  audit({
+    ...label,
+    via: actor.via === "slack" ? "slack" : "web",
+    action,
+    outcome: "ok",
+    detail,
+  });
+}
+
+function person(userId: number, username: string | null): Person {
+  return { user_id: userId, username: username ?? `user#${userId}` };
+}
+
+async function latestPendingRequest(
+  source: Queryable,
+  supplierId: number | null,
+  excludeId: number,
+): Promise<number | null> {
+  const row = (await rows<{ id: number }>(
+    source,
+    `SELECT id FROM staycrew.stocktake_requests
+     WHERE status = 'pending'
+       AND coalesce(supplier_id, 0) = coalesce($1, 0)
+       AND id <> $2
+     ORDER BY id
+     LIMIT 1`,
+    [supplierId, excludeId],
+  ))[0];
+  return row ? row.id : null;
+}
+
+function timelineText(action: string, detail: Record<string, unknown>): string {
+  if (action === "approve-request") return "Approved";
+  if (action === "reject-request") return `Rejected: ${String(detail.reason ?? "")}`;
+  if (action === "drop-line") {
+    return `Dropped ${String(detail.name ?? "line")}: ${String(detail.reason ?? "")}`;
+  }
+  return action;
+}
+
+export async function readRequestDetail(
+  source: Queryable,
+  requestId: number,
+): Promise<RequestDetail> {
+  const request = (await rows<DetailRow>(
+    source,
+    `SELECT r.id, r.po_number, r.supplier_id, supplier.name AS supplier_name,
+            r.status, r.count_id, c.count_date::text AS count_date,
+            r.created_at, r.decided_at, r.reject_reason, r.replaced_by,
+            r.decided_by, decider.username AS decided_by_username
+     FROM staycrew.stocktake_requests r
+     JOIN staycrew.stocktake_counts c ON c.id = r.count_id
+     LEFT JOIN staycrew.stocktake_suppliers supplier ON supplier.id = r.supplier_id
+     LEFT JOIN staycrew.users decider ON decider.id = r.decided_by
+     WHERE r.id = $1`,
+    [requestId],
+  ))[0];
+  if (!request) throw new StocktakeError("not_found");
+
+  const lineRows = await rows<DetailLineRow>(
+    source,
+    `SELECT rl.id, rl.item_id, rl.name, rl.count_unit, i.image_id, rl.price,
+            rl.requested, rl.confirmed, rl.received, rl.received_by,
+            receiver.username AS received_by_username, rl.received_at,
+            rl.drop_reason, rl.source_count_id, rl.shelf, rl.storage, rl.incoming,
+            rl.par, rl.high_to_pct, rl.cover_pct, rl.effective_par
+     FROM staycrew.stocktake_request_lines rl
+     JOIN staycrew.stocktake_items i ON i.id = rl.item_id
+     LEFT JOIN staycrew.users receiver ON receiver.id = rl.received_by
+     WHERE rl.request_id = $1
+     ORDER BY rl.id`,
+    [requestId],
+  );
+
+  const lines: RequestLine[] = lineRows.map((line) => {
+    const expected = line.confirmed ?? line.requested;
+    const received = line.received === null ? null : Number(line.received);
+    return {
+      id: line.id,
+      item_id: line.item_id,
+      name: line.name,
+      count_unit: line.count_unit,
+      image_id: line.image_id,
+      price: line.price,
+      requested: Number(line.requested),
+      confirmed: line.confirmed === null ? null : Number(line.confirmed),
+      received,
+      received_by: line.received_by === null ? null : person(line.received_by, line.received_by_username),
+      received_at: line.received_at,
+      expected,
+      short: received === null ? 0 : Math.max(0, expected - received),
+      finished: line.drop_reason !== null || received !== null || line.confirmed === 0,
+      drop_reason: line.drop_reason,
+      source_count_id: line.source_count_id,
+      shelf: Number(line.shelf),
+      storage: Number(line.storage),
+      incoming: Number(line.incoming),
+      par: Number(line.par),
+      high_to_pct: Number(line.high_to_pct),
+      cover_pct: Number(line.cover_pct),
+      effective_par: Number(line.effective_par),
+      adjustments: [],
+    };
+  });
+
+  const events = await rows<EventRow>(
+    source,
+    `SELECT e.at, e.action, e.detail, e.actor_id, u.username
+     FROM staycrew.stocktake_events e
+     LEFT JOIN staycrew.users u ON u.id = e.actor_id
+     WHERE e.entity_type = 'request' AND e.entity_id = $1
+     ORDER BY e.at, e.id`,
+    [requestId],
+  );
+
+  const receivedCount = lines.filter((line) => line.received !== null).length;
+  return {
+    id: request.id,
+    po_number: request.po_number,
+    supplier_id: request.supplier_id,
+    supplier_name: request.supplier_name,
+    status: request.status,
+    partly_received: receivedCount > 0 && receivedCount < lines.length,
+    line_count: lines.length,
+    created_at: request.created_at,
+    decided_at: request.decided_at,
+    reject_reason: request.reject_reason,
+    count_id: request.count_id,
+    count_date: request.count_date,
+    decided_by: request.decided_by === null ? null : person(request.decided_by, request.decided_by_username),
+    replaced_by: request.replaced_by,
+    latest_request_id: await latestPendingRequest(source, request.supplier_id, request.id),
+    read_only: request.supplier_id === null,
+    lines,
+    timeline: events.map((event) => ({
+      at: event.at,
+      action: event.action,
+      by: event.actor_id === null ? null : person(event.actor_id, event.username),
+      text: timelineText(event.action, event.detail),
+    })),
+  };
+}
+
+async function lockRequest(client: PoolClient, requestId: number): Promise<DecisionRow> {
+  const row = (await rows<DecisionRow>(
+    client,
+    "SELECT id, status, supplier_id, decided_by FROM staycrew.stocktake_requests WHERE id = $1 FOR UPDATE",
+    [requestId],
+  ))[0];
+  if (!row) throw new StocktakeError("not_found");
+  return row;
+}
+
+async function requirePending(client: PoolClient, request: DecisionRow): Promise<void> {
+  if (request.status === "replaced") {
+    throw new StocktakeError("request_replaced", {
+      latest_request_id: await latestPendingRequest(client, request.supplier_id, request.id),
+    });
+  }
+  if (request.status !== "pending") {
+    const username = request.decided_by === null
+      ? null
+      : (await rows<{ username: string }>(
+          client,
+          "SELECT username FROM staycrew.users WHERE id = $1",
+          [request.decided_by],
+        ))[0]?.username ?? null;
+    throw new StocktakeError("already_decided", {
+      status: request.status,
+      decided_by: request.decided_by === null ? null : person(request.decided_by, username),
+    });
+  }
+  if (request.supplier_id === null) throw new StocktakeError("supplier_required");
+}
+
+async function setFollowUp(client: PoolClient, itemIds: number[]): Promise<void> {
+  if (itemIds.length === 0) return;
+  await client.query(
+    `UPDATE staycrew.stocktake_items
+     SET follow_up_since = CASE
+       WHEN follow_up_since IS NULL OR follow_up_since < $2::date THEN $2::date
+       ELSE follow_up_since END
+     WHERE id = ANY($1::bigint[])`,
+    [itemIds, stocktakeDate()],
+  );
+}
+
+export async function approveRequest(
+  db: PostgresDatabase,
+  requestId: number,
+  input: { drops?: ApproveInput["drops"] },
+  actor: StocktakeActor,
+): Promise<RequestDetail> {
+  authorizeActor(actor, ["purchasing"]);
+  if (actor.userId === null) throw new StocktakeError("stocktake_unavailable");
+  const drops = input.drops ?? [];
+  const outcome = await withStocktakeTransaction(db, async (client) => {
+    const request = await lockRequest(client, requestId);
+    await requirePending(client, request);
+
+    const lineRows = await rows<{ id: number; item_id: number; name: string }>(
+      client,
+      "SELECT id, item_id, name FROM staycrew.stocktake_request_lines WHERE request_id = $1 ORDER BY id",
+      [requestId],
+    );
+    const byId = new Map(lineRows.map((line) => [line.id, line]));
+    const droppedIds = new Set<number>();
+    for (const drop of drops) {
+      if (drop.reason.trim() === "") {
+        throw invalidInputError([{ path: ["drops"], message: "A reason is required to drop a line." }]);
+      }
+      if (!byId.has(drop.line_id)) {
+        throw invalidInputError([{ path: ["drops"], message: "That line is not on this request." }]);
+      }
+      droppedIds.add(drop.line_id);
+    }
+    if (lineRows.length - droppedIds.size < 1) throw new StocktakeError("no_lines_left");
+
+    for (const drop of drops) {
+      const line = byId.get(drop.line_id)!;
+      await client.query(
+        "UPDATE staycrew.stocktake_request_lines SET drop_reason = $2 WHERE id = $1 AND request_id = $3",
+        [drop.line_id, drop.reason, requestId],
+      );
+      await recordEvent(client, actor, {
+        action: "drop-line",
+        entityType: "request",
+        entityId: requestId,
+        detail: changeDetail({ drop_reason: null }, { drop_reason: drop.reason }, drop.reason, {
+          line_id: drop.line_id,
+          name: line.name,
+        }),
+      });
+    }
+    await setFollowUp(client, [...new Set(drops.map((drop) => byId.get(drop.line_id)!.item_id))]);
+
+    await client.query(
+      `UPDATE staycrew.stocktake_requests
+       SET status = 'incoming', decided_by = $2, decided_at = clock_timestamp()
+       WHERE id = $1`,
+      [requestId, actor.userId],
+    );
+    await recordEvent(client, actor, {
+      action: "approve-request",
+      entityType: "request",
+      entityId: requestId,
+      detail: changeDetail({ status: "pending" }, { status: "incoming" }),
+    });
+    return readRequestDetail(client, requestId);
+  });
+  await writeAudit(db, actor, "approve-request", `request #${requestId}`);
+  return outcome;
+}
+
+export async function rejectRequest(
+  db: PostgresDatabase,
+  requestId: number,
+  input: { reason: string },
+  actor: StocktakeActor,
+): Promise<RequestDetail> {
+  authorizeActor(actor, ["purchasing"]);
+  if (actor.userId === null) throw new StocktakeError("stocktake_unavailable");
+  const reason = input.reason;
+  if (reason.trim() === "") {
+    throw invalidInputError([{ path: ["reason"], message: "A reason is required." }]);
+  }
+  const outcome = await withStocktakeTransaction(db, async (client) => {
+    const request = await lockRequest(client, requestId);
+    await requirePending(client, request);
+    const itemIds = (await rows<{ item_id: number }>(
+      client,
+      "SELECT item_id FROM staycrew.stocktake_request_lines WHERE request_id = $1",
+      [requestId],
+    )).map((line) => line.item_id);
+    await setFollowUp(client, itemIds);
+    await client.query(
+      `UPDATE staycrew.stocktake_requests
+       SET status = 'rejected', decided_by = $2, decided_at = clock_timestamp(), reject_reason = $3
+       WHERE id = $1`,
+      [requestId, actor.userId, reason],
+    );
+    await recordEvent(client, actor, {
+      action: "reject-request",
+      entityType: "request",
+      entityId: requestId,
+      detail: changeDetail({ status: "pending" }, { status: "rejected" }, reason),
+    });
+    return readRequestDetail(client, requestId);
+  });
+  await writeAudit(db, actor, "reject-request", `request #${requestId}`);
+  return outcome;
 }
