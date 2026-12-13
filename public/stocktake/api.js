@@ -8,7 +8,13 @@
       this.name = "StocktakeApiError";
       this.status = status;
       this.code = (body && body.code) || "request_failed";
-      this.details = (body && body.details) || {};
+      // The server spreads typed details at the top level (contracts section 8);
+      // a nested `details` object is also accepted.
+      const rest = body ? { ...body } : {};
+      delete rest.error;
+      delete rest.code;
+      delete rest.details;
+      this.details = { ...rest, ...((body && body.details) || {}) };
     }
   }
 

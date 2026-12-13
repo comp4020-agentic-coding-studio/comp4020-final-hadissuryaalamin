@@ -1,9 +1,11 @@
-// S1 and S2 counting screens (task T22a). The server owns every calculation:
-// a save returns the line with its preview fields, and this page only renders
-// them. Drafts, retry and conflict handling arrive in T22b.
+// S1 and S2 counting screens (tasks T22a and T22b). The server owns every
+// calculation: a save returns the line with its preview fields, and this page
+// only renders them. Unsaved entries live in drafts.js until the server takes
+// them, so a reload or a lost connection never loses typing.
 
 (function () {
   const C = window.StocktakeComponents;
+  const D = window.StocktakeDrafts;
 
   function formatDate(iso) {
     const date = new Date(String(iso) + "T00:00:00Z");
@@ -85,9 +87,16 @@
       { name: line.name, count_unit: line.count_unit, category: line.category, image_id: line.image_id },
       { increase: increases.join(" · ") },
     );
+    const draft = options.draft || null;
+    const shelf = draft ? draft.shelf : line.shelf;
+    const storage = draft ? draft.storage : line.storage;
     const fromLast = line.from_last_count && !line.confirmed
       ? '<div class="st-from-last"><span class="pill st-status st-closed">From last count</span><span>Confirm or edit to count it</span></div>' +
         '<button type="button" class="ghost" data-action="confirm" data-item-id="' + line.item_id + '">Confirm count</button>'
+      : "";
+    const unsaved = draft
+      ? '<div class="st-unsaved" role="status"><p>Not saved. Your entry is kept on this device.</p>' +
+        '<button type="button" class="ghost" data-action="retry" data-item-id="' + line.item_id + '">Retry save</button></div>'
       : "";
     const parNote = line.no_par
       ? '<p class="st-note">No PAR. This item is counted but not ordered automatically.</p>'
@@ -100,7 +109,8 @@
       '<section class="card st-item-card" data-item-id="' + line.item_id + '">' +
       identity +
       fromLast +
-      '<div class="st-fields">' + stepper("shelf", "Shelf", line.shelf) + stepper("storage", "Storage", line.storage) + "</div>" +
+      unsaved +
+      '<div class="st-fields">' + stepper("shelf", "Shelf", shelf) + stepper("storage", "Storage", storage) + "</div>" +
       '<div class="card st-preview-card"><h2>Stock vs PAR</h2>' + C.quantityPreview(line) + parNote + "</div>" +
       next +
       "</section>"
@@ -212,8 +222,25 @@
     );
   }
 
+  function conflictHtml(conflict) {
+    if (!conflict) return "";
+    const local = conflict.local;
+    const server = conflict.server;
+    return (
+      '<section class="card st-conflict" role="alert">' +
+      "<h2>This item changed</h2>" +
+      "<p>Your entry was not saved. Someone else changed this item, or a delivery arrived.</p>" +
+      '<dl><div><dt>Your entry</dt><dd>Shelf ' + C.escape(local.shelf) + " · Storage " + C.escape(local.storage) + "</dd></div>" +
+      "<div><dt>Saved on the server</dt><dd>Shelf " + C.escape(server.shelf) + " · Storage " + C.escape(server.storage) + "</dd></div></dl>" +
+      '<div class="st-conflict-actions"><button type="button" class="primary" data-action="keep-mine" data-item-id="' + conflict.itemId + '">Keep my entry</button>' +
+      '<button type="button" class="ghost" data-action="use-server" data-item-id="' + conflict.itemId + '">Use server value</button></div>' +
+      "</section>"
+    );
+  }
+
   function countHtml(count, today, state) {
     const current = currentLineOf(count, state.currentItemId);
+    const unsaved = Object.keys(state.drafts || {}).length > 0;
     const categoryHtml = categories(count)
       .map((group) => {
         const pressed = state.filter.category === group.name;
@@ -225,14 +252,20 @@
       })
       .join("");
     const main = current
-      ? itemCardHtml(current, { highToOn: count.high_to_on, nextLine: nextLineOf(count, current) })
+      ? itemCardHtml(current, {
+          highToOn: count.high_to_on,
+          nextLine: nextLineOf(count, current),
+          draft: state.drafts && state.drafts[current.item_id],
+        })
       : C.empty("No items yet", "Add an item from All items.");
     return (
       '<div class="st-count-head">' +
       '<div><h1>Stock count</h1><p class="st-count-meta">' + C.escape(formatDate(count.count_date)) + (today.is_order_day ? " · Order day" : "") + "</p></div>" +
       '<div class="st-progress-wrap">' + progressHtml(count) + '<div id="st-save-status">' + C.saveStatus(state.saveState) + "</div>" +
-      '<button type="button" class="ghost" data-action="review">Review count</button></div>' +
+      (unsaved ? '<p class="st-note" role="status">Save or retry your entries before reviewing.</p>' : "") +
+      '<button type="button" class="ghost" data-action="review"' + (unsaved ? ' disabled aria-disabled="true"' : "") + ">Review count</button></div>" +
       "</div>" +
+      conflictHtml(state.conflict) +
       '<div class="st-toolbar"><button type="button" class="ghost" data-action="all-items">All items</button>' +
       '<button type="button" class="ghost" data-action="not-counted" aria-pressed="' + state.filter.notCounted + '">Not counted</button></div>' +
       '<div class="st-count-layout">' +
@@ -270,6 +303,15 @@
     const doc = options.document || document;
     const root = options.root || doc.getElementById("stocktake-count");
     const api = options.api || window.StocktakeApi;
+    const drafts = options.drafts || D || null;
+    const draftStorage = options.storage || (typeof window.localStorage === "undefined" ? null : window.localStorage);
+    const draftStore = drafts && draftStorage
+      ? {
+          read: () => drafts.read(draftStorage, state.count.id),
+          write: (itemId, draft) => drafts.write(draftStorage, state.count.id, itemId, draft),
+          remove: (itemId) => drafts.remove(draftStorage, state.count.id, itemId),
+        }
+      : null;
     const state = {
       today: null,
       count: null,
@@ -277,6 +319,8 @@
       filter: { category: null, query: "", notCounted: false },
       saveState: "saved",
       allOpen: false,
+      drafts: {},
+      conflict: null,
     };
     let last = Promise.resolve();
     const track = (promise) => {
@@ -300,6 +344,33 @@
       else state.count.lines[index] = line;
     }
 
+    function hasUnsaved() {
+      return Object.keys(state.drafts).length > 0;
+    }
+
+    function keepDraft(itemId, shelf, storage, revision) {
+      state.drafts[itemId] = { shelf, storage, revision };
+      if (draftStore) draftStore.write(itemId, state.drafts[itemId]);
+    }
+
+    function dropDraft(itemId) {
+      delete state.drafts[itemId];
+      if (draftStore) draftStore.remove(itemId);
+    }
+
+    function restoreDrafts() {
+      state.drafts = {};
+      state.conflict = null;
+      if (!draftStore || !state.count) return;
+      const stored = draftStore.read();
+      for (const key of Object.keys(stored)) {
+        const itemId = Number(key);
+        if (findLine(itemId)) state.drafts[itemId] = stored[key];
+        else draftStore.remove(itemId);
+      }
+      if (hasUnsaved()) state.saveState = "unsaved";
+    }
+
     function setSaveStatus(saveState, message) {
       const element = root.querySelector("#st-save-status");
       if (element) element.innerHTML = C.saveStatus(saveState, message);
@@ -319,6 +390,7 @@
         state.today = await api.request("/api/stocktake/today");
         state.count = state.today.open_count;
         state.currentItemId = state.count ? firstUncountedId(state.count) : null;
+        restoreDrafts();
         render();
       } catch (error) {
         root.innerHTML = '<section class="card">' + C.empty("Stocktake is unavailable", api.messageFor(error)) + "</section>";
@@ -331,6 +403,7 @@
         state.count = result;
         state.today.open_count = result;
         state.currentItemId = firstUncountedId(result);
+        restoreDrafts();
         render();
       } catch (error) {
         setSaveStatus("unsaved", api.messageFor(error));
@@ -341,23 +414,95 @@
       const line = findLine(itemId);
       if (!line || !state.count) return;
       setSaveStatus("saving");
+      const revision = line.revision;
       try {
         const response = await api.request("/api/stocktake/counts/" + state.count.id + "/lines/" + itemId, {
           method: "PUT",
-          body: { shelf, storage, revision: line.revision },
+          body: { shelf, storage, revision },
         });
         replaceLine(response.line);
+        dropDraft(itemId);
+        state.conflict = null;
         state.saveState = "saved";
         render({ focusField });
       } catch (error) {
+        keepDraft(itemId, shelf, storage, revision);
         state.saveState = "unsaved";
+        render({ focusField });
         setSaveStatus("unsaved", api.messageFor(error));
       }
     }
 
+    async function retry(itemId) {
+      const draft = state.drafts[itemId];
+      if (!draft || !state.count) return;
+      setSaveStatus("saving");
+      try {
+        const response = await api.request("/api/stocktake/counts/" + state.count.id + "/lines/" + itemId, {
+          method: "PUT",
+          body: { shelf: draft.shelf, storage: draft.storage, revision: draft.revision },
+        });
+        replaceLine(response.line);
+        dropDraft(itemId);
+        state.conflict = null;
+        state.saveState = "saved";
+        render();
+      } catch (error) {
+        if (error.code === "line_changed" && error.details && error.details.line) {
+          state.conflict = { itemId, local: draft, server: error.details.line };
+          state.saveState = "unsaved";
+          render();
+          return;
+        }
+        state.saveState = "unsaved";
+        render();
+        setSaveStatus("unsaved", api.messageFor(error));
+      }
+    }
+
+    async function retryAll() {
+      for (const itemId of Object.keys(state.drafts)) await retry(Number(itemId));
+    }
+
+    async function keepMine(itemId) {
+      const conflict = state.conflict;
+      if (!conflict || conflict.itemId !== itemId || !state.count) return;
+      setSaveStatus("saving");
+      try {
+        const response = await api.request("/api/stocktake/counts/" + state.count.id + "/lines/" + itemId, {
+          method: "PUT",
+          body: { shelf: conflict.local.shelf, storage: conflict.local.storage, revision: conflict.server.revision },
+        });
+        replaceLine(response.line);
+        dropDraft(itemId);
+        state.conflict = null;
+        state.saveState = "saved";
+        render();
+      } catch (error) {
+        state.saveState = "unsaved";
+        render();
+        setSaveStatus("unsaved", api.messageFor(error));
+      }
+    }
+
+    function useServer(itemId) {
+      const conflict = state.conflict;
+      if (!conflict || conflict.itemId !== itemId) return;
+      replaceLine(conflict.server);
+      dropDraft(itemId);
+      state.conflict = null;
+      state.saveState = "saved";
+      render();
+    }
+
     async function confirmLine(itemId) {
+      if (!findLine(itemId) || !state.count) return;
+      if (state.drafts[itemId]) {
+        await retry(itemId);
+        if (state.drafts[itemId]) return;
+      }
       const line = findLine(itemId);
-      if (!line || !state.count) return;
+      if (!line) return;
       setSaveStatus("saving");
       try {
         const response = await api.request("/api/stocktake/counts/" + state.count.id + "/lines/" + itemId + "/confirm", {
@@ -474,6 +619,9 @@
       else if (action === "previous") previous();
       else if (action === "next") next();
       else if (action === "confirm") track(confirmLine(Number(target.dataset.itemId)));
+      else if (action === "retry") track(retry(Number(target.dataset.itemId)));
+      else if (action === "keep-mine") track(keepMine(Number(target.dataset.itemId)));
+      else if (action === "use-server") useServer(Number(target.dataset.itemId));
       else if (action === "confirm-next") track(confirmAndNext());
       else if (action === "review" && typeof options.onReview === "function") options.onReview(state);
     }
@@ -495,6 +643,11 @@
       if (list) list.innerHTML = allItemsListHtml(state.count, state.filter, state.currentItemId);
     }
 
+    const onOnline = () => {
+      if (hasUnsaved()) track(retryAll());
+    };
+    window.addEventListener("online", onOnline);
+
     root.addEventListener("click", onClick);
     root.addEventListener("change", onChange);
     root.addEventListener("input", onInput);
@@ -511,6 +664,11 @@
       selectItem,
       setFilter,
       render,
+      retry,
+      retryAll,
+      keepMine,
+      useServer,
+      hasUnsaved,
       settled,
     };
   }
