@@ -252,6 +252,16 @@ describe("S10 finished request", () => {
     expect(html).toContain("PO-0007");
   });
 
+  it("labels High TO and weekend cover on each line", () => {
+    const h = harness();
+    const html = h.view.detailHtml(
+      detail({ lines: [line({ high_to_pct: 15, cover_pct: 10 })] }),
+      { role: "admin" },
+    );
+    expect(html).toContain("High TO +15%");
+    expect(html).toContain("Weekend cover +10%");
+  });
+
   it("shows adjustment reasons and evidence", () => {
     const h = harness();
     const html = h.view.detailHtml(detail(), { role: "purchasing" });

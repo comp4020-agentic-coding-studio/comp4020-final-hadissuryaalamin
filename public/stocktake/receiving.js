@@ -74,11 +74,13 @@
   }
 
   function lineHtml(line, state) {
+    // FR-43: every order screen shows the item photo or its placeholder.
+    const identity = C.itemIdentity(line);
     if (line.finished) {
       return (
         '<article class="st-receive-line st-finished" data-line-id="' + C.escape(line.id) + '">' +
-        '<div class="st-receive-main"><strong>' + C.escape(line.name) + "</strong>" +
-        "<small>" + C.escape(line.count_unit) + " · Expected " + C.escape(line.expected) + "</small></div>" +
+        '<div class="st-receive-main">' + identity +
+        "<small>Expected " + C.escape(line.expected) + "</small></div>" +
         '<span class="pill st-status st-received">Finished</span>' +
         "</article>"
       );
@@ -87,8 +89,8 @@
     const short = shortFor(line, value);
     return (
       '<article class="st-receive-line" data-line-id="' + C.escape(line.id) + '">' +
-      '<div class="st-receive-main"><strong>' + C.escape(line.name) + "</strong>" +
-      "<small>" + C.escape(line.count_unit) + " · Expected " + C.escape(line.expected) + "</small>" +
+      '<div class="st-receive-main">' + identity +
+      "<small>Expected " + C.escape(line.expected) + "</small>" +
       '<span class="pill st-short" data-short-for="' + C.escape(line.id) + '"' + (short > 0 ? "" : " hidden") + ">" +
       (short > 0 ? "Short " + C.escape(short) : "") +
       "</span></div>" +

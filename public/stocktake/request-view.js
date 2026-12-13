@@ -28,6 +28,14 @@
     return "<div><dt>" + label + "</dt><dd>" + C.escape(shown) + "</dd></div>";
   }
 
+  // FR-11 and FR-35: name each increase so the applied percentage is readable.
+  function increaseLabel(line) {
+    const parts = [];
+    if ((line.high_to_pct || 0) > 0) parts.push("High TO +" + line.high_to_pct + "%");
+    if ((line.cover_pct || 0) > 0) parts.push("Weekend cover +" + line.cover_pct + "%");
+    return parts.join(" · ");
+  }
+
   function adjustmentHtml(adjustment) {
     const evidence = adjustment.image_id
       ? '<a class="st-evidence" href="/api/stocktake/images/' + encodeURIComponent(adjustment.image_id) + '" target="_blank" rel="noopener">Evidence photo</a>'
@@ -51,7 +59,7 @@
       : "";
     return (
       '<article class="st-request-line">' +
-      C.itemIdentity(line) +
+      C.itemIdentity(line, { increase: increaseLabel(line) }) +
       '<dl class="kv st-quantities">' +
       quantity("Requested", line.requested) +
       quantity("Confirmed", line.confirmed) +
@@ -104,5 +112,5 @@
     );
   }
 
-  window.StocktakeRequestView = { detailHtml, lineHtml, timelineHtml, formatDate, money };
+  window.StocktakeRequestView = { detailHtml, lineHtml, timelineHtml, formatDate, money, increaseLabel };
 })();

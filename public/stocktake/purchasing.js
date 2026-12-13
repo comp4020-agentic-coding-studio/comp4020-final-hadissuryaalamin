@@ -28,10 +28,20 @@
     return (line.shelf || 0) + (line.storage || 0);
   }
 
+  // FR-11 and FR-35: name each increase so the applied percentage is readable.
+  function increaseLabel(line) {
+    const parts = [];
+    if ((line.high_to_pct || 0) > 0) parts.push("High TO +" + line.high_to_pct + "%");
+    if ((line.cover_pct || 0) > 0) parts.push("Weekend cover +" + line.cover_pct + "%");
+    return parts.join(" · ");
+  }
+
   function parBreakdown(line) {
     if (line.par === null || line.par === undefined) return "No PAR";
-    const pct = (line.high_to_pct || 0) + (line.cover_pct || 0);
-    return "PAR " + line.par + (pct ? " +" + pct + "%" : "") + " = " + line.effective_par;
+    const parts = [];
+    if ((line.high_to_pct || 0) > 0) parts.push("High TO " + line.high_to_pct + "%");
+    if ((line.cover_pct || 0) > 0) parts.push("Weekend cover " + line.cover_pct + "%");
+    return "PAR " + line.par + (parts.length ? " + " + parts.join(" + ") : "") + " = " + line.effective_par;
   }
 
   function usesPurchasingView(detail, role) {
@@ -92,7 +102,7 @@
           : '<button type="button" class="ghost" data-action="open-drop" data-line-id="' + C.escape(line.id) + '">Drop</button>';
     return (
       '<article class="st-request-line st-purchasing-line" data-line-id="' + C.escape(line.id) + '">' +
-      '<div class="st-line-head">' + C.itemIdentity(line) + dropControl + "</div>" +
+      '<div class="st-line-head">' + C.itemIdentity(line, { increase: increaseLabel(line) }) + dropControl + "</div>" +
       '<dl class="kv st-quantities">' +
       "<div><dt>Stock</dt><dd>" + C.escape(stockOf(line)) + "</dd>" +
       "<small>Shelf " + C.escape(line.shelf || 0) + " + storage " + C.escape(line.storage || 0) + "</small></div>" +
@@ -171,7 +181,7 @@
         : '<button type="button" class="ghost" data-action="open-adjust" data-line-id="' + C.escape(line.id) + '">Adjust quantity</button>';
     return (
       '<article class="st-request-line st-purchasing-line" data-line-id="' + C.escape(line.id) + '">' +
-      '<div class="st-line-head">' + C.itemIdentity(line) +
+      '<div class="st-line-head">' + C.itemIdentity(line, { increase: increaseLabel(line) }) +
       (line.finished ? '<span class="pill st-status st-received">Finished</span>' : "") +
       "</div>" +
       '<dl class="kv st-quantities">' +
@@ -727,6 +737,7 @@
     pendingLineHtml,
     incomingLineHtml,
     parBreakdown,
+    increaseLabel,
     stockOf,
     create,
     mount,

@@ -163,8 +163,29 @@ describe("S7 pending request", () => {
     expect(html).toContain("Shelf 8 + storage 31");
     expect(html).toContain("Incoming");
     expect(html).toContain("Order");
-    expect(html).toContain("PAR 50 +15% = 58");
+    expect(html).toContain("PAR 50 + High TO 15% = 58");
     expect(html).toContain("$60.00 per box");
+  });
+
+  it("labels High TO and weekend cover with the applied percentage", () => {
+    const h = harness();
+    const html = h.purchasing.detailHtml(
+      detail({ lines: [line({ high_to_pct: 15, cover_pct: 10, effective_par: 63 })] }),
+      { role: "purchasing" },
+    );
+    expect(html).toContain("High TO +15%");
+    expect(html).toContain("Weekend cover +10%");
+    expect(html).toContain("PAR 50 + High TO 15% + Weekend cover 10% = 63");
+  });
+
+  it("shows only the weekend cover label when High TO is off", () => {
+    const h = harness();
+    const html = h.purchasing.detailHtml(
+      detail({ lines: [line({ high_to_pct: 0, cover_pct: 10, effective_par: 55 })] }),
+      { role: "purchasing" },
+    );
+    expect(html).toContain("Weekend cover +10%");
+    expect(html).not.toContain("High TO +");
   });
 
   it("marks an item without a price", () => {

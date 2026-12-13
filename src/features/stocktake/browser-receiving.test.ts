@@ -145,6 +145,21 @@ describe("S9 receive delivery", () => {
     expect(html.match(/data-received=/g)).toHaveLength(3);
   });
 
+  it("shows the item photo or placeholder on each line", () => {
+    const h = harness();
+    const html = h.receiving.detailHtml(
+      detail({
+        lines: [
+          line({ image_id: 7 }),
+          line({ id: 22, item_id: 2, name: "Tissue", image_id: null }),
+        ],
+      }),
+      { role: "storekeeper" },
+    );
+    expect(html).toContain('src="/api/stocktake/images/7"');
+    expect(html).toContain('aria-label="No photo"');
+  });
+
   it("shows a finished line without an input", () => {
     const h = harness();
     const html = h.receiving.detailHtml(

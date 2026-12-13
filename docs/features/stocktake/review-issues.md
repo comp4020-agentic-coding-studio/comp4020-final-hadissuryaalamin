@@ -124,14 +124,14 @@ Issue IDs run R-001, R-002 and so on. Use this layout for each one:
 - Review:
 
 ### R-008: Order screens omit Weekend cover and per-item High TO labels, and S9 omits item photos/placeholders
-- Status: open
+- Status: fixed
 - Severity: medium
 - Task: T24, T25, T26
 - Requirement: FR-11, FR-35, FR-43, AC-17, AC-29, SA-15
 - Where: public/stocktake/purchasing.js:31-35,95,249,278, public/stocktake/request-view.js:44-66, public/stocktake/receiving.js:76-101
 - Problem: `FR-11` and `FR-35` require order screens to show when High TO and weekend cover apply along with each item's applied percentage (`SA-15`). `purchasing.js` combines `high_to_pct + cover_pct` into an unlabeled `+N%`, omits any Weekend cover notice/label when `cover_pct > 0`, and passes no `{ increase }` to `C.itemIdentity`; `request-view.js` shows neither High TO nor Weekend cover. In addition, `FR-43` and `plan.md` §5 (`line 239`) require item photos/placeholders on all order screens, but S9 (`receiving.js:79-94`) renders plain item names without `C.itemIdentity(line)`.
 - Verify: Display explicit `"High TO +X%"` and `"Weekend cover +Y%"` labels/notices on S7 (`purchasing.js`) and S10 (`request-view.js`), and render `C.itemIdentity(line)` on S9 (`receiving.js`). Update `browser-purchasing.test.ts`, `browser-orders.test.ts`, and `browser-receiving.test.ts`. Run V1, V2, V6.
-- Fix:
+- Fix: Added `increaseLabel(line)` to `purchasing.js` and `request-view.js`, which returns `"High TO +X%"`, `"Weekend cover +Y%"` or both, and passed it as `{ increase }` to `C.itemIdentity` on S7, S8 and S10. Rewrote `parBreakdown` so the PAR line names each increase (`PAR 50 + High TO 15% + Weekend cover 10% = 63`) instead of an unlabeled `+N%`. S9 (`receiving.js`) now renders `C.itemIdentity(line)` for both open and finished lines, so the item photo or "No photo" placeholder appears. Added tests in `browser-purchasing.test.ts` (both labels, weekend-only when High TO is off, labeled PAR breakdown), `browser-orders.test.ts` (S10 labels) and `browser-receiving.test.ts` (photo and placeholder). Checked with `pnpm typecheck`, `pnpm test:unit` (847 passed) and `pnpm test:stocktake-ui` (19 passed).
 - Commit:
 - Review:
 
