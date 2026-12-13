@@ -121,6 +121,7 @@
       "</div>" +
       C.switchControl({
         id: "st-item-active",
+        name: "active",
         label: "Active. Inactive items are left out of new counts.",
         checked: v.active !== false,
       }) +

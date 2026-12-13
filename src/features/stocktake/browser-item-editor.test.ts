@@ -197,14 +197,26 @@ describe("S14 item editor", () => {
 
   it("reads blanks as null and numbers as numbers", () => {
     const h = harness();
-    const dom = new JSDOM(
-      '<form><input name="name" value="Toilet Paper"><select name="category_id"><option value="1" selected>1</option></select>' +
-        '<input name="count_unit" value="box"><input name="par" value=""><select name="supplier_id"><option value="" selected></option></select>' +
-        '<input name="purchase_price" value=""><input name="supplier_reference" value=""><textarea name="notes"></textarea>' +
-        '<select name="count_frequency"><option value="weekly" selected>Weekly</option></select>' +
-        '<input name="high_to_pct" value="15"><input type="checkbox" name="active" checked></form>',
+    const root = h.dom.window.document.createElement("div");
+    root.innerHTML = h.editor.formHtml(
+      {
+        name: "Toilet Paper",
+        category_id: 1,
+        count_unit: "box",
+        par: null,
+        supplier_id: null,
+        purchase_price: null,
+        supplier_reference: null,
+        notes: null,
+        count_frequency: "weekly",
+        high_to_pct: 15,
+        active: true,
+      },
+      {},
+      "",
+      { categories: catalogue().categories, suppliers: catalogue().suppliers, highToOn: true },
     );
-    const input = h.editor.readForm(dom.window.document.querySelector("form"));
+    const input = h.editor.readForm(root);
     expect(input.par).toBeNull();
     expect(input.supplier_id).toBeNull();
     expect(input.purchase_price).toBeNull();
@@ -213,6 +225,18 @@ describe("S14 item editor", () => {
     expect(input.category_id).toBe(1);
     expect(input.high_to_pct).toBe(15);
     expect(input.active).toBe(true);
+  });
+
+  it("reads the Active switch from the rendered form", () => {
+    const h = harness();
+    const options = { categories: catalogue().categories, suppliers: catalogue().suppliers, highToOn: true };
+    const read = (active: boolean) => {
+      const root = h.dom.window.document.createElement("div");
+      root.innerHTML = h.editor.formHtml(item({ active }), {}, "", options);
+      return h.editor.readForm(root);
+    };
+    expect(read(true).active).toBe(true);
+    expect(read(false).active).toBe(false);
   });
 
   it("refuses a fractional PAR with a field error", () => {

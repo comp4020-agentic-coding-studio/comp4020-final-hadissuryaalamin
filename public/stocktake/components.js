@@ -91,9 +91,10 @@
   }
 
   function switchControl(options) {
+    const name = options.name ? ' name="' + escape(options.name) + '"' : "";
     return (
       '<label class="st-switch">' +
-      '<input type="checkbox" role="switch" id="' + escape(options.id) + '"' + (options.checked ? " checked" : "") + ">" +
+      '<input type="checkbox" role="switch" id="' + escape(options.id) + '"' + name + (options.checked ? " checked" : "") + ">" +
       "<span>" + escape(options.label) + "</span>" +
       "</label>"
     );
