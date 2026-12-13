@@ -16,9 +16,9 @@ interface Harness {
 
 let open: Harness | null = null;
 
-function harness(): Harness {
+function harness(bodyRole = ""): Harness {
   const dom = new JSDOM(
-    '<!doctype html><html><body><button id="trigger" type="button">Open</button></body></html>',
+    `<!doctype html><html><body data-role="${bodyRole}"><button id="trigger" type="button">Open</button></body></html>`,
     { url: "http://localhost/stocktake-count.html", runScripts: "outside-only" },
   );
   for (const source of SOURCES) dom.window.eval(source);
@@ -299,6 +299,27 @@ describe("image conversion", () => {
     expect(images.maxEdgeFor("evidence")).toBe(1600);
     expect(images.maxEdgeFor("item")).toBe(640);
     expect(images.maxEdgeFor("unknown")).toBe(1600);
+  });
+});
+
+describe("shared shell", () => {
+  it("signs out once from the shared chrome", () => {
+    const { dom } = harness();
+    const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
+    (dom.window as any).fetch = fetchMock;
+
+    (dom.window.document.getElementById("logout") as HTMLButtonElement).click();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith("/logout", { method: "POST" });
+  });
+
+  it("links Admin into Stocktake", () => {
+    const { dom } = harness("admin");
+    const hrefs = Array.from(dom.window.document.querySelectorAll("#shell-nav a")).map((link) =>
+      link.getAttribute("href"),
+    );
+    expect(hrefs).toContain("/stocktake-catalogue.html");
   });
 });
 

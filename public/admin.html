@@ -389,11 +389,6 @@
         }
       });
 
-      document.getElementById("logout").addEventListener("click", async () => {
-        await fetch("/logout", { method: "POST" });
-        location.href = "/";
-      });
-
       // Live updates (public/realtime.js): standings, roster and the summary
       // all come out of refreshAll(), so any of these events just re-runs it.
 

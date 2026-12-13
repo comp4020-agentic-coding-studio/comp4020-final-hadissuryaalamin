@@ -47,6 +47,7 @@
       ["properties", "/properties.html", "Properties", "building"],
       ["reviews", "/reviews.html", "Reviews", "star"],
       ["home", "/home.html", "Assistant", "chat"],
+      ["stocktake", "/stocktake-catalogue.html", "Stocktake", "check"],
     ],
     // Admin inside the Stocktake area keeps a clear route back to the
     // existing administration.
@@ -157,6 +158,12 @@
   main.append(topbar, content);
   app.append(sidebar, main);
   document.body.prepend(app, mobileNav);
+
+  // Sign out is shared chrome, so every page gets it from here.
+  document.getElementById("logout").addEventListener("click", async () => {
+    await fetch("/logout", { method: "POST" });
+    location.href = "/";
+  });
 
   // Hide the protected chrome until the page confirms the session, so no
   // Admin control is ever painted for another role while /api/session is in

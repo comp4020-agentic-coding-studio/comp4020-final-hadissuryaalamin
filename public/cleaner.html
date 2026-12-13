@@ -309,11 +309,6 @@
       });
       searchInput.addEventListener("input", renderProperties);
 
-      document.getElementById("logout").addEventListener("click", async () => {
-        await fetch("/logout", { method: "POST" });
-        location.href = "/";
-      });
-
       // Live updates (public/realtime.js): any claim, release or rank change
       // re-runs the same refreshAll() the page loads with.
 

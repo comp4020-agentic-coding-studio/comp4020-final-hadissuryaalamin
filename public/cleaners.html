@@ -285,11 +285,6 @@
         renderCleaners(cleaners, properties, slackRows);
       }
 
-      document.getElementById("logout").addEventListener("click", async () => {
-        await fetch("/logout", { method: "POST" });
-        location.href = "/";
-      });
-
       // Live updates (public/realtime.js): a rank change or a claim anywhere
       // re-runs the same refreshAll() the page loads with.
 

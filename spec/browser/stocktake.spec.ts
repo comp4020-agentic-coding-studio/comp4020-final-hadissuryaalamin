@@ -823,6 +823,25 @@ test("checks role navigation and denied pages at both widths", async ({ page }) 
   }
 });
 
+test("signs out from a Stocktake page and links Admin into Stocktake", async ({ page }) => {
+  for (const viewport of [PHONE, DESKTOP]) {
+    await page.setViewportSize(viewport);
+    await page.context().clearCookies();
+    await signIn(page, "admin");
+
+    await page.goto("/admin.html");
+    // The sidebar is hidden on the phone, so click whichever nav is visible.
+    await page.locator('a[href="/stocktake-catalogue.html"]:visible').first().click();
+    await page.waitForURL((url) => url.pathname === "/stocktake-catalogue.html");
+    await expect(page.locator('#shell-nav a[href="/admin.html"]')).toHaveCount(1);
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.waitForURL((url) => url.pathname === "/");
+    const status = await page.evaluate(async () => (await fetch("/api/session")).status);
+    expect(status).toBe(401);
+  }
+});
+
 test("checks keyboard order, sticky controls and 200% zoom", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await signIn(page, "storekeeper");

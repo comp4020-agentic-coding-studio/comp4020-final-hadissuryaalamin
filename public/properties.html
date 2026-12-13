@@ -222,11 +222,6 @@
         renderProperties(properties);
       }
 
-      document.getElementById("logout").addEventListener("click", async () => {
-        await fetch("/logout", { method: "POST" });
-        location.href = "/";
-      });
-
       // Live updates (public/realtime.js): a claim/release elsewhere never
       // removes a row here, it just changes who holds it.
 
