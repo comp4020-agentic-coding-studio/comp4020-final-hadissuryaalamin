@@ -39,6 +39,7 @@
   }
 
   function supplierRowHtml(supplier) {
+    const cover = coverLabel(supplier);
     return (
       '<button type="button" class="st-supplier-row' + (supplier.active ? "" : " st-inactive") +
       '" data-action="edit-supplier" data-supplier-id="' + C.escape(supplier.id) + '">' +
@@ -47,7 +48,7 @@
       '<span class="st-supplier-cell" data-label="Order days"><small>Order days</small>' +
       "<strong>" + C.escape(orderDaysLabel(supplier.order_days)) + "</strong></span>" +
       '<span class="st-supplier-cell" data-label="Weekend cover"><small>Weekend cover</small>' +
-      '<strong class="st-cover">' + C.escape(coverLabel(supplier)) + "</strong></span>" +
+      '<strong class="' + (cover === "None" ? "" : "st-cover") + '">' + C.escape(cover) + "</strong></span>" +
       '<span class="st-supplier-status">' + statusBadge(supplier.active) + "</span>" +
       "</button>"
     );

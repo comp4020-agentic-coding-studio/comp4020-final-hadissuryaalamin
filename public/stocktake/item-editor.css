@@ -5,6 +5,12 @@
 .st-link:hover strong { text-decoration: underline; }
 .st-link:focus-visible { outline: 2px solid var(--green-800); outline-offset: 2px; border-radius: 0.3rem; }
 
+/* Mockup: green toggle switch, not an accent-color checkbox. */
+.st-switch input { appearance: none; -webkit-appearance: none; flex: none; width: 2.75rem; height: 1.5rem; border-radius: 999px; background: var(--border-strong); position: relative; cursor: pointer; transition: background-color 120ms ease-out; }
+.st-switch input::after { content: ""; position: absolute; top: 0.15rem; left: 0.15rem; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(11, 28, 48, 0.35); transition: transform 120ms ease-out; }
+.st-switch input:checked { background: var(--green-800); }
+.st-switch input:checked::after { transform: translateX(1.25rem); }
+
 .st-high-to { display: grid; gap: 0.9rem; }
 .st-high-to-card { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .st-high-to-copy { display: grid; gap: 0.25rem; min-width: 0; }
@@ -38,6 +44,6 @@
 }
 
 @media (max-width: 720px) {
-  .st-high-to-card { align-items: flex-start; }
+  .st-high-to-card { align-items: center; flex-wrap: nowrap; }
   .st-high-to-table input { width: 100%; }
 }

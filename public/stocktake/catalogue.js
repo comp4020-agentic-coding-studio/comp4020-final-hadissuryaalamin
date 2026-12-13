@@ -169,8 +169,8 @@
       C.escape(options.query || "") + '"></label>' +
       '<label class="st-select"><span class="st-search-label">Category</span>' +
       '<select id="st-category-filter">' + categoryOptions + "</select></label>" +
-      "</div>" +
       missingFiltersHtml(catalogue, options.missing) +
+      "</div>" +
       '<div id="st-catalogue-results">' + resultsHtml(catalogue, options) + "</div>" +
       categoryPanelHtml(catalogue, options)
     );
