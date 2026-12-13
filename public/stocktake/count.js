@@ -616,6 +616,11 @@
       } catch (error) {
         keepDraft(itemId, shelf, storage, revision);
         state.saveState = "unsaved";
+        if (error.code === "line_changed" && error.details && error.details.line) {
+          state.conflict = { itemId, local: { shelf, storage, revision }, server: error.details.line };
+          render({ focusField });
+          return;
+        }
         render({ focusField });
         setSaveStatus("unsaved", api.messageFor(error));
       }
@@ -702,6 +707,15 @@
         render();
       } catch (error) {
         state.saveState = "unsaved";
+        if (error.code === "line_changed" && error.details && error.details.line) {
+          state.conflict = {
+            itemId,
+            local: { shelf: line.shelf, storage: line.storage, revision: line.revision },
+            server: error.details.line,
+          };
+          render();
+          return;
+        }
         setSaveStatus("unsaved", api.messageFor(error));
       }
     }

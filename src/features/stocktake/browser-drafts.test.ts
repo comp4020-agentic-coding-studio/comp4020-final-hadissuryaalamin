@@ -334,6 +334,53 @@ describe("conflicts", () => {
     expect(h.drafts.read(h.storage, 7)).toEqual({});
     expect(h.root.textContent).not.toContain("This item changed");
   });
+
+  it("shows the conflict panel on the first save when the line changed", async () => {
+    const h = harness();
+    const controller = mount(h);
+    h.fetchMock.mockImplementation(async (url: string, init: any = {}) => {
+      if (url === "/api/stocktake/today") return jsonResponse(200, today({ open_count: count() }));
+      if (init.method === "PUT") {
+        return jsonResponse(409, {
+          error: "Line changed",
+          code: "line_changed",
+          line: line({ shelf: 9, storage: 10, revision: 13 }),
+        });
+      }
+      throw new Error("unexpected " + url);
+    });
+    await controller.load();
+    await controller.saveLine(1, 3, 4);
+
+    expect(h.root.textContent).toContain("This item changed");
+    expect(h.root.textContent).toContain("Shelf 3");
+    expect(h.root.textContent).toContain("Shelf 9");
+    expect(controller.hasUnsaved()).toBe(true);
+    expect(h.drafts.read(h.storage, 7)).toEqual({ 1: { shelf: 3, storage: 4, revision: 11 } });
+  });
+
+  it("shows the conflict panel when a confirm is refused", async () => {
+    const h = harness();
+    const controller = mount(h);
+    h.fetchMock.mockImplementation(async (url: string) => {
+      if (url === "/api/stocktake/today") return jsonResponse(200, today({ open_count: count() }));
+      if (url.endsWith("/confirm")) {
+        return jsonResponse(409, {
+          error: "Line changed",
+          code: "line_changed",
+          line: line({ shelf: 9, storage: 10, revision: 13 }),
+        });
+      }
+      throw new Error("unexpected " + url);
+    });
+    await controller.load();
+    await controller.confirmLine(1);
+
+    expect(h.root.textContent).toContain("This item changed");
+    expect(h.root.textContent).toContain("Shelf 5");
+    expect(h.root.textContent).toContain("Shelf 9");
+    expect(h.root.textContent).toContain("Not saved");
+  });
 });
 
 describe("submission guard", () => {
