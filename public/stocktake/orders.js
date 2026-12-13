@@ -116,11 +116,25 @@
             },
           })
         : null;
+    const receiving =
+      window.StocktakeReceiving && window.StocktakeReceiving.mount
+        ? window.StocktakeReceiving.mount({
+            root,
+            document: doc,
+            window: win,
+            role,
+            onChanged: (detail) => {
+              state.detail = detail;
+            },
+          })
+        : null;
 
     function render() {
       if (state.detail) {
         if (purchasing && window.StocktakePurchasing.usesPurchasingView(state.detail, state.role)) {
           purchasing.render(state.detail);
+        } else if (receiving && window.StocktakeReceiving.usesReceivingView(state.detail, state.role)) {
+          receiving.render(state.detail);
         } else {
           root.innerHTML = window.StocktakeRequestView.detailHtml(state.detail, { role: state.role });
         }
@@ -220,6 +234,7 @@
       destroy() {
         poller.destroy();
         if (purchasing && purchasing.destroy) purchasing.destroy();
+        if (receiving && receiving.destroy) receiving.destroy();
         if (searchTimer !== null) win.clearTimeout(searchTimer);
       },
     };
