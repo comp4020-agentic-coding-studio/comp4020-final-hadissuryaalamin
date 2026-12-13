@@ -1,7 +1,8 @@
-// S1 and S2 counting screens (tasks T22a and T22b). The server owns every
+// S1 to S5 counting screens (tasks T22a, T22b and T23). The server owns every
 // calculation: a save returns the line with its preview fields, and this page
 // only renders them. Unsaved entries live in drafts.js until the server takes
-// them, so a reload or a lost connection never loses typing.
+// them, so a reload or a lost connection never loses typing. Photos, review and
+// the saved result live in count-photos.js, count-review.js and count-result.js.
 
 (function () {
   const C = window.StocktakeComponents;
@@ -299,12 +300,16 @@
     return Number.isSafeInteger(value) && value >= 0 ? value : null;
   }
 
+  const PENDING_SUBMIT_KEY = "staycrew.stocktake.pending-submit";
+
   function mount(options = {}) {
     const doc = options.document || document;
     const root = options.root || doc.getElementById("stocktake-count");
     const api = options.api || window.StocktakeApi;
+    const images = options.images || window.StocktakeImages;
     const drafts = options.drafts || D || null;
     const draftStorage = options.storage || (typeof window.localStorage === "undefined" ? null : window.localStorage);
+    const session = options.sessionStorage || (typeof window.sessionStorage === "undefined" ? null : window.sessionStorage);
     const draftStore = drafts && draftStorage
       ? {
           read: () => drafts.read(draftStorage, state.count.id),
@@ -321,6 +326,14 @@
       allOpen: false,
       drafts: {},
       conflict: null,
+      view: "count",
+      result: null,
+      uploads: {},
+      photoFiles: {},
+      photoArea: null,
+      missing: null,
+      submitting: false,
+      error: null,
     };
     let last = Promise.resolve();
     const track = (promise) => {
@@ -378,18 +391,67 @@
 
     function render(renderOptions = {}) {
       if (!state.today) return;
-      root.innerHTML = state.count ? countHtml(state.count, state.today, state) : summaryHtml(state.today);
+      if (state.view === "result" && state.result) {
+        root.innerHTML = window.StocktakeCountResult.resultHtml(state.result, state.count, state.today);
+      } else if (state.view === "photos" && state.count) {
+        root.innerHTML = window.StocktakeCountPhotos.photosHtml(state.count, { uploads: state.uploads });
+      } else if (state.view === "review" && state.count) {
+        root.innerHTML = window.StocktakeCountReview.reviewHtml(state.count, state.today, {
+          missing: state.missing,
+          saving: state.submitting,
+          error: state.error,
+        });
+      } else {
+        root.innerHTML = state.count ? countHtml(state.count, state.today, state) : summaryHtml(state.today);
+      }
       if (renderOptions.focusField) {
         const input = root.querySelector('input[data-field="' + renderOptions.focusField + '"]');
         if (input) input.focus();
       }
     }
 
+    function readPendingSubmit() {
+      try {
+        return session ? session.getItem(PENDING_SUBMIT_KEY) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function writePendingSubmit(countId) {
+      try {
+        if (session) session.setItem(PENDING_SUBMIT_KEY, String(countId));
+      } catch {
+        // A blocked storage must not stop submission.
+      }
+    }
+
+    function clearPendingSubmit() {
+      try {
+        if (session) session.removeItem(PENDING_SUBMIT_KEY);
+      } catch {
+        // Nothing to clear.
+      }
+    }
+
     async function load() {
       try {
         state.today = await api.request("/api/stocktake/today");
+        const pending = readPendingSubmit();
+        if (pending) {
+          try {
+            state.result = await api.request("/api/stocktake/counts/" + pending + "/submit", { method: "POST" });
+            state.view = "result";
+            clearPendingSubmit();
+            render();
+            return;
+          } catch {
+            clearPendingSubmit();
+          }
+        }
         state.count = state.today.open_count;
         state.currentItemId = state.count ? firstUncountedId(state.count) : null;
+        state.view = "count";
         restoreDrafts();
         render();
       } catch (error) {
@@ -403,11 +465,137 @@
         state.count = result;
         state.today.open_count = result;
         state.currentItemId = firstUncountedId(result);
+        state.view = "count";
+        state.result = null;
         restoreDrafts();
         render();
       } catch (error) {
         setSaveStatus("unsaved", api.messageFor(error));
       }
+    }
+
+    function openReview() {
+      if (!state.count) return;
+      state.missing = null;
+      state.error = null;
+      const toReview = state.view === "photos" || state.count.kind === "correction" || state.returnToReview;
+      state.returnToReview = false;
+      state.view = toReview ? "review" : "photos";
+      render();
+    }
+
+    function editItem(itemId) {
+      state.currentItemId = itemId;
+      state.view = "count";
+      state.returnToReview = true;
+      render();
+    }
+
+    async function uploadPhoto(area, file) {
+      if (!state.count || !file) return;
+      const previous = window.StocktakeCountPhotos.photoFor(state.count, area);
+      state.uploads[area] = "uploading";
+      state.photoFiles[area] = file;
+      render();
+      try {
+        const response = await window.StocktakeCountPhotos.upload(api, images, state.count.id, area, file);
+        state.count.photos = response.photos;
+        delete state.uploads[area];
+        delete state.photoFiles[area];
+        if (previous && previous.image_id !== null) {
+          try {
+            const removed = await window.StocktakeCountPhotos.remove(api, state.count.id, previous.image_id);
+            state.count.photos = removed.photos;
+          } catch {
+            // The new photo is already attached; the old one is cleaned up later.
+          }
+        }
+        render();
+      } catch (error) {
+        state.uploads[area] = "failed";
+        render();
+      }
+    }
+
+    function retryPhoto(area) {
+      const file = state.photoFiles[area];
+      if (file) return uploadPhoto(area, file);
+      return Promise.resolve();
+    }
+
+    async function removePhoto(area) {
+      if (!state.count) return;
+      const photo = window.StocktakeCountPhotos.photoFor(state.count, area);
+      if (!photo || photo.image_id === null) return;
+      try {
+        const response = await window.StocktakeCountPhotos.remove(api, state.count.id, photo.image_id);
+        state.count.photos = response.photos;
+        render();
+      } catch (error) {
+        state.error = api.messageFor(error);
+        render();
+      }
+    }
+
+    async function submit() {
+      if (!state.count || state.submitting || state.result) return;
+      state.submitting = true;
+      state.error = null;
+      writePendingSubmit(state.count.id);
+      render();
+      try {
+        state.result = await api.request("/api/stocktake/counts/" + state.count.id + "/submit", { method: "POST" });
+        state.submitting = false;
+        state.view = "result";
+        clearPendingSubmit();
+        render();
+      } catch (error) {
+        state.submitting = false;
+        state.view = "review";
+        if (error.code === "count_incomplete") {
+          state.missing = {
+            missingItems: (error.details && error.details.missing_items) || [],
+            missingAreas: (error.details && error.details.missing_areas) || [],
+            ready: false,
+            correction: state.count.kind === "correction",
+          };
+        }
+        state.error = api.messageFor(error);
+        render();
+      }
+    }
+
+    async function doDiscard() {
+      if (!state.count) return;
+      try {
+        await api.request("/api/stocktake/counts/" + state.count.id + "/discard", { method: "POST" });
+        state.result = null;
+        state.view = "count";
+        await load();
+      } catch (error) {
+        state.error = api.messageFor(error);
+        render();
+      }
+    }
+
+    function discard() {
+      if (!state.count) return;
+      const dialog = C.dialog({
+        title: "Discard this count?",
+        body: "<p>The count and its photos are removed. Nothing else changes.</p>",
+        actions: [{ label: "Keep count", value: "cancel" }, { label: "Discard count", value: "discard", primary: true }],
+        onAction: (value) => {
+          dialog.close();
+          if (value === "discard") track(doDiscard());
+        },
+      });
+      dialog.open();
+    }
+
+    async function done() {
+      state.result = null;
+      state.view = "count";
+      await load();
     }
 
     async function saveLine(itemId, shelf, storage, focusField) {
@@ -623,11 +811,35 @@
       else if (action === "keep-mine") track(keepMine(Number(target.dataset.itemId)));
       else if (action === "use-server") useServer(Number(target.dataset.itemId));
       else if (action === "confirm-next") track(confirmAndNext());
-      else if (action === "review" && typeof options.onReview === "function") options.onReview(state);
+      else if (action === "review") openReview();
+      else if (action === "photos") {
+        state.view = "photos";
+        render();
+      } else if (action === "back") {
+        state.view = "count";
+        render();
+      } else if (action === "edit-item") editItem(Number(target.dataset.itemId));
+      else if (action === "submit") track(submit());
+      else if (action === "discard") discard();
+      else if (action === "done") track(done());
+      else if (action === "take-photo") {
+        state.photoArea = target.dataset.area;
+        const input = root.querySelector("#st-photo-input");
+        if (input) input.click();
+      } else if (action === "retry-photo") track(retryPhoto(target.dataset.area));
+      else if (action === "remove-photo") track(removePhoto(target.dataset.area));
     }
 
     function onChange(event) {
-      const input = event.target && event.target.closest ? event.target.closest("[data-field]") : null;
+      const target = event.target;
+      if (target && target.id === "st-photo-input") {
+        const file = target.files && target.files[0];
+        const area = state.photoArea;
+        target.value = "";
+        if (file && area) track(uploadPhoto(area, file));
+        return;
+      }
+      const input = target && target.closest ? target.closest("[data-field]") : null;
       if (!input || !state.count) return;
       const line = currentLine();
       if (!line) return;
@@ -668,6 +880,14 @@
       retryAll,
       keepMine,
       useServer,
+      openReview,
+      editItem,
+      uploadPhoto,
+      retryPhoto,
+      removePhoto,
+      submit,
+      discard,
+      done,
       hasUnsaved,
       settled,
     };
