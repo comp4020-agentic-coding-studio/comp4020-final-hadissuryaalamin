@@ -1,10 +1,10 @@
 /* S6 orders list and S10 request detail (task T24). Scoped to the orders page. */
 
-.st-orders { display: grid; gap: 1rem; }
+.st-orders { display: grid; gap: 1rem; min-width: 0; }
 .st-orders-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; justify-content: space-between; }
 .st-orders-head h1 { margin: 0; }
 
-.st-search { display: grid; gap: 0.3rem; flex: 1 1 14rem; }
+.st-search { display: grid; gap: 0.3rem; flex: 1 1 14rem; max-width: 34rem; }
 .st-search-label { font-size: 0.78rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .st-search input { min-height: 2.75rem; }
 
@@ -12,26 +12,44 @@
 
 .st-request-list { display: grid; gap: 0.6rem; }
 .st-request-card {
+  position: relative;
   display: grid;
-  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  justify-content: stretch;
+  gap: 0.5rem 1rem;
   width: 100%;
-  padding: 0.9rem 1rem;
+  padding: 0.9rem 2.25rem 0.9rem 1rem;
   text-align: left;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
+.st-request-card::after {
+  content: "";
+  position: absolute;
+  right: 0.9rem;
+  top: 50%;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: translateY(-50%) rotate(-45deg);
+  pointer-events: none;
+}
 .st-request-card:hover { border-color: var(--border-strong); }
 .st-request-main { display: grid; gap: 0.15rem; min-width: 0; }
 .st-request-main strong { color: var(--text); }
 .st-request-main small { color: var(--text-muted); }
-.st-request-meta { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.st-request-meta { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; justify-self: end; }
 
-.st-request-detail { display: grid; gap: 1rem; }
+.st-request-detail { display: grid; gap: 1rem; min-width: 0; }
+.st-request-lines, .st-request-line { min-width: 0; }
 .st-request-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-start; justify-content: space-between; }
 .st-request-head h1 { margin: 0; }
 .st-request-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.st-readonly, .st-reject { margin: 0; padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-sunk); color: var(--text-body); }
+.st-readonly { margin: 0; padding: 0.85rem 1rem; border: 1px solid var(--danger-border); border-radius: var(--radius-lg); background: var(--danger-soft); color: var(--danger); font-weight: 600; }
+.st-reject { margin: 0; padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-sunk); color: var(--text-body); }
 .st-reject { border-color: var(--danger-border); background: var(--danger-soft); color: var(--danger); }
 
 .st-request-lines { display: grid; gap: 0.75rem; }

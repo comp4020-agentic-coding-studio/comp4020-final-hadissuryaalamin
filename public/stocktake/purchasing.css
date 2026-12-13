@@ -1,10 +1,10 @@
 /* S7 pending request and S8 incoming request (task T25). Scoped to the orders page. */
 
-.st-purchasing { display: grid; gap: 1rem; }
+.st-purchasing { display: grid; gap: 1rem; min-width: 0; }
 .st-purchasing .st-line-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-start; justify-content: space-between; }
-.st-purchasing .st-line-head .st-item { flex: 1 1 12rem; }
+.st-purchasing .st-line-head .st-item { flex: 1 1 12rem; min-width: 0; }
 .st-purchasing .st-quantities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.st-purchasing .st-quantities small { display: block; color: var(--text-muted); font-size: 0.78rem; }
+.st-shelf-note { margin: 0; color: var(--text-muted); font-size: 0.78rem; }
 .st-purchasing .st-par { margin: 0; color: var(--text-body); font-weight: 600; }
 .st-purchasing .st-price { margin: 0; color: var(--text-body); }
 
@@ -47,6 +47,9 @@
 .st-adjust-form input[type="number"] { min-height: 2.75rem; }
 .st-drop-form textarea,
 .st-reject-form textarea { min-height: 5rem; resize: vertical; }
+.st-adjust-form input,
+.st-adjust-form textarea { width: 100%; min-width: 0; }
+.st-adjust-form input[type="file"] { max-width: 100%; }
 .st-form-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .st-form-actions button { min-height: 2.75rem; flex: 1 1 8rem; }
 

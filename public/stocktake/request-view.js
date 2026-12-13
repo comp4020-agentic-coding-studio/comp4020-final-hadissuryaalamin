@@ -93,6 +93,13 @@
     const partly = detail.partly_received
       ? '<span class="pill st-status st-incoming">Partly received</span>'
       : "";
+    const shortTotal = (detail.lines || []).reduce(
+      (sum, line) => sum + (Number(line.short) || 0),
+      0,
+    );
+    const shortBadge = shortTotal > 0
+      ? '<span class="pill st-status st-short">Short ' + C.escape(shortTotal) + "</span>"
+      : "";
     const readOnly = detail.read_only
       ? '<p class="st-readonly">Read only. Admin must assign a supplier before this list can be ordered.</p>'
       : "";
@@ -103,7 +110,7 @@
       '<div class="st-request-detail">' +
       '<div class="st-request-head"><div><h1>' + C.escape(supplier) + "</h1>" +
       '<p class="st-count-meta">' + C.escape(po) + " · Created " + C.escape(formatDate(detail.created_at)) + "</p></div>" +
-      '<div class="st-request-badges">' + C.statusBadge(detail.status) + partly + "</div></div>" +
+      '<div class="st-request-badges">' + C.statusBadge(detail.status) + partly + shortBadge + "</div></div>" +
       readOnly +
       reject +
       '<div class="st-request-lines">' + (detail.lines || []).map(lineHtml).join("") + "</div>" +

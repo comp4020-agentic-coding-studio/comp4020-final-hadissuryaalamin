@@ -104,11 +104,11 @@
       '<article class="st-request-line st-purchasing-line" data-line-id="' + C.escape(line.id) + '">' +
       '<div class="st-line-head">' + C.itemIdentity(line, { increase: increaseLabel(line) }) + dropControl + "</div>" +
       '<dl class="kv st-quantities">' +
-      "<div><dt>Stock</dt><dd>" + C.escape(stockOf(line)) + "</dd>" +
-      "<small>Shelf " + C.escape(line.shelf || 0) + " + storage " + C.escape(line.storage || 0) + "</small></div>" +
+      "<div><dt>Stock</dt><dd>" + C.escape(stockOf(line)) + "</dd></div>" +
       "<div><dt>Incoming</dt><dd>" + C.escape(line.incoming || 0) + "</dd></div>" +
       "<div><dt>Order</dt><dd>" + C.escape(line.requested) + "</dd></div>" +
       "</dl>" +
+      '<p class="st-shelf-note">Shelf ' + C.escape(line.shelf || 0) + " + storage " + C.escape(line.storage || 0) + "</p>" +
       '<p class="st-par">' + C.escape(parBreakdown(line)) + "</p>" +
       '<p class="st-price">' + C.escape(money(line.price)) + " per " + C.escape(line.count_unit) + "</p>" +
       "</article>"
@@ -259,6 +259,9 @@
     const highTo = lines.some((line) => (line.high_to_pct || 0) > 0);
     const pending = detail.status === "pending";
     const pendingStyle = pending || replaced;
+    const badge = readOnly
+      ? '<span class="pill st-status st-no_supplier">Needs a supplier</span>'
+      : C.statusBadge(detail.status);
 
     const body = pendingStyle
       ? lines.map((line) => pendingLineHtml(line, state, readOnly || replaced)).join("")
@@ -279,7 +282,7 @@
       '<div class="st-request-head"><div><h1>' + C.escape(supplier) + "</h1>" +
       '<p class="st-count-meta">' + C.escape(po) + " · Created " + C.escape(formatDate(detail.created_at)) +
       " · " + C.escape(lines.length) + " items</p></div>" +
-      '<div class="st-request-badges">' + C.statusBadge(detail.status) + "</div></div>" +
+      '<div class="st-request-badges">' + badge + "</div></div>" +
       noticeHtml(state.notice) +
       errorHtml(state.errors, "general") +
       (readOnly ? '<p class="st-readonly">Approval unavailable until the Admin assigns a supplier.</p>' : "") +

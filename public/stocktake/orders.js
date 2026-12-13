@@ -69,13 +69,13 @@
       '<div class="st-orders">' +
       '<div class="st-orders-head"><div><h1>Orders</h1>' +
       '<p class="st-count-meta">' + C.escape(ROLE_LABELS[options.role] || "") + "</p></div></div>" +
-      tabs +
-      note +
       '<div class="st-toolbar"><label class="st-search"><span class="st-search-label">Search</span>' +
       '<input id="st-order-search" type="search" placeholder="PO number or supplier" value="' +
       C.escape(options.query || "") + '"></label></div>' +
+      tabs +
       error +
       body +
+      note +
       "</div>"
     );
   }

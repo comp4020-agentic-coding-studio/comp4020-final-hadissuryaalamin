@@ -171,7 +171,7 @@
       : "No items were short.";
     return (
       '<div class="st-receiving st-delivery-saved">' +
-      '<div class="st-saved-card"><h1>Delivery saved</h1>' +
+      '<div class="st-saved-card"><div class="st-saved-check" aria-hidden="true">✓</div><h1>Delivery saved</h1>' +
       "<p>" + C.escape(detail.po_number || "No PO number") + " from " +
       C.escape(detail.supplier_name || "No supplier") + " is updated. " + C.escape(shortText) + "</p></div>" +
       '<p class="st-note">If a count is open, check these items again before submitting it.</p>' +
