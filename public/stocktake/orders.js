@@ -1,0 +1,210 @@
+// S6 orders list (task T24). Role-specific default filter, search, request
+// navigation and a visible-page refresh that never overwrites an active input.
+
+(function () {
+  const C = window.StocktakeComponents;
+  const api = window.StocktakeApi;
+
+  const TABS = [
+    { value: "pending", label: "Pending" },
+    { value: "incoming", label: "Incoming" },
+    { value: "history", label: "History" },
+    { value: "all", label: "All" },
+  ];
+
+  const ROLE_LABELS = {
+    admin: "Admin",
+    storekeeper: "Storekeeper",
+    purchasing: "Purchasing",
+  };
+
+  function defaultStatusFor(role) {
+    return role === "purchasing" ? "pending" : "all";
+  }
+
+  function requestCardHtml(request) {
+    const supplier = request.supplier_name || "No supplier";
+    const po = request.po_number || "No PO number";
+    const partly = request.partly_received
+      ? '<span class="pill st-status st-incoming">Partly received</span>'
+      : "";
+    return (
+      '<button type="button" class="st-request-card" data-action="open-request" data-request-id="' +
+      C.escape(request.id) + '">' +
+      '<span class="st-request-main"><strong>' + C.escape(supplier) + "</strong>" +
+      "<small>" + C.escape(po) + " · " + C.escape(request.line_count) + " items</small></span>" +
+      '<span class="st-request-meta">' + C.statusBadge(request.status) + partly + "</span>" +
+      "</button>"
+    );
+  }
+
+  function listHtml(response, options = {}) {
+    const status = options.status || "all";
+    const counts = (response && response.counts) || { pending: 0, incoming: 0 };
+    const requests = (response && response.requests) || [];
+    const tabs = C.tabs(
+      TABS.map((tab) => ({
+        value: tab.value,
+        label:
+          tab.value === "pending"
+            ? "Pending " + counts.pending
+            : tab.value === "incoming"
+              ? "Incoming " + counts.incoming
+              : tab.label,
+      })),
+      status,
+    );
+    const error = options.error
+      ? '<p class="status error" role="status">' + C.escape(options.error) + "</p>"
+      : "";
+    const note =
+      status === "pending"
+        ? '<p class="st-note">A request replaced by a newer count is hidden from this list.</p>'
+        : "";
+    const body = requests.length
+      ? '<div class="st-request-columns" aria-hidden="true"><span>Supplier</span><span>Status</span></div>' +
+        '<div class="st-request-list">' + requests.map(requestCardHtml).join("") + "</div>"
+      : C.empty("No requests", "Nothing matches this filter.");
+    return (
+      '<div class="st-orders">' +
+      '<div class="st-orders-head"><div><h1>Orders</h1>' +
+      '<p class="st-count-meta">' + C.escape(ROLE_LABELS[options.role] || "") + "</p></div></div>" +
+      tabs +
+      note +
+      '<div class="st-toolbar"><label class="st-search"><span class="st-search-label">Search</span>' +
+      '<input id="st-order-search" type="search" placeholder="PO number or supplier" value="' +
+      C.escape(options.query || "") + '"></label></div>' +
+      error +
+      body +
+      "</div>"
+    );
+  }
+
+  function urlFor(status, query) {
+    const params = [];
+    if (status && status !== "all") params.push("status=" + encodeURIComponent(status));
+    if (query) params.push("q=" + encodeURIComponent(query));
+    return "/api/stocktake/requests" + (params.length ? "?" + params.join("&") : "");
+  }
+
+  function mount(options = {}) {
+    const doc = options.document || document;
+    const win = options.window || window;
+    const root = options.root || doc.getElementById("stocktake-orders");
+    const role = options.role || "storekeeper";
+    const state = {
+      status: defaultStatusFor(role),
+      query: "",
+      role,
+      list: null,
+      detail: null,
+      error: null,
+      loading: false,
+    };
+    let searchTimer = null;
+
+    function render() {
+      if (state.detail) {
+        root.innerHTML = window.StocktakeRequestView.detailHtml(state.detail, { role: state.role });
+        return;
+      }
+      root.innerHTML = listHtml(state.list, {
+        status: state.status,
+        query: state.query,
+        role: state.role,
+        error: state.error,
+      });
+    }
+
+    async function load() {
+      state.loading = true;
+      try {
+        state.list = await api.request(urlFor(state.status, state.query));
+        state.error = null;
+      } catch (error) {
+        state.error = api.messageFor(error);
+      } finally {
+        state.loading = false;
+        render();
+      }
+    }
+
+    async function search(query) {
+      state.query = String(query === null || query === undefined ? "" : query).trim();
+      await load();
+    }
+
+    async function openRequest(id) {
+      try {
+        state.detail = await api.request("/api/stocktake/requests/" + encodeURIComponent(id));
+        state.error = null;
+      } catch (error) {
+        state.error = api.messageFor(error);
+      }
+      render();
+    }
+
+    function back() {
+      state.detail = null;
+      render();
+    }
+
+    function setStatus(status) {
+      if (status === state.status) return;
+      state.status = status;
+      state.query = "";
+      load();
+    }
+
+    function isEditing() {
+      const active = doc.activeElement;
+      return Boolean(active && root.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));
+    }
+
+    async function refresh() {
+      if (state.detail || isEditing()) return;
+      await load();
+    }
+
+    root.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!target || !target.closest) return;
+      const card = target.closest('[data-action="open-request"]');
+      if (card) {
+        openRequest(card.getAttribute("data-request-id"));
+        return;
+      }
+      const tab = target.closest(".st-tabs button[data-value]");
+      if (tab) setStatus(tab.getAttribute("data-value"));
+    });
+
+    root.addEventListener("input", (event) => {
+      if (!event.target || event.target.id !== "st-order-search") return;
+      state.query = event.target.value;
+      if (searchTimer !== null) win.clearTimeout(searchTimer);
+      searchTimer = win.setTimeout(() => {
+        searchTimer = null;
+        load();
+      }, 250);
+    });
+
+    const poller = api.refresh(refresh, { document: doc, window: win });
+
+    return {
+      state,
+      load,
+      search,
+      openRequest,
+      back,
+      refresh,
+      setStatus,
+      render,
+      destroy() {
+        poller.destroy();
+        if (searchTimer !== null) win.clearTimeout(searchTimer);
+      },
+    };
+  }
+
+  window.StocktakeOrders = { defaultStatusFor, listHtml, requestCardHtml, mount, urlFor };
+})();

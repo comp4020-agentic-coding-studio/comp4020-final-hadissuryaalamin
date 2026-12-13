@@ -1,0 +1,72 @@
+/* S6 orders list and S10 request detail (task T24). Scoped to the orders page. */
+
+.st-orders { display: grid; gap: 1rem; }
+.st-orders-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; justify-content: space-between; }
+.st-orders-head h1 { margin: 0; }
+
+.st-search { display: grid; gap: 0.3rem; flex: 1 1 14rem; }
+.st-search-label { font-size: 0.78rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.st-search input { min-height: 2.75rem; }
+
+.st-request-columns { display: none; }
+
+.st-request-list { display: grid; gap: 0.6rem; }
+.st-request-card {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.9rem 1rem;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.st-request-card:hover { border-color: var(--border-strong); }
+.st-request-main { display: grid; gap: 0.15rem; min-width: 0; }
+.st-request-main strong { color: var(--text); }
+.st-request-main small { color: var(--text-muted); }
+.st-request-meta { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+
+.st-request-detail { display: grid; gap: 1rem; }
+.st-request-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-start; justify-content: space-between; }
+.st-request-head h1 { margin: 0; }
+.st-request-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.st-readonly, .st-reject { margin: 0; padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-sunk); color: var(--text-body); }
+.st-reject { border-color: var(--danger-border); background: var(--danger-soft); color: var(--danger); }
+
+.st-request-lines { display: grid; gap: 0.75rem; }
+.st-request-line { display: grid; gap: 0.75rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.st-quantities { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.st-price { margin: 0; color: var(--text-body); font-weight: 600; }
+.st-dropped { display: grid; gap: 0.35rem; padding: 0.75rem; border: 1px solid var(--danger-border); border-radius: var(--radius); background: var(--danger-soft); }
+.st-dropped p { margin: 0; color: var(--danger); }
+.st-adjustments { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.st-adjustment { display: grid; gap: 0.25rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-sunk); }
+.st-adjustment p { margin: 0; }
+.st-evidence { font-weight: 700; }
+
+.st-timeline { display: grid; gap: 0.6rem; }
+.st-timeline h2 { margin: 0; font-size: 1.05rem; }
+.st-timeline ol { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.st-timeline li { display: grid; gap: 0.15rem; padding: 0.75rem 1rem; border-left: 3px solid var(--border-strong); background: var(--surface-sunk); }
+.st-timeline time { font-size: 0.78rem; font-weight: 700; color: var(--text-muted); }
+.st-timeline p { margin: 0; color: var(--text); }
+.st-timeline small { color: var(--text-muted); }
+
+@media (min-width: 900px) {
+  .st-request-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 12rem;
+    gap: 1rem;
+    padding: 0 1rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .st-request-list { gap: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  .st-request-card { grid-template-columns: minmax(0, 1fr) 12rem; gap: 1rem; align-items: center; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+  .st-request-card:last-child { border-bottom: 0; }
+  .st-quantities { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

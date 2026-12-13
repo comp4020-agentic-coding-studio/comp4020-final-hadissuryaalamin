@@ -1,0 +1,108 @@
+// S10 request detail (task T24). Read-only view of one request: quantities,
+// dropped lines, reduction reasons, evidence and the permanent timeline. Every
+// record value goes through StocktakeComponents.escape before innerHTML.
+
+(function () {
+  const C = window.StocktakeComponents;
+
+  function formatDate(iso) {
+    if (!iso) return "";
+    // en-AU inserts a comma ("Thu, 17 Dec"); the screens show "Thu 17 Dec".
+    const parts = new Intl.DateTimeFormat("en-AU", {
+      timeZone: "Australia/Sydney",
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    }).formatToParts(new Date(iso));
+    const part = (type) => (parts.find((entry) => entry.type === type) || {}).value || "";
+    return part("weekday") + " " + part("day") + " " + part("month");
+  }
+
+  function money(price) {
+    if (price === null || price === undefined) return "No price";
+    return "$" + Number(price).toFixed(2);
+  }
+
+  function quantity(label, value) {
+    const shown = value === null || value === undefined ? "—" : value;
+    return "<div><dt>" + label + "</dt><dd>" + C.escape(shown) + "</dd></div>";
+  }
+
+  function adjustmentHtml(adjustment) {
+    const evidence = adjustment.image_id
+      ? '<a class="st-evidence" href="/api/stocktake/images/' + encodeURIComponent(adjustment.image_id) + '" target="_blank" rel="noopener">Evidence photo</a>'
+      : "";
+    return (
+      '<li class="st-adjustment">' +
+      "<p><strong>Reduced from " + C.escape(adjustment.from) + " to " + C.escape(adjustment.to) + "</strong></p>" +
+      '<p class="st-note">Reason: ' + C.escape(adjustment.reason) + "</p>" +
+      evidence +
+      "</li>"
+    );
+  }
+
+  function lineHtml(line) {
+    const dropped = line.drop_reason
+      ? '<div class="st-dropped"><span class="pill st-status st-rejected">Dropped</span>' +
+        "<p>Reason: " + C.escape(line.drop_reason) + "</p></div>"
+      : "";
+    const adjustments = line.adjustments && line.adjustments.length
+      ? '<ul class="st-adjustments">' + line.adjustments.map(adjustmentHtml).join("") + "</ul>"
+      : "";
+    return (
+      '<article class="st-request-line">' +
+      C.itemIdentity(line) +
+      '<dl class="kv st-quantities">' +
+      quantity("Requested", line.requested) +
+      quantity("Confirmed", line.confirmed) +
+      quantity("Received", line.received) +
+      quantity("Short", line.short) +
+      "</dl>" +
+      '<p class="st-price">' + C.escape(money(line.price)) + "</p>" +
+      dropped +
+      adjustments +
+      "</article>"
+    );
+  }
+
+  function timelineHtml(timeline) {
+    const entries = (timeline || [])
+      .map(
+        (entry) =>
+          "<li>" +
+          '<time datetime="' + C.escape(entry.at) + '">' + C.escape(formatDate(entry.at)) + "</time>" +
+          "<p>" + C.escape(entry.text) + "</p>" +
+          (entry.by ? "<small>" + C.escape(entry.by.username) + "</small>" : "") +
+          "</li>",
+      )
+      .join("");
+    return '<section class="st-timeline"><h2>Timeline</h2><ol>' + entries + "</ol></section>";
+  }
+
+  function detailHtml(detail, options = {}) {
+    const supplier = detail.supplier_name || "No supplier";
+    const po = detail.po_number || "No PO number";
+    const partly = detail.partly_received
+      ? '<span class="pill st-status st-incoming">Partly received</span>'
+      : "";
+    const readOnly = detail.read_only
+      ? '<p class="st-readonly">Read only. Admin must assign a supplier before this list can be ordered.</p>'
+      : "";
+    const reject = detail.reject_reason
+      ? '<p class="st-reject">Reason: ' + C.escape(detail.reject_reason) + "</p>"
+      : "";
+    return (
+      '<div class="st-request-detail">' +
+      '<div class="st-request-head"><div><h1>' + C.escape(supplier) + "</h1>" +
+      '<p class="st-count-meta">' + C.escape(po) + " · Created " + C.escape(formatDate(detail.created_at)) + "</p></div>" +
+      '<div class="st-request-badges">' + C.statusBadge(detail.status) + partly + "</div></div>" +
+      readOnly +
+      reject +
+      '<div class="st-request-lines">' + (detail.lines || []).map(lineHtml).join("") + "</div>" +
+      timelineHtml(detail.timeline) +
+      "</div>"
+    );
+  }
+
+  window.StocktakeRequestView = { detailHtml, lineHtml, timelineHtml, formatDate, money };
+})();
