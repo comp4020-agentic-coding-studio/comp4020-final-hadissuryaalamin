@@ -106,8 +106,9 @@
   }
 
   function savePct(api, item, pct) {
-    const value = Number(pct);
-    if (!Number.isInteger(value) || value < 0 || value > 100) {
+    const text = String(pct === null || pct === undefined ? "" : pct).trim();
+    const value = Number(text);
+    if (text === "" || !Number.isInteger(value) || value < 0 || value > 100) {
       return Promise.reject(new Error("Enter a whole number from 0 to 100."));
     }
     const input = window.StocktakeItemEditor.toInput(item, { high_to_pct: value });

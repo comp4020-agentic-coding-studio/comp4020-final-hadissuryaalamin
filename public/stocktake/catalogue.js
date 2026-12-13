@@ -413,7 +413,7 @@
         state.error = null;
         await load();
       } catch (error) {
-        state.error = api.messageFor(error);
+        state.error = error && error.code ? api.messageFor(error) : (error && error.message) || api.messageFor(error);
         render();
       }
     }

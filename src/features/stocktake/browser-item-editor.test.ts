@@ -319,6 +319,16 @@ describe("Catalogue integration", () => {
     expect(html).toContain("50 to 58");
   });
 
+  it("rejects a blank High TO percentage and keeps the validation message", async () => {
+    const h = harness();
+    await expect(h.highTo.savePct(h.dom.window.StocktakeApi, item(), "")).rejects.toThrow("whole number");
+    expect(h.fetchMock).not.toHaveBeenCalled();
+    const controller = h.catalogue.mount({ root: h.root, document: h.dom.window.document });
+    controller.state.catalogue = catalogue();
+    await controller.setHighToPct(1, "150");
+    expect(controller.state.error).toContain("whole number");
+  });
+
   it("gives every item row an edit control", () => {
     const h = harness();
     const html = h.catalogue.itemRowHtml(item(), catalogue());
