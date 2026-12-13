@@ -144,7 +144,7 @@ Issue IDs run R-001, R-002 and so on. Use this layout for each one:
 - Problem: `system-design.md` §6/§10 and `contracts.md` §7 (Q4) require showing both local and server values when a save or confirm is refused with `409 line_changed`. `count.js` only checks `error.code === "line_changed"` inside `retry()` (`line 639`). An online `saveLine` conflict (`lines 616-621`) is shown as an offline `"Not saved"` draft until the user clicks `"Retry save"` a second time, and a `confirmLine` conflict (`lines 703-706`) discards `error.details.line` altogether, leaving the stale revision and pre-delivery numbers stuck on screen with no conflict or reload UI.
 - Verify: Handle `error.code === "line_changed" && error.details?.line` directly in `saveLine` and `confirmLine` in `public/stocktake/count.js`. Add unit tests in `src/features/stocktake/browser-drafts.test.ts` for first-attempt `409 line_changed` on both `saveLine` and `confirmLine`. Run V1, V2, V6.
 - Fix:
-- Commit:
+- Commit: ac6c94e
 - Review:
 
 ### R-010: Count history list overcounts removed/unattached photos and S15 count detail photos cannot be opened
