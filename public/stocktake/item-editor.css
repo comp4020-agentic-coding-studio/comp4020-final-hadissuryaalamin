@@ -1,0 +1,297 @@
+/* S13 High TO and S14 item editor (task T28). Scoped to the catalogue page;
+   shared tokens and .st- helpers stay in common.css. */
+
+.st-link { padding: 0; border: 0; background: none; color: var(--green-800); font: inherit; text-align: left; cursor: pointer; }
+.st-link:hover strong { text-decoration: underline; }
+.st-link:focus-visible { outline: 2px solid var(--green-800); outline-offset: 2px; border-radius: 0.3rem; }
+
+/* Mockup: green toggle switch, not an accent-color checkbox. */
+.st-switch input { appearance: none; -webkit-appearance: none; flex: none; width: 2.75rem; height: 1.5rem; border-radius: 999px; background: var(--border-strong); position: relative; cursor: pointer; transition: background-color 120ms ease-out; }
+.st-switch input::after { content: ""; position: absolute; top: 0.15rem; left: 0.15rem; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(11, 28, 48, 0.35); transition: transform 120ms ease-out; }
+.st-switch input:checked { background: var(--green-800); }
+.st-switch input:checked::after { transform: translateX(1.25rem); }
+
+/* Hide native number spinners on Stocktake numeric inputs for clean mockup formatting. */
+.st-pct-field input::-webkit-outer-spin-button,
+.st-pct-field input::-webkit-inner-spin-button,
+.st-currency-field input::-webkit-outer-spin-button,
+.st-currency-field input::-webkit-inner-spin-button,
+.st-item-form input[type="number"]::-webkit-outer-spin-button,
+.st-item-form input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.st-pct-field input,
+.st-currency-field input,
+.st-item-form input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* S13 High TO */
+.st-high-to { display: grid; gap: 0.9rem; }
+.st-high-to-card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.st-high-to-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.st-high-to-copy { display: grid; gap: 0.15rem; min-width: 0; }
+.st-high-to-copy h2 { margin: 0; font-size: 1.1rem; }
+.st-high-to-since { margin: 0; color: var(--text-muted); font-size: 0.85rem; font-weight: 600; }
+.st-high-to-since.st-high-to-since-on { color: var(--amber-700); font-weight: 700; }
+.st-high-to-card .st-switch { flex: none; white-space: nowrap; font-size: 0.92rem; }
+.st-high-to-card.st-high-to-on .st-switch span { color: var(--green-900); font-weight: 700; }
+.st-high-to-desc { margin: 0; color: var(--text-body); font-size: 0.9rem; line-height: 1.45; }
+
+/* The High TO tab keeps the soft mint active fill from the mockup. */
+.st-catalogue .st-tabs button[data-value="high-to"][aria-pressed="true"] {
+  background: var(--green-100);
+  border-color: var(--green-600);
+  color: var(--green-900);
+  box-shadow: none;
+}
+
+/* Search + All categories + 0% items toolbar */
+.st-high-to .st-toolbar { align-items: center; }
+.st-high-to .st-search-iconed { position: relative; display: block; }
+.st-high-to .st-search-iconed .st-search-icon {
+  position: absolute;
+  left: 0.8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.st-high-to .st-search-iconed input { width: 100%; padding-left: 2.4rem; }
+.st-high-to-filters { display: flex; align-items: center; gap: 0.5rem; flex: 0 1 auto; }
+.st-high-to-filters .st-select { flex: 0 1 12.5rem; min-width: 10.5rem; }
+.st-high-to .st-missing-filter { flex: none; }
+
+/* S13 desktop bordered table card */
+.st-high-to-table-wrap { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.st-high-to-table { width: 100%; border-collapse: collapse; margin: 0; background: var(--surface); }
+.st-high-to-table thead th { padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); background: var(--surface); }
+.st-high-to-table thead th:nth-child(2),
+.st-high-to-table thead th:nth-child(4),
+.st-high-to-table tbody td.st-high-to-par,
+.st-high-to-table tbody td.st-high-to-raised { text-align: right; }
+.st-high-to-table tbody td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.st-high-to-table tbody tr:last-child td { border-bottom: 0; }
+.st-high-to-table .st-high-to-item { display: flex; flex-direction: column; gap: 0.1rem; }
+.st-high-to-table .st-high-to-name { color: var(--text); font-weight: 700; }
+.st-high-to-table .st-category-pill {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-transform: none;
+}
+.st-high-to-table input { width: 3.5rem; min-height: 2.75rem; text-align: right; }
+.st-pct-field {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0 0.65rem;
+  min-width: 6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.st-pct-field input { width: 3.2rem; min-width: 3rem; padding: 0; border: 0; background: transparent; text-align: right; font-weight: 700; color: var(--text); }
+.st-pct-field:focus-within { outline: 2px solid var(--green-600); outline-offset: 2px; }
+.st-pct-field input:focus-visible { outline: none; }
+.st-pct-suffix { color: var(--text-muted); font-weight: 600; }
+.st-raised { color: var(--text); font-weight: 700; white-space: nowrap; }
+.st-raised.st-raised-active { color: var(--green-800); }
+.st-raised.st-raised-missing { color: var(--amber-700); }
+
+/* S14 inline full-page item editor */
+.st-item-editor-view { display: grid; gap: 1rem; min-width: 0; }
+.st-item-editor-head { display: grid; gap: 0.2rem; }
+.st-item-editor-head h1 { margin: 0; }
+.st-item-editor-card {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 46rem;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.st-item-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 0.25rem;
+}
+.st-item-editor-actions button { min-height: 2.75rem; padding: 0.5rem 1.25rem; }
+
+.st-item-form { gap: 1rem; }
+.st-photo-field { display: grid; gap: 0.45rem; }
+.st-field-label { font-weight: 600; font-size: 0.88rem; color: var(--text); }
+.st-photo-row { display: flex; flex-wrap: nowrap; gap: 0.85rem; align-items: center; }
+.st-item-photo { width: 5.75rem; height: 5.75rem; flex: none; border-radius: 0.75rem; object-fit: cover; background: #dfe6ef; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; color: var(--slate-700); font-size: 0.75rem; font-weight: 600; }
+.st-item-photo.st-photo-empty {
+  border: 1.5px dashed var(--border-strong);
+  background: var(--surface-sunk);
+  color: var(--text-muted);
+}
+.st-dialog .st-item-photo.st-photo-empty::before { content: none; }
+.st-item-photo .st-photo-icon { width: 1.55rem; height: 1.55rem; opacity: 0.8; }
+.st-photo-actions { display: flex; flex-direction: column; gap: 0.5rem; align-items: stretch; flex: 1 1 auto; max-width: 17rem; }
+.st-photo-pick { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.4rem 1rem; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font-weight: 600; cursor: pointer; text-align: center; }
+.st-photo-pick:hover { background: var(--surface-sunk); }
+.st-photo-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.st-photo-pick:focus-within { outline: 2px solid var(--green-800); outline-offset: 2px; }
+.st-photo-remove { min-height: 2.75rem; color: var(--danger); border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); font-weight: 600; }
+.st-photo-remove:hover { background: var(--danger-soft); border-color: var(--danger-border); }
+
+.st-form-grid { display: grid; gap: 0.9rem 1rem; align-items: start; }
+.st-field { display: grid; gap: 0.3rem; align-content: start; min-width: 0; }
+.st-field > label { display: grid; gap: 0.3rem; font-weight: 600; font-size: 0.88rem; color: var(--text); }
+.st-field input, .st-field select, .st-field textarea { min-height: 2.75rem; width: 100%; }
+.st-field textarea { min-height: 5.25rem; padding: 0.65rem 0.75rem; resize: vertical; }
+.st-form-wide { grid-column: 1 / -1; }
+.st-par-preview { margin: 0; font-size: 0.8rem; }
+.st-field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; grid-column: 1 / -1; align-items: start; }
+
+/* Purchase price ($) and High TO increase (%) input wrappers in S14 */
+.st-currency-field {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.st-currency-field:focus-within { outline: 2px solid var(--green-600); outline-offset: 1px; border-color: var(--green-600); }
+.st-currency-field.st-input-error { border-color: var(--danger); background: var(--danger-soft); }
+.st-currency-prefix { color: var(--text); font-weight: 600; flex: none; }
+.st-currency-field input { flex: 1 1 auto; min-width: 0; border: 0; padding: 0; background: transparent; box-shadow: none; font: inherit; color: var(--text); }
+.st-currency-field input:focus-visible { outline: none; }
+
+.st-editor-pct { width: 8.5rem; justify-content: center; border-radius: var(--radius); }
+.st-editor-pct.st-input-error { border-color: var(--danger); background: var(--danger-soft); }
+.st-editor-pct input { width: 3.5rem; text-align: center; }
+
+.st-item-form .st-switch { padding: 0.25rem 0; }
+
+/* Standalone modal fallback styles (when openForm is called without a host) */
+.st-item-dialog .st-dialog-box { display: flex; flex-direction: column; overflow: hidden; }
+.st-item-dialog .st-dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 0.15rem; }
+.st-item-dialog .st-dialog-actions { flex: none; padding-top: 0.75rem; border-top: 1px solid var(--border); background: var(--surface); }
+.st-item-dialog .st-dialog-actions button { flex: 1 1 auto; }
+
+@media (min-width: 720px) {
+  .st-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-field-pair { gap: 1rem; }
+}
+
+@media (max-width: 720px) {
+  .st-high-to-top { align-items: center; }
+  .st-high-to .st-toolbar { align-items: stretch; }
+  .st-high-to .st-search { flex: 1 1 100%; max-width: none; }
+  .st-high-to-filters { width: 100%; }
+  .st-high-to-filters .st-select { flex: 1 1 auto; min-width: 0; }
+  .st-high-to .st-missing-filter { flex: none; }
+
+  /* S13 phone: horizontal compact item cards matching S13-catalogue-high-to-390.png */
+  .st-high-to-table-wrap { border: 0; border-radius: 0; background: transparent; overflow: visible; }
+  .st-high-to-table { display: block; background: transparent; }
+  .st-high-to-table thead { display: none; }
+  .st-high-to-table tbody { display: grid; gap: 0.7rem; }
+  .st-high-to-table tr.st-high-to-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 0.65rem 0.85rem;
+    align-items: center;
+    padding: 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  .st-high-to-table td { display: block; padding: 0; border: 0; min-width: 0; }
+  .st-high-to-table td::before { content: none; }
+  .st-high-to-table .st-high-to-item {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .st-high-to-table .st-high-to-name { font-size: 0.98rem; overflow-wrap: anywhere; }
+  .st-high-to-table .st-category-pill {
+    align-self: center;
+    padding: 0.16rem 0.6rem;
+    border-radius: 999px;
+    background: var(--green-100);
+    color: var(--green-900);
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .st-high-to-table .st-high-to-pct { grid-column: 1; grid-row: 2; }
+  .st-high-to-table .st-pct-field { min-width: 6.25rem; }
+  .st-high-to-table .st-pct-field input { width: 3rem; text-align: center; }
+  .st-high-to-table .st-high-to-par {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 0.1rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .st-high-to-table .st-high-to-raised {
+    grid-column: 3;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+    gap: 0.1rem;
+  }
+  .st-high-to-table td.st-high-to-par::before,
+  .st-high-to-table td.st-high-to-raised::before {
+    content: attr(data-label);
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+
+  /* S14 phone: full-width white card + side-by-side Cancel / Save item bar */
+  .st-item-editor-card { padding: 1rem; max-width: none; }
+  .st-photo-actions { max-width: none; }
+  .st-item-editor-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.65rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border);
+  }
+}

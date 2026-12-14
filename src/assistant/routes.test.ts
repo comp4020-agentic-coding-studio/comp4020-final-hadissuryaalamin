@@ -2,13 +2,24 @@ import fastify, { type FastifyInstance } from "fastify";
 import type Database from "better-sqlite3";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createConnection } from "../db/connection.ts";
-import { createSessionToken, SESSION_COOKIE_NAME } from "../auth/session.ts";
+import {
+  buildClearSessionCookieHeader,
+  createSessionToken,
+  readSessionCookie,
+  resolveCurrentSession,
+  SESSION_COOKIE_NAME,
+  verifySessionToken,
+} from "../auth/index.ts";
 import type { Role } from "../db/types.ts";
 import assistantRoutes from "./routes.ts";
 import { runAssistant } from "./client.ts";
+import { searchManuals } from "../rag/search.ts";
 
 vi.mock("./client.ts", () => ({
   runAssistant: vi.fn(),
+}));
+vi.mock("../rag/search.ts", () => ({
+  searchManuals: vi.fn(),
 }));
 
 beforeAll(() => {
@@ -17,6 +28,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.mocked(runAssistant).mockClear();
+  vi.mocked(searchManuals).mockReset();
+  vi.mocked(searchManuals).mockResolvedValue({ status: "invalid_input", message: "fixture", chunks: [] });
 });
 
 // Every test opens its own throwaway `:memory:` DB (migrate() runs as part
@@ -24,8 +37,23 @@ beforeEach(() => {
 // Fastify instance registered with this task's routes — no real HTTP server
 // or shared state between tests. runAssistant is mocked throughout: never a
 // real Anthropic call.
+//
+// The harness mirrors build-app.ts's onRequest hook so the shared role guard
+// reads the current database identity, not the role in the signed cookie.
 function buildApp(db: Database.Database): FastifyInstance {
   const app = fastify();
+  app.addHook("onRequest", async (request, reply) => {
+    const token = readSessionCookie(request.headers.cookie);
+    if (!token) return;
+    const payload = verifySessionToken(token);
+    if (!payload) return;
+    const session = await resolveCurrentSession(db, payload);
+    if (session) request.session = session;
+    else {
+      request.sessionInvalid = true;
+      reply.header("set-cookie", buildClearSessionCookieHeader());
+    }
+  });
   app.register(assistantRoutes, { db });
   return app;
 }
@@ -40,6 +68,16 @@ function insertUser(db: Database.Database, username: string, role: Role): number
     .prepare("INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)")
     .run(username, "hash", role);
   return Number(result.lastInsertRowid);
+}
+
+/** The legacy SQLite schema only allows Admin/Cleaner; PostgreSQL owns the Stocktake roles. */
+function insertStocktakeUser(db: Database.Database, username: string, role: "storekeeper" | "purchasing"): number {
+  db.pragma("ignore_check_constraints = ON");
+  try {
+    return insertUser(db, username, role);
+  } finally {
+    db.pragma("ignore_check_constraints = OFF");
+  }
 }
 
 function insertCleaner(db: Database.Database, username: string, rank: "legend" | "awesome" | "normal" = "normal"): number {
@@ -60,6 +98,45 @@ describe("POST /api/assistant", () => {
     expect(res.statusCode).toBe(401);
     expect(runAssistant).not.toHaveBeenCalled();
   });
+
+  it.each(["/api/assistant", "/api/assistant/sources"])(
+    "401s malformed raw JSON without a session on %s before body parsing",
+    async (url) => {
+      const db = createConnection(":memory:");
+      const app = buildApp(db);
+      try {
+        const res = await app.inject({
+          method: "POST",
+          url,
+          headers: { "content-type": "application/json" },
+          payload: '{"message":',
+        });
+        expect(res.statusCode).toBe(401);
+        expect(runAssistant).not.toHaveBeenCalled();
+        expect(searchManuals).not.toHaveBeenCalled();
+      } finally { await app.close(); db.close(); }
+    },
+  );
+
+  it.each(["/api/assistant", "/api/assistant/sources"])(
+    "400s malformed raw JSON for an allowed caller on %s after the guard passes",
+    async (url) => {
+      const db = createConnection(":memory:");
+      const app = buildApp(db);
+      const adminId = insertUser(db, `malformed-admin-${url.includes("sources") ? "sources" : "chat"}`, "admin");
+      try {
+        const res = await app.inject({
+          method: "POST",
+          url,
+          headers: { cookie: cookieHeader(adminId, "admin"), "content-type": "application/json" },
+          payload: '{"message":',
+        });
+        expect(res.statusCode).toBe(400);
+        expect(runAssistant).not.toHaveBeenCalled();
+        expect(searchManuals).not.toHaveBeenCalled();
+      } finally { await app.close(); db.close(); }
+    },
+  );
 
   it.each(["/api/assistant", "/api/assistant/sources"])("clears a deleted user's cookie on %s", async (url) => {
     const db = createConnection(":memory:");
@@ -271,6 +348,80 @@ describe("POST /api/assistant", () => {
     expect(res.statusCode).toBe(502);
     expect(res.json()).toEqual({ error: "Could not reach the assistant right now." });
   });
+});
+
+describe("Stocktake roles stay outside the Assistant surface", () => {
+  for (const role of ["storekeeper", "purchasing"] as const) {
+    it.each([
+      ["valid JSON", { message: "hello" }],
+      ["an empty object", {}],
+      ["invalid fields", { message: 42 }],
+    ])(`403s a ${role} on chat for %s before validating the payload`, async (label, payload) => {
+      const db = createConnection(":memory:");
+      const app = buildApp(db);
+      // The cookie claims Admin; the current database row decides the role.
+      const userId = insertStocktakeUser(db, `assistant-${role}-${label.replaceAll(" ", "-")}`, role);
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/assistant",
+        headers: { cookie: cookieHeader(userId, "admin") },
+        payload,
+      });
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toEqual({ error: "Forbidden" });
+      expect(runAssistant).not.toHaveBeenCalled();
+      expect(searchManuals).not.toHaveBeenCalled();
+      await app.close();
+      db.close();
+    });
+
+    it.each([
+      ["valid JSON", { query: "cleaning" }],
+      ["an empty object", {}],
+      ["invalid fields", { property_id: "not-a-number" }],
+    ])(`403s a ${role} on source inspection for %s before validating the payload`, async (label, payload) => {
+      const db = createConnection(":memory:");
+      const app = buildApp(db);
+      const userId = insertStocktakeUser(db, `sources-${role}-${label.replaceAll(" ", "-")}`, role);
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/assistant/sources",
+        headers: { cookie: cookieHeader(userId, "admin") },
+        payload,
+      });
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toEqual({ error: "Forbidden" });
+      expect(searchManuals).not.toHaveBeenCalled();
+      expect(runAssistant).not.toHaveBeenCalled();
+      await app.close();
+      db.close();
+    });
+
+    it.each(["/api/assistant", "/api/assistant/sources"])(
+      `403s a ${role} on %s when the raw JSON body is malformed`,
+      async (url) => {
+        const db = createConnection(":memory:");
+        const app = buildApp(db);
+        // The cookie claims Admin; the current database row decides the role.
+        const userId = insertStocktakeUser(db, `malformed-${role}-${url.includes("sources") ? "sources" : "chat"}`, role);
+
+        const res = await app.inject({
+          method: "POST",
+          url,
+          headers: { cookie: cookieHeader(userId, "admin"), "content-type": "application/json" },
+          payload: '{"message":',
+        });
+        expect(res.statusCode).toBe(403);
+        expect(res.json()).toEqual({ error: "Forbidden" });
+        expect(runAssistant).not.toHaveBeenCalled();
+        expect(searchManuals).not.toHaveBeenCalled();
+        await app.close();
+        db.close();
+      },
+    );
+  }
 });
 
 it("returns cited source metadata separately from the web reply", async () => {

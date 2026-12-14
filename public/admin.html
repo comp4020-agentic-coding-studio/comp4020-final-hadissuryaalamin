@@ -154,6 +154,7 @@
 
     <script src="/realtime.js"></script>
     <script src="/shell.js"></script>
+    <script src="/session.js"></script>
     <script>
       const { icon, avatar, tierBadge, slotDots, escapeHtml, capFor } = StayCrew;
       const leaderboardBody = document.getElementById("leaderboard-body");
@@ -197,25 +198,16 @@
         }
         if (res.status === 403) {
           // Signed in but not an admin — wrong dashboard.
-          location.href = "/cleaner.html";
+          location.href = "/home.html";
           throw new Error("not an admin");
         }
         return res;
       }
 
       async function confirmAdmin() {
-        // GET /api/me is 404 ("Not a cleaner") for an authenticated admin,
-        // 200 for a cleaner session, 401 for no session.
-        const res = await fetch("/api/me");
-        if (res.status === 401) {
-          location.href = "/";
-          throw new Error("not signed in");
-        }
-        if (res.status === 200) {
-          location.href = "/cleaner.html";
-          throw new Error("not an admin");
-        }
-        StayCrew.setUser("admin", "admin");
+        // The database, not /api/me, decides the role. requireRole keeps the
+        // shell hidden until /api/session answers and redirects a non-Admin.
+        await StayCrewSession.requireRole("admin");
       }
 
       async function loadProperties() {
@@ -395,11 +387,6 @@
         } catch {
           setStatus(cleanerStatus, "Could not reach the server.", "error");
         }
-      });
-
-      document.getElementById("logout").addEventListener("click", async () => {
-        await fetch("/logout", { method: "POST" });
-        location.href = "/";
       });
 
       // Live updates (public/realtime.js): standings, roster and the summary

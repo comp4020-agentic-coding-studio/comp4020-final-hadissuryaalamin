@@ -1,4 +1,6 @@
-import { beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { createSessionToken } from "../src/auth/session.ts";
+import { PostgresDatabase } from "../src/db/postgres.ts";
 
 // HTTP-contract tests for POST /api/assistant (task 006), same running-server
 // pattern as spec/http.test.ts: talks to the real app over HTTP, baseUrl from
@@ -58,7 +60,34 @@ function postAssistant(body: unknown, cookie?: string): Promise<Response> {
   });
 }
 
+function postRaw(path: "/api/assistant" | "/api/assistant/sources", rawBody: string, cookie?: string): Promise<Response> {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (cookie) headers.cookie = cookie;
+  return fetch(new URL(path, baseUrl), {
+    method: "POST",
+    headers,
+    body: rawBody,
+  });
+}
+
 let adminCookie: string;
+
+const databaseUrl = process.env.DATABASE_URL;
+const owner = databaseUrl ? new PostgresDatabase(databaseUrl) : null;
+
+function uniqueName(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** Creates a user with a Stocktake-only role and returns a signed cookie for it. */
+async function stocktakeRoleCookie(role: "storekeeper" | "purchasing"): Promise<{ userId: number; cookie: string }> {
+  const row = await owner!.query<{ id: number }>(
+    `INSERT INTO staycrew.users (username, password_hash, role) VALUES ($1, $2, $3) RETURNING id`,
+    [uniqueName(`assistant-${role}`), "unused", role],
+  );
+  const userId = row.rows[0].id;
+  return { userId, cookie: `session=${encodeURIComponent(createSessionToken({ user_id: userId, role }, process.env))}` };
+}
 
 beforeAll(async () => {
   if (!ADMIN_USERNAME || !ADMIN_PASSWORD) {
@@ -96,4 +125,56 @@ describe("POST /api/assistant", () => {
     const res = await postAssistant({ message: "a".repeat(2001) }, adminCookie);
     expect(res.status).toBe(400);
   });
+
+  it.each(["/api/assistant", "/api/assistant/sources"] as const)(
+    "401s malformed raw JSON without a session on %s",
+    async (path) => {
+      const res = await postRaw(path, '{"message":');
+      expect(res.status, await res.text()).toBe(401);
+    },
+  );
+
+  it.each(["/api/assistant", "/api/assistant/sources"] as const)(
+    "400s malformed raw JSON for an allowed admin on %s",
+    async (path) => {
+      const res = await postRaw(path, '{"message":', adminCookie);
+      expect(res.status, await res.text()).toBe(400);
+    },
+  );
+});
+
+describe("Assistant stays an Admin/Cleaner surface", () => {
+  afterAll(async () => {
+    await owner?.close();
+  });
+
+  for (const role of ["storekeeper", "purchasing"] as const) {
+    it.skipIf(!databaseUrl)(`403s a ${role} on chat and source inspection`, async () => {
+      const { cookie } = await stocktakeRoleCookie(role);
+
+      for (const body of [{ message: "what is on the leaderboard?" }, {}, { message: 42 }]) {
+        const chat = await postAssistant(body, cookie);
+        expect(chat.status, await chat.text()).toBe(403);
+      }
+
+      for (const body of [{ query: "cleaning" }, {}, { property_id: "not-a-number" }]) {
+        const sources = await fetch(new URL("/api/assistant/sources", baseUrl), {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie },
+          body: JSON.stringify(body),
+        });
+        expect(sources.status, await sources.text()).toBe(403);
+      }
+    });
+
+    it.skipIf(!databaseUrl)(`403s a ${role} before parsing malformed raw JSON on both routes`, async () => {
+      const { cookie } = await stocktakeRoleCookie(role);
+
+      const chat = await postRaw("/api/assistant", '{"message":', cookie);
+      expect(chat.status, await chat.text()).toBe(403);
+
+      const sources = await postRaw("/api/assistant/sources", '{"query":', cookie);
+      expect(sources.status, await sources.text()).toBe(403);
+    });
+  }
 });

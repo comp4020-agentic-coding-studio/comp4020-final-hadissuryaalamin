@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Catalogue · StayCrew</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/staycrew-icon-32.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/stocktake/common.css" />
+    <link rel="stylesheet" href="/stocktake/catalogue.css" />
+    <link rel="stylesheet" href="/stocktake/item-editor.css" />
+  </head>
+  <body data-page="catalogue" data-role="stocktake">
+    <main id="stocktake-catalogue" class="st-page"></main>
+
+    <script src="/shell.js"></script>
+    <script src="/session.js"></script>
+    <script src="/stocktake/api.js"></script>
+    <script src="/stocktake/components.js"></script>
+    <script src="/stocktake/images.js"></script>
+    <script src="/stocktake/suppliers.js"></script>
+    <script src="/stocktake/item-editor.js"></script>
+    <script src="/stocktake/high-to.js"></script>
+    <script src="/stocktake/catalogue.js"></script>
+    <script>
+      (async function () {
+        try {
+          const identity = await StayCrewSession.requireRole(["admin"]);
+          const controller = StocktakeCatalogue.mount({ role: identity.role });
+          await controller.load();
+        } catch (error) {
+          // requireRole redirects a signed-out or wrong-role visitor.
+        }
+      })();
+    </script>
+  </body>
+</html>

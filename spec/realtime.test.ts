@@ -1,5 +1,7 @@
-import { beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { WebSocket } from "ws";
+import { createSessionToken } from "../src/auth/session.ts";
+import { PostgresDatabase } from "../src/db/postgres.ts";
 
 // WebSocket-layer contract tests — task 006. Same running-instance pattern
 // as spec/http.test.ts (fetch against `baseUrl`, same admin-seed login
@@ -12,6 +14,17 @@ const baseUrl = inject("baseUrl");
 
 const ADMIN_USERNAME = process.env.SEED_ADMIN_USERNAME;
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD;
+const databaseUrl = process.env.DATABASE_URL;
+const owner = databaseUrl ? new PostgresDatabase(databaseUrl) : null;
+
+/** Creates a Stocktake-only user and returns a valid signed cookie for it. */
+async function stocktakeRoleCookie(role: "storekeeper" | "purchasing"): Promise<string> {
+  const row = await owner!.query<{ id: number }>(
+    `INSERT INTO staycrew.users (username, password_hash, role) VALUES ($1, $2, $3) RETURNING id`,
+    [`ws-${role}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, "unused", role],
+  );
+  return `session=${encodeURIComponent(createSessionToken({ user_id: row.rows[0].id, role }, process.env))}`;
+}
 
 async function login(username: string, password: string): Promise<string> {
   const res = await fetch(new URL("/login", baseUrl), {
@@ -98,6 +111,8 @@ interface SocketHandle {
   messages: RealtimeMessage[];
   /** Resolves with the first (already-seen or future) message matching `predicate`, or rejects after `timeoutMs`. */
   waitFor(predicate: (msg: RealtimeMessage) => boolean, timeoutMs?: number): Promise<RealtimeMessage>;
+  /** Resolves when the server closes the socket. */
+  closed: Promise<void>;
   close(): void;
 }
 
@@ -110,6 +125,7 @@ function connectSocket(cookie: string): Promise<SocketHandle> {
 
     const messages: RealtimeMessage[] = [];
     const waiters: { predicate: (msg: RealtimeMessage) => boolean; settle: (msg: RealtimeMessage) => void }[] = [];
+    const closed = new Promise<void>((resolve) => ws.once("close", () => resolve()));
 
     ws.on("message", (data) => {
       const msg = JSON.parse(data.toString()) as RealtimeMessage;
@@ -125,6 +141,7 @@ function connectSocket(cookie: string): Promise<SocketHandle> {
     ws.once("open", () => {
       resolve({
         messages,
+        closed,
         waitFor(predicate, timeoutMs = 3000) {
           const already = messages.find(predicate);
           if (already) return Promise.resolve(already);
@@ -168,6 +185,22 @@ beforeAll(async () => {
     );
   }
   adminCookie = await login(ADMIN_USERNAME, ADMIN_PASSWORD);
+});
+
+afterAll(async () => {
+  await owner?.close();
+});
+
+describe("the property app stays an Admin/Cleaner surface", () => {
+  for (const role of ["storekeeper", "purchasing"] as const) {
+    it.skipIf(!databaseUrl)(`403s a ${role} on the property, leaderboard and status routes`, async () => {
+      const cookie = await stocktakeRoleCookie(role);
+      for (const path of ["/api/properties", "/api/leaderboard", "/api/me"]) {
+        const res = await request(path, { cookie });
+        expect(res.status, `${path} for ${role}: ${await res.text()}`).toBe(403);
+      }
+    });
+  }
 });
 
 describe("realtime broadcasts over /ws", () => {
@@ -232,6 +265,23 @@ describe("realtime broadcasts over /ws", () => {
 
       const msg = await socket.waitFor((m) => m.type === "ranks:changed");
       expect(msg).toEqual({ type: "ranks:changed" });
+    } finally {
+      socket.close();
+    }
+  });
+
+  it("closes a deleted cleaner's socket and stops its broadcasts", async () => {
+    const cleaner = await createAndLoginCleaner(adminCookie);
+    const socket = await connectSocket(cleaner.cookie);
+    try {
+      const deleted = await request(`/api/cleaners/${cleaner.userId}`, { method: "DELETE", cookie: adminCookie });
+      expect(deleted.status, await deleted.text()).toBe(204);
+      await socket.closed;
+
+      const other = await createAndLoginCleaner(adminCookie);
+      await setRank(adminCookie, other.userId, "legend");
+      await waitForSettled(socket);
+      expect(socket.messages.filter((m) => m.type === "ranks:changed")).toHaveLength(0);
     } finally {
       socket.close();
     }

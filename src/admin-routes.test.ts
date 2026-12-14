@@ -13,6 +13,7 @@ import type { CleanerRow, PickRow } from "./db/types.ts";
 // it on rank-changing routes, without standing up a real WebSocket.
 vi.mock("./realtime/broadcast.ts", () => ({
   broadcast: vi.fn(),
+  disconnectUser: vi.fn(),
   registerClient: vi.fn(),
 }));
 import { broadcast } from "./realtime/broadcast.ts";

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { broadcast, registerClient } from "./broadcast.ts";
+import { broadcast, disconnectUser, registerClient } from "./broadcast.ts";
 
 // Unit tests for the in-memory client registry/broadcast, in isolation: no
 // Fastify app, no real `ws` server, no network. A fake "socket" is just the
@@ -14,6 +14,9 @@ function fakeSocket(readyState: number = OPEN) {
   return {
     readyState,
     send: vi.fn(),
+    close: vi.fn(() => {
+      handlers.get("close")?.();
+    }),
     on: vi.fn((event: string, handler: () => void) => {
       handlers.set(event, handler);
     }),
@@ -54,6 +57,32 @@ describe("registerClient", () => {
     broadcast({ type: "ranks:changed" });
 
     expect(socket.send).not.toHaveBeenCalled();
+  });
+});
+
+describe("disconnectUser", () => {
+  it("closes and unregisters only the sockets registered for that user", () => {
+    const target = fakeSocket();
+    const other = fakeSocket();
+    registerClient(target as never, 11);
+    registerClient(other as never, 12);
+
+    disconnectUser(11);
+
+    expect(target.close).toHaveBeenCalledTimes(1);
+    expect(other.close).not.toHaveBeenCalled();
+    broadcast({ type: "ranks:changed" });
+    expect(target.send).not.toHaveBeenCalled();
+    expect(other.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves sockets with no user association connected", () => {
+    const anonymous = fakeSocket();
+    registerClient(anonymous as never);
+
+    disconnectUser(11);
+
+    expect(anonymous.close).not.toHaveBeenCalled();
   });
 });
 

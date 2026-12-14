@@ -503,3 +503,40 @@ describe("releaseProperty", () => {
     });
   });
 });
+
+describe("new Stocktake roles are locked out of the property app", () => {
+  for (const role of ["storekeeper", "purchasing"] as const) {
+    it(`403s a ${role} session on every property, leaderboard and status route`, async () => {
+      const db = createConnection(":memory:");
+      const app = buildApp(db);
+      const headers = { cookie: cookieHeader(99, role) };
+      for (const url of ["/api/me", "/api/leaderboard", "/api/properties"]) {
+        const res = await app.inject({ method: "GET", url, headers });
+        expect(res.statusCode, `${url} for ${role}`).toBe(403);
+      }
+      const claim = await app.inject({
+        method: "POST",
+        url: "/api/picks",
+        headers,
+        payload: { property_id: 1 },
+      });
+      expect(claim.statusCode, `POST /api/picks for ${role}`).toBe(403);
+      await app.close();
+    });
+  }
+
+  it("still admits Admin and Cleaner to the property app", async () => {
+    const db = createConnection(":memory:");
+    const app = buildApp(db);
+    const admin = await app.inject({ method: "GET", url: "/api/properties", headers: { cookie: cookieHeader(1, "admin") } });
+    expect(admin.statusCode).toBe(200);
+    const cleanerId = insertCleaner(db, "still-allowed");
+    const cleaner = await app.inject({
+      method: "GET",
+      url: "/api/leaderboard",
+      headers: { cookie: cookieHeader(cleanerId, "cleaner") },
+    });
+    expect(cleaner.statusCode).toBe(200);
+    await app.close();
+  });
+});

@@ -7,6 +7,7 @@ StayCrew is for teams that clean short-stay rentals. It helps you track reviews,
 - **Manage the team.** Admins create accounts, update the property list, and enter monthly reviews. StayCrew uses those reviews to rank cleaners.
 - **Choose regular properties.** Cleaners can see their rank and which properties are available. Your rank sets how many you can reserve.
 - **Ask a question.** Use the assistant on the home page to look up a cleaning procedure. If an Admin has linked your account, you can also ask in Slack.
+- **Count stock and order supplies.** Storekeepers count stock on a phone, Purchasing approves supplier orders, and Admins maintain the Catalogue. Stocktake is available to accounts with those roles.
 
 ## Using the assistant
 

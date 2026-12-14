@@ -1,0 +1,125 @@
+/* S16 Stocktake accounts (task T29). Scoped to the accounts page. */
+
+.st-accounts { display: grid; gap: 1rem; }
+.st-accounts-head h1 { margin: 0; }
+.st-desktop-only { display: inline; }
+.st-accounts-layout { display: grid; gap: 1rem; }
+
+/* Single bordered table card on both desktop and phone. */
+.st-accounts-list {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.st-accounts-table { width: 100%; border-collapse: collapse; margin: 0; background: var(--surface); }
+.st-accounts-table thead th {
+  text-transform: none;
+  letter-spacing: 0;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.st-accounts-table tbody td {
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.st-accounts-table tbody tr:last-child td { border-bottom: 0; }
+
+/* Light-mint Active badge and soft role chips matching S16 mockups. */
+.st-accounts-table .st-status {
+  border-radius: 0.45rem;
+  border-color: transparent;
+  padding: 0.22rem 0.65rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.st-accounts-table .st-status.st-active {
+  background: var(--green-100);
+  border-color: transparent;
+  color: var(--green-900);
+}
+.st-accounts-table .st-role-storekeeper {
+  color: #1d4ed8;
+  background: #dbeafe;
+  border-color: transparent;
+}
+.st-accounts-table .st-role-purchasing {
+  color: var(--amber-700);
+  background: #fef3c7;
+  border-color: transparent;
+}
+
+.st-account-create {
+  display: grid;
+  gap: 0.85rem;
+  align-content: start;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.st-account-create h2 { margin: 0; font-size: 1.1rem; }
+.st-account-form { display: grid; gap: 0.85rem; }
+.st-account-form > label { display: grid; gap: 0.3rem; font-weight: 600; font-size: 0.88rem; color: var(--text); }
+.st-account-form input { min-height: 2.75rem; }
+.st-role-choice-group { display: flex; flex-wrap: nowrap; gap: 0.5rem; margin: 0; padding: 0; border: 0; }
+.st-role-choice-group legend { padding: 0 0 0.35rem; font-size: 0.88rem; font-weight: 600; color: var(--text); }
+.st-role-choice {
+  position: relative;
+  display: inline-flex;
+  flex: 1 1 0;
+  justify-content: center;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+.st-role-choice:hover { background: var(--surface-sunk); }
+.st-role-choice:has(input:checked) {
+  border-color: var(--green-600);
+  background: var(--green-100);
+  color: var(--green-900);
+  font-weight: 700;
+}
+.st-role-choice:has(input:focus-visible) { outline: 3px solid var(--green-600); outline-offset: 2px; }
+.st-role-choice input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.st-account-form .primary { min-height: 2.75rem; width: 100%; border-radius: 10px; }
+
+@media (min-width: 900px) {
+  .st-accounts-layout { grid-template-columns: minmax(0, 1.45fr) minmax(19rem, 1fr); align-items: start; }
+}
+
+/* Phone: compact inline rows (username left, role + status chips right) inside one card. */
+@media (max-width: 720px) {
+  .st-desktop-only { display: none; }
+  .st-accounts-table { display: block; width: 100%; }
+  .st-accounts-table thead { display: none; }
+  .st-accounts-table tbody { display: block; }
+  .st-accounts-table tr {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.9rem 1rem;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    margin: 0;
+    background: var(--surface);
+  }
+  .st-accounts-table tr:last-child { border-bottom: 0; }
+  .st-accounts-table td { display: block; padding: 0; border: 0; }
+  .st-accounts-table td::before { content: none; }
+  .st-accounts-table td:first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .st-accounts-table td:not(:first-child) { flex: none; }
+}

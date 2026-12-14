@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { join, resolve } from "node:path";
 import { startPostgresTestServer } from "./postgres-test-server.ts";
 import { PostgresDatabase } from "../src/db/postgres.ts";
+import { STOCKTAKE_TABLES } from "../integration/postgres/stocktake-fixture.ts";
 import { IMPORT_TABLES } from "./import-sqlite-postgres.ts";
 
 async function runVitest(args: string[], env: NodeJS.ProcessEnv): Promise<number> {
@@ -50,6 +51,11 @@ async function main() {
     try {
       await owner.query("TRUNCATE staycrew.doc_chunks");
       await owner.query(`TRUNCATE ${IMPORT_TABLES.map((table) => `staycrew.${table.name}`).join(", ")} RESTART IDENTITY CASCADE`);
+      // The database suites leave Stocktake fixtures behind. Reset the feature
+      // tables and its sequences so the HTTP contracts start from a known state.
+      await owner.query(`TRUNCATE ${STOCKTAKE_TABLES.map((table) => `staycrew.${table}`).join(", ")} RESTART IDENTITY CASCADE`);
+      await owner.query("ALTER SEQUENCE staycrew.stocktake_po_number_seq RESTART WITH 1");
+      await owner.query("ALTER SEQUENCE staycrew.stocktake_count_line_revision_seq RESTART WITH 1");
       await owner.query(`CREATE ROLE staycrew_http_runtime LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; GRANT staycrew_backend TO staycrew_http_runtime`);
     } finally { await owner.close(); }
     const runtimeUrl = new URL(server.url);

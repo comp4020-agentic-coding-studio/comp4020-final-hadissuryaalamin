@@ -6,7 +6,7 @@ import { PostgresDatabase, type ApplicationDatabase } from "../../db/postgres.ts
 import type { CleanerRow, PropertyRow } from "../../db/types.ts";
 import { PreferredPropertyPostgres } from "./postgres.ts";
 import type { Rank } from "./ranking/index.ts";
-import { broadcast } from "../../realtime/broadcast.ts";
+import { broadcast, disconnectUser } from "../../realtime/broadcast.ts";
 
 import { createProperty, propertyNameTaken } from "./properties/index.ts";
 import { applyCapDrops, applyReviewBatch, currentPeriod, getReviewsSummary, recomputeAndApply, type ReviewBatchItem } from "./reviews/index.ts";
@@ -192,6 +192,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Appl
       if (db instanceof PostgresDatabase) {
         const deleted = await new PreferredPropertyPostgres(db).deleteCleaner(cleanerId);
         if (!deleted) return reply.code(404).send({ error: "Not found" });
+        disconnectUser(cleanerId);
         broadcast({ type: "ranks:changed" });
         await log(request, "delete-cleaner", "ok", name);
         return reply.code(204).send();
@@ -205,6 +206,7 @@ export default async function adminRoutes(app: FastifyInstance, opts: { db: Appl
         recomputeAndApply(db);
       });
       run(cleanerId);
+      disconnectUser(cleanerId);
       await log(request, "delete-cleaner", "ok", name);
 
       return reply.code(204).send();

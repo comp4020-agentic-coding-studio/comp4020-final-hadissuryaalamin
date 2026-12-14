@@ -18,6 +18,11 @@
     pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+    checklist: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="m8 10 1.5 1.5L12 9"/><path d="m8 15 1.5 1.5L12 14"/><path d="M14 11h3M14 16h3"/>',
+    basket: '<path d="M1.5 5h1.7l2.2 11"/><path d="M4 9h16l-2 7H5.4"/><circle cx="8.5" cy="19.5" r="1.5"/><circle cx="16" cy="19.5" r="1.5"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    catalog: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    user: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
     plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
     minus: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
     upload: '<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
@@ -47,6 +52,25 @@
       ["properties", "/properties.html", "Properties", "building"],
       ["reviews", "/reviews.html", "Reviews", "star"],
       ["home", "/home.html", "Assistant", "chat"],
+      ["stocktake", "/stocktake-catalogue.html", "Stocktake", "check"],
+    ],
+    // Admin inside the Stocktake area keeps a clear route back to the
+    // existing administration.
+    stocktake: [
+      ["orders", "/stocktake-orders.html", "Orders", "basket"],
+      ["history", "/stocktake-history.html", "History", "clock"],
+      ["catalogue", "/stocktake-catalogue.html", "Catalogue", "catalog"],
+      ["accounts", "/stocktake-accounts.html", "Accounts", "user"],
+      ["admin", "/admin.html", "Administration", "shield"],
+    ],
+    storekeeper: [
+      ["count", "/stocktake-count.html", "Count", "checklist"],
+      ["orders", "/stocktake-orders.html", "Orders", "basket"],
+      ["history", "/stocktake-history.html", "History", "clock"],
+    ],
+    purchasing: [
+      ["orders", "/stocktake-orders.html", "Orders", "basket"],
+      ["history", "/stocktake-history.html", "History", "clock"],
     ],
     cleaner: [
       ["cleaner", "/cleaner.html", "My properties", "building"],
@@ -54,12 +78,30 @@
     ],
   };
 
+  const ROLE_LABELS = { admin: "Admin", cleaner: "Cleaner", storekeeper: "Storekeeper", purchasing: "Purchasing" };
+
+  const DEFAULT_CRUMBS = {
+    count: "Stock count",
+    orders: "Orders",
+    history: "History",
+    catalogue: "Catalogue / Items",
+    accounts: "Accounts",
+  };
+
+  const HOME_BY_ROLE = {
+    storekeeper: "/stocktake-count.html",
+    purchasing: "/stocktake-orders.html",
+    stocktake: "/stocktake-orders.html",
+    admin: "/home.html",
+    cleaner: "/home.html",
+  };
+
   const CAPS = { legend: 5, awesome: 3, normal: 0 };
 
+  const ENTITIES = { "&": "\u0026amp;", "<": "\u0026lt;", ">": "\u0026gt;", '"': "\u0026quot;", "'": "\u0026#39;" };
+
   function escapeHtml(value) {
-    const div = document.createElement("div");
-    div.textContent = value ?? "";
-    return div.innerHTML;
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ENTITIES[char]);
   }
 
   function initials(name) {
@@ -94,7 +136,7 @@
   const sidebar = document.createElement("aside");
   sidebar.className = "sidebar";
   sidebar.innerHTML = `
-    <a class="brand" href="/home.html" aria-label="StayCrew home">${LOGO}
+    <a class="brand" id="shell-brand" href="/home.html" aria-label="StayCrew home">${LOGO}
       <span class="brand-text"><strong>StayCrew</strong><small>Field operations</small></span>
     </a>
     <div class="meter-card" id="shell-meter" hidden>
@@ -102,7 +144,7 @@
       <div class="meter-row"><span class="segments" id="shell-meter-bar"></span><span class="meter-frac" id="shell-meter-frac"></span></div>
     </div>
     <nav class="side-nav" id="shell-nav" aria-label="Main"></nav>
-    <a class="about-card" href="/readme/">${icon("shield")}<span><small>How it works</small>About this app</span>${icon("info", "trail")}</a>
+    <a class="about-card" href="/readme/"><span><small>How it works</small>About this app</span></a>
   `;
 
   const main = document.createElement("div");
@@ -112,13 +154,15 @@
   topbar.className = "topbar";
   topbar.innerHTML = `
     <div class="top-left">
+      <a class="top-brand" id="shell-mobile-brand" href="/home.html" aria-label="StayCrew home">${LOGO}<strong>StayCrew</strong></a>
       <span class="live-chip" id="shell-live" hidden><span class="dot"></span><span id="shell-live-text">Live</span></span>
-      <span class="top-crumb">${icon("pin")}<span id="shell-crumb"></span></span>
+      <span class="top-crumb"><span id="shell-crumb"></span></span>
     </div>
     <div class="top-right">
+      <span id="shell-status" class="top-status" hidden></span>
       <span id="shell-tier"></span>
       <span class="user-chip"><span class="user-text"><span id="whoami">loading…</span><small id="shell-role"></small></span><span id="shell-avatar">${avatar("?")}</span></span>
-      <button id="logout" type="button" class="ghost icon-text">${icon("logout")}<span>Sign out</span></button>
+      <button id="logout" type="button" class="signout-btn" aria-label="Sign out">Sign out</button>
     </div>
   `;
 
@@ -138,6 +182,26 @@
   app.append(sidebar, main);
   document.body.prepend(app, mobileNav);
 
+  // Sign out is shared chrome, so every page gets it from here.
+  document.getElementById("logout").addEventListener("click", async () => {
+    await fetch("/logout", { method: "POST" });
+    location.href = "/";
+  });
+
+  // Hide the protected chrome until the page confirms the session, so no
+  // Admin control is ever painted for another role while /api/session is in
+  // flight. StayCrew.reveal() is called by StayCrewSession.requireRole.
+  app.hidden = true;
+  mobileNav.hidden = true;
+
+  let customCrumb = null;
+
+  function defaultCrumb(items) {
+    if (Object.prototype.hasOwnProperty.call(DEFAULT_CRUMBS, page)) return DEFAULT_CRUMBS[page];
+    const current = items.find(([key]) => key === page);
+    return current ? current[2] : "";
+  }
+
   function renderNav() {
     const items = NAV[role] ?? [];
     const html = items
@@ -148,10 +212,14 @@
       .join("");
     document.getElementById("shell-nav").innerHTML = html;
     mobileNav.innerHTML = html;
-    mobileNav.hidden = items.length === 0;
-    const current = items.find(([key]) => key === page);
-    document.getElementById("shell-crumb").textContent = current ? current[2] : "";
+    mobileNav.hidden = !revealed || items.length === 0;
+    const homeHref = HOME_BY_ROLE[role] ?? "/home.html";
+    document.getElementById("shell-brand").setAttribute("href", homeHref);
+    document.getElementById("shell-mobile-brand").setAttribute("href", homeHref);
+    document.getElementById("shell-crumb").textContent = customCrumb !== null ? customCrumb : defaultCrumb(items);
   }
+
+  let revealed = false;
 
   renderNav();
 
@@ -170,9 +238,39 @@
       renderNav();
     },
 
+    setBreadcrumb(text) {
+      customCrumb = text ? String(text) : null;
+      const items = NAV[role] ?? [];
+      document.getElementById("shell-crumb").textContent = customCrumb !== null ? customCrumb : defaultCrumb(items);
+    },
+
+    setHeaderStatus(text, variant) {
+      const slot = document.getElementById("shell-status");
+      if (!slot) return;
+      if (!text) {
+        slot.hidden = true;
+        slot.className = "top-status";
+        slot.innerHTML = "";
+        return;
+      }
+      const cls = variant === "saved" || variant === "unsaved" || variant === "saving" ? " " + variant : "";
+      const leading = variant === "saved" ? icon("check") : "";
+      slot.hidden = false;
+      slot.className = "top-status" + cls;
+      slot.innerHTML = leading + "<span>" + escapeHtml(text) + "</span>";
+    },
+
+    /** Shows the protected chrome once the session has been verified. */
+    reveal() {
+      if (revealed) return;
+      revealed = true;
+      app.hidden = false;
+      renderNav();
+    },
+
     setUser(name, userRole, rank) {
       document.getElementById("whoami").textContent = name;
-      document.getElementById("shell-role").textContent = userRole === "admin" ? "Admin" : "Cleaner";
+      document.getElementById("shell-role").textContent = ROLE_LABELS[userRole] ?? String(userRole ?? "");
       document.getElementById("shell-avatar").innerHTML = avatar(name, { me: true });
       document.getElementById("shell-tier").innerHTML = rank ? tierBadge(rank).replace('class="pill', 'class="pill lg') : "";
     },

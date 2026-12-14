@@ -1,10 +1,9 @@
 import Database from "better-sqlite3";
 import { execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { createEvalFixture } from "../../evals/fixtures.ts";
 import { createConnection } from "../../src/db/connection.ts";
 import { PostgresDatabase } from "../../src/db/postgres.ts";
@@ -50,25 +49,11 @@ const password = "postgres-fixture-only-password";
 
 beforeAll(async () => {
   process.env.SESSION_SECRET = "postgres-state-fixture-only";
-  const url = process.env.POSTGRES_TEST_URL;
-  if (!url) throw new Error("Run pnpm check:postgres to provision an isolated test database");
-  const target = new URL(url);
-  if (target.hostname !== "127.0.0.1" || target.pathname !== "/staycrew_test") {
-    throw new Error("PostgreSQL checks require the dedicated loopback staycrew_test database");
-  }
-  owner = new PostgresDatabase(url);
-  await owner.query("CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS; CREATE ROLE staycrew_probe NOLOGIN");
-  for (const file of readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql")).sort()) {
-    await owner.transaction(async (client) => { await client.query(readFileSync(join("supabase/migrations", file), "utf8")); });
-  }
-  const runtimePassword = randomBytes(24).toString("hex");
-  await owner.query(`CREATE ROLE staycrew_test_runtime LOGIN PASSWORD '${runtimePassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; GRANT staycrew_backend TO staycrew_test_runtime`);
-  const runtimeUrl = new URL(url);
-  runtimeUrl.username = "staycrew_test_runtime";
-  runtimeUrl.password = runtimePassword;
-  runtimeConnection = runtimeUrl.toString();
-  runtime = new PostgresDatabase(runtimeUrl.toString());
-  peer = new PostgresDatabase(runtimeUrl.toString());
+  // Roles and migrations are applied once by integration/postgres/global-setup.ts.
+  owner = new PostgresDatabase(inject("postgresOwnerUrl"));
+  runtimeConnection = inject("postgresRuntimeUrl");
+  runtime = new PostgresDatabase(runtimeConnection);
+  peer = new PostgresDatabase(runtimeConnection);
   accounts = new PostgresAccounts(runtime);
   repo = new PreferredPropertyPostgres(runtime);
   second = new PreferredPropertyPostgres(peer);
@@ -358,8 +343,14 @@ describe("database access boundaries and constraints", () => {
     }
   });
   it("enables RLS on every table and gives non-backend readers no rows", async () => {
-    const tables = (await owner.query("SELECT relrowsecurity FROM pg_class WHERE relnamespace = 'staycrew'::regnamespace AND relkind = 'r'")).rows;
-    expect(tables).toHaveLength(18);
+    const tables = (await owner.query("SELECT relname, relrowsecurity FROM pg_class WHERE relnamespace = 'staycrew'::regnamespace AND relkind = 'r' ORDER BY relname")).rows;
+    expect(tables.map((row) => row.relname)).toEqual([
+      "assistant_usage", "cleaners", "doc_chunks", "pending_proposals", "picks",
+      "properties", "reviews", "slack_jobs",
+      "stocktake_categories", "stocktake_count_lines", "stocktake_counts", "stocktake_events",
+      "stocktake_images", "stocktake_items", "stocktake_request_lines", "stocktake_requests",
+      "stocktake_settings", "stocktake_suppliers", "users",
+    ]);
     expect(tables.every((row) => row.relrowsecurity)).toBe(true);
     await owner.transaction(async (client) => {
       await client.query("GRANT USAGE ON SCHEMA staycrew TO staycrew_probe; GRANT SELECT ON staycrew.users TO staycrew_probe");

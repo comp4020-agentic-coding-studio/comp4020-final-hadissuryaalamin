@@ -1,6 +1,12 @@
 # 0002: Who may see and change what
 
-**Status:** accepted
+**Status:** accepted, partly superseded by [0012](0012-stocktake-access.md)
+
+> **Update, 13 December 2026.** Stocktake added the Storekeeper and Purchasing
+> roles. [Decision 0012](0012-stocktake-access.md) supersedes only the
+> two-role assumption and the "no finer roles" rule below. Every property,
+> leaderboard, assistant and Slack rule in this record still applies, and
+> Cleaners still have no Stocktake access.
 
 ## The situation
 
@@ -52,6 +58,9 @@ server enforces those boundaries.
   nothing; the server refuses it rather than inventing a meaning.
 - **No finer roles.** There is one Admin and a few Cleaners. A "manager" or
   "read-only" role would add complexity the business does not need.
+  *Superseded for Stocktake by [0012](0012-stocktake-access.md): the
+  Storekeeper and Purchasing roles are separate, and each account still has
+  exactly one role.*
 
 ## Where the server checks it
 

@@ -5,6 +5,10 @@ dist/
 *.log
 data/
 
+# Playwright browser-test output
+test-results/
+playwright-report/
+
 # Database exports may contain account hashes and Slack mappings.
 *.db
 *.db-wal

@@ -100,6 +100,7 @@
 
     <script src="/realtime.js"></script>
     <script src="/shell.js"></script>
+    <script src="/session.js"></script>
     <script>
       const { icon, escapeHtml } = StayCrew;
       const reviewRows = document.getElementById("review-rows");
@@ -137,23 +138,16 @@
           throw new Error("not signed in");
         }
         if (res.status === 403) {
-          location.href = "/cleaner.html";
+          location.href = "/home.html";
           throw new Error("not an admin");
         }
         return res;
       }
 
       async function confirmAdmin() {
-        const res = await fetch("/api/me");
-        if (res.status === 401) {
-          location.href = "/";
-          throw new Error("not signed in");
-        }
-        if (res.status === 200) {
-          location.href = "/cleaner.html";
-          throw new Error("not an admin");
-        }
-        StayCrew.setUser("admin", "admin");
+        // The database role is authoritative; requireRole hides the shell
+        // until /api/session answers and redirects a non-Admin.
+        await StayCrewSession.requireRole("admin");
       }
 
       async function loadCleaners() {
@@ -307,11 +301,6 @@
           csvInput.value = "";
           showFile();
         }
-      });
-
-      document.getElementById("logout").addEventListener("click", async () => {
-        await fetch("/logout", { method: "POST" });
-        location.href = "/";
       });
 
       (async () => {
