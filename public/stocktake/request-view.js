@@ -23,9 +23,12 @@
     return "$" + Number(price).toFixed(2);
   }
 
-  function quantity(label, value) {
+  function qtyCell(label, value) {
     const shown = value === null || value === undefined ? "—" : value;
-    return "<div><dt>" + label + "</dt><dd>" + C.escape(shown) + "</dd></div>";
+    return (
+      '<span class="st-qty-label">' + label + "</span>" +
+      '<span class="st-qty-value">' + C.escape(shown) + "</span>"
+    );
   }
 
   // FR-11 and FR-35: name each increase so the applied percentage is readable.
@@ -57,19 +60,21 @@
     const adjustments = line.adjustments && line.adjustments.length
       ? '<ul class="st-adjustments">' + line.adjustments.map(adjustmentHtml).join("") + "</ul>"
       : "";
+    const reason = dropped || adjustments
+      ? '<div class="st-reason">' + dropped + adjustments + "</div>"
+      : '<span class="st-muted">—</span>';
     return (
-      '<article class="st-request-line">' +
+      '<tr class="st-request-line">' +
+      '<td class="st-cell-item">' +
       C.itemIdentity(line, { increase: increaseLabel(line) }) +
-      '<dl class="kv st-quantities">' +
-      quantity("Requested", line.requested) +
-      quantity("Confirmed", line.confirmed) +
-      quantity("Received", line.received) +
-      quantity("Short", line.short) +
-      "</dl>" +
       '<p class="st-price">' + C.escape(money(line.price)) + "</p>" +
-      dropped +
-      adjustments +
-      "</article>"
+      "</td>" +
+      '<td class="st-cell-qty">' + qtyCell("Requested", line.requested) + "</td>" +
+      '<td class="st-cell-qty">' + qtyCell("Confirmed", line.confirmed) + "</td>" +
+      '<td class="st-cell-qty">' + qtyCell("Received", line.received) + "</td>" +
+      '<td class="st-cell-qty">' + qtyCell("Short", line.short) + "</td>" +
+      '<td class="st-cell-reason">' + reason + "</td>" +
+      "</tr>"
     );
   }
 
@@ -113,7 +118,17 @@
       '<div class="st-request-badges">' + C.statusBadge(detail.status) + partly + shortBadge + "</div></div>" +
       readOnly +
       reject +
-      '<div class="st-request-lines">' + (detail.lines || []).map(lineHtml).join("") + "</div>" +
+      '<div class="st-request-table-wrap"><table class="st-request-table">' +
+      "<thead><tr>" +
+      '<th scope="col">Item</th>' +
+      '<th scope="col">Requested</th>' +
+      '<th scope="col">Confirmed</th>' +
+      '<th scope="col">Received</th>' +
+      '<th scope="col">Short</th>' +
+      '<th scope="col">Reason and evidence</th>' +
+      "</tr></thead>" +
+      "<tbody>" + (detail.lines || []).map(lineHtml).join("") + "</tbody>" +
+      "</table></div>" +
       timelineHtml(detail.timeline) +
       "</div>"
     );

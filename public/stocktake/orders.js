@@ -22,18 +22,35 @@
     return role === "purchasing" ? "pending" : "all";
   }
 
+  function formatDate(iso) {
+    if (!iso) return "";
+    const parts = new Intl.DateTimeFormat("en-AU", {
+      timeZone: "Australia/Sydney",
+      day: "numeric",
+      month: "short",
+    }).formatToParts(new Date(iso));
+    const part = (type) => (parts.find((entry) => entry.type === type) || {}).value || "";
+    return part("day") + " " + part("month");
+  }
+
   function requestCardHtml(request) {
     const supplier = request.supplier_name || "No supplier";
     const po = request.po_number || "No PO number";
     const partly = request.partly_received
       ? '<span class="pill st-status st-incoming">Partly received</span>'
       : "";
+    // Pending requests read as "Pending approval" in the list.
+    const badge =
+      request.status === "pending"
+        ? '<span class="pill st-status st-pending">Pending approval</span>'
+        : C.statusBadge(request.status);
     return (
       '<button type="button" class="st-request-card" data-action="open-request" data-request-id="' +
       C.escape(request.id) + '">' +
-      '<span class="st-request-main"><strong>' + C.escape(supplier) + "</strong>" +
-      "<small>" + C.escape(po) + " · " + C.escape(request.line_count) + " items</small></span>" +
-      '<span class="st-request-meta">' + C.statusBadge(request.status) + partly + "</span>" +
+      '<span class="st-request-main"><strong>' + C.escape(po) + " · " + C.escape(supplier) + "</strong></span>" +
+      '<span class="st-request-items">' + C.escape(request.line_count) + " items</span>" +
+      '<span class="st-request-created">' + C.escape(formatDate(request.created_at)) + "</span>" +
+      '<span class="st-request-meta">' + badge + partly + "</span>" +
       "</button>"
     );
   }
@@ -62,14 +79,17 @@
         ? '<p class="st-note">A request replaced by a newer count is hidden from this list.</p>'
         : "";
     const body = requests.length
-      ? '<div class="st-request-columns" aria-hidden="true"><span>Supplier</span><span>Status</span></div>' +
+      ? '<div class="st-request-columns" aria-hidden="true"><span>PO and supplier</span><span>Items</span><span>Created</span><span>Status</span></div>' +
         '<div class="st-request-list">' + requests.map(requestCardHtml).join("") + "</div>"
       : C.empty("No requests", "Nothing matches this filter.");
     return (
       '<div class="st-orders">' +
       '<div class="st-orders-head"><div><h1>Orders</h1>' +
       '<p class="st-count-meta">' + C.escape(ROLE_LABELS[options.role] || "") + "</p></div></div>" +
-      '<div class="st-toolbar"><label class="st-search"><span class="st-search-label">Search</span>' +
+      '<div class="st-toolbar"><label class="st-search">' +
+      '<span class="st-search-icon" aria-hidden="true">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+      "</span>" +
       '<input id="st-order-search" type="search" placeholder="PO number or supplier" value="' +
       C.escape(options.query || "") + '"></label></div>' +
       tabs +
