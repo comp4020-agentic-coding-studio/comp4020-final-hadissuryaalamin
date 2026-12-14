@@ -31,6 +31,14 @@
   --danger: #dc2626;
   --danger-soft: #fef2f2;
   --danger-border: #fecaca;
+  /* Warm amber for missing data and warnings; real errors stay red. */
+  --amber-700: #b45309;
+  --amber-50: #fffbeb;
+  --amber-200: #fde68a;
+  /* Light-blue info banners. */
+  --info-bg: #eff6ff;
+  --info-border: #dbeafe;
+  --info-text: #1e3a8a;
   --ok: var(--green-800);
   --accent: var(--green-800);
   --accent-hover: var(--green-900);

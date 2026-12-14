@@ -16,24 +16,63 @@
 /* Short tab labels ("All") would otherwise be narrower than 44 px. */
 .st-page .segmented button { min-width: 2.75rem; }
 
-/* Status badges: text plus colour, never colour alone. */
-.st-status { white-space: nowrap; }
+/* Status badges: text plus colour, never colour alone. Sentence case, filled
+   green for active/ok and filled amber for pending/warning. */
+.st-status { white-space: nowrap; text-transform: none; }
 /* Pills are inline-flex; keep them from stretching when a grid card stretches its items. */
 .st-page .pill { justify-self: start; }
-.st-status.st-pending { color: #92400e; background: #fffbeb; border-color: #fde68a; }
-.st-status.st-incoming { color: #1e40af; background: #eff6ff; border-color: #bfdbfe; }
-.st-status.st-received, .st-status.st-ok { color: var(--green-800); background: var(--green-50); border-color: var(--green-100); }
+.st-status.st-pending, .st-status.st-order { color: var(--amber-700); background: var(--amber-50); border-color: var(--amber-200); }
+.st-status.st-incoming { color: #1e40af; background: var(--info-bg); border-color: #bfdbfe; }
+.st-status.st-received, .st-status.st-ok, .st-status.st-active { color: var(--green-800); background: var(--green-50); border-color: var(--green-100); }
 .st-status.st-closed { color: var(--text-muted); background: var(--surface-sunk); border-color: var(--border); }
 .st-status.st-rejected, .st-status.st-short { color: #991b1b; background: var(--danger-soft); border-color: var(--danger-border); }
 .st-status.st-replaced { color: #6b21a8; background: #faf5ff; border-color: #e9d5ff; }
-.st-status.st-order { color: #92400e; background: #fffbeb; border-color: #fde68a; }
 .st-status.st-no_supplier { color: var(--text-muted); background: var(--surface-sunk); border-color: var(--border-strong); }
+
+/* Generic status badge (sentence case, filled green/amber). */
+.st-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.12rem 0.6rem; border-radius: 8px; font-size: 0.72rem; font-weight: 700; text-transform: none; white-space: nowrap; }
+.st-badge.st-ok, .st-badge.st-active { color: var(--green-800); background: var(--green-50); border: 1px solid var(--green-100); }
+.st-badge.st-pending, .st-badge.st-warning { color: var(--amber-700); background: var(--amber-50); border: 1px solid var(--amber-200); }
 
 /* Item identity */
 .st-item { min-width: 0; }
 .st-item .st-photo { width: 3rem; height: 3rem; border-radius: 0.65rem; object-fit: cover; flex: none; background: var(--surface-sunk); }
-.st-photo-empty { display: grid; place-items: center; font-size: 0.62rem; line-height: 1.1; text-align: center; color: var(--text-muted); border: 1px dashed var(--border-strong); }
-.st-increase { display: inline-block; margin-top: 0.2rem; font-size: 0.75rem; font-weight: 700; color: #92400e; }
+/* Photo placeholders: clean rounded dashed box with a crisp camera icon. */
+.st-photo-empty {
+  display: grid;
+  place-items: center;
+  gap: 0.1rem;
+  color: var(--text-muted);
+  background: var(--surface-sunk);
+  border: 1px dashed var(--border-strong);
+  border-radius: 0.65rem;
+  overflow: hidden;
+}
+.st-photo-empty .st-photo-icon { width: 1.15rem; height: 1.15rem; opacity: 0.8; }
+.st-photo-empty .st-photo-empty-label { font-size: 0.58rem; line-height: 1; }
+/* The 3rem thumbnail shows the icon only; the accessible name stays on the box. */
+.st-photo.st-photo-empty .st-photo-empty-label { display: none; }
+/* Large editor/area variant (item editor dialog). */
+.st-dialog .st-item-photo.st-photo-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 0.75rem;
+  background: var(--surface-sunk);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.st-dialog .st-item-photo.st-photo-empty::before {
+  content: "";
+  width: 1.9rem;
+  height: 1.9rem;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1-1.6A1.5 1.5 0 0 1 9.97 3.7h4.06a1.5 1.5 0 0 1 1.27.7l1 1.6h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z'/%3E%3Ccircle cx='12' cy='12.5' r='3.2'/%3E%3C/svg%3E");
+}
+.st-increase { display: inline-block; margin-top: 0.2rem; font-size: 0.75rem; font-weight: 700; color: var(--amber-700); }
 
 /* Quantity preview */
 .st-preview { display: grid; gap: 0.6rem; }
@@ -53,10 +92,84 @@
 .st-switch { display: inline-flex; align-items: center; gap: 0.65rem; min-height: 2.75rem; font-weight: 600; color: var(--text); }
 .st-switch input { width: 2.75rem; height: 1.5rem; accent-color: var(--green-800); }
 
-/* Tabs */
+/* Tabs and filter chips: rounded rectangles with a soft mint filled active
+   state. Higher specificity than the page-level pill overrides. */
 .st-tabs { max-width: 100%; }
+.st-page .st-tabs { gap: 0.4rem; }
+.st-page .st-tabs button {
+  min-height: 2.75rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-body);
+  font-weight: 600;
+}
+.st-page .st-tabs button:hover { background: var(--surface-sunk); }
+.st-page .st-tabs button[aria-pressed="true"] {
+  background: var(--green-50);
+  border-color: var(--green-600);
+  color: var(--green-800);
+  box-shadow: inset 0 0 0 1px var(--green-600);
+}
+.st-page .st-missing-filter {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-body);
+  font-weight: 600;
+}
+.st-page .st-missing-filter:hover { background: var(--surface-sunk); }
+.st-page .st-missing-filter[aria-pressed="true"] {
+  background: var(--green-50);
+  border-color: var(--green-600);
+  color: var(--green-800);
+  box-shadow: inset 0 0 0 1px var(--green-600);
+}
 .st-count { display: inline-block; min-width: 1.4rem; margin-left: 0.3rem; padding: 0 0.35rem; border-radius: 999px; background: var(--surface-sunk); font-size: 0.72rem; font-weight: 700; }
-.st-tabs button[aria-pressed="true"] .st-count { background: rgba(255, 255, 255, 0.22); }
+.st-page .st-tabs button[aria-pressed="true"] .st-count { background: var(--green-100); color: var(--green-800); }
+
+/* Missing data uses warm amber, not error red. */
+.st-page .st-missing { color: var(--amber-700); font-weight: 600; }
+
+/* Info banners: light-blue tint with a green circular info icon. */
+.st-banner {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--info-border);
+  border-radius: 0.75rem;
+  background: var(--info-bg);
+  color: var(--info-text);
+  font-size: 0.88rem;
+}
+.st-banner .st-banner-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: var(--green-600);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.st-banner strong { color: var(--info-text); }
+
+/* Table headers: sentence case on a subtle white background. */
+.st-page thead th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+}
 
 /* Empty state */
 .st-empty { display: grid; gap: 0.35rem; justify-items: center; text-align: center; padding: 2rem 1rem; }

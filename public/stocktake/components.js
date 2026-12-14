@@ -8,6 +8,14 @@
     return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, (char) => ENTITIES[char]);
   }
 
+  // Crisp inline camera icon for photo placeholders. Decorative: the wrapping
+  // element carries the accessible "No photo" name.
+  const CAMERA_ICON =
+    '<svg class="st-photo-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1-1.6A1.5 1.5 0 0 1 9.97 3.7h4.06a1.5 1.5 0 0 1 1.27.7l1 1.6h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/>' +
+    '<circle cx="12" cy="12.5" r="3.2"/>' +
+    "</svg>";
+
   const STATUS_LABELS = {
     pending: "Pending",
     incoming: "Incoming",
@@ -34,7 +42,9 @@
     const meta = [unit, category].filter(Boolean).join(" · ");
     const photo = item.image_id
       ? '<img class="st-photo" src="/api/stocktake/images/' + encodeURIComponent(item.image_id) + '" alt="" loading="lazy" decoding="async">'
-      : '<span class="st-photo st-photo-empty" role="img" aria-label="No photo">No photo</span>';
+      : '<span class="st-photo st-photo-empty" role="img" aria-label="No photo">' +
+        CAMERA_ICON +
+        '<span class="st-photo-empty-label">No photo</span></span>';
     const increase = options.increase ? '<span class="st-increase">' + escape(options.increase) + "</span>" : "";
     return (
       '<div class="who-cell st-item">' + photo + "<span><strong>" + name + "</strong>" +
