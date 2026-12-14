@@ -5,6 +5,14 @@
 (function () {
   const C = window.StocktakeComponents;
 
+  // Matches the shared camera placeholder in components.js so the editor photo
+  // box reads the same as the catalogue thumbnails.
+  const CAMERA_ICON =
+    '<svg class="st-photo-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1-1.6A1.5 1.5 0 0 1 9.97 3.7h4.06a1.5 1.5 0 0 1 1.27.7l1 1.6h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/>' +
+    '<circle cx="12" cy="12.5" r="3.2"/>' +
+    "</svg>";
+
   const FREQUENCIES = [
     { value: "daily", label: "Daily" },
     { value: "twice_weekly", label: "Twice weekly" },
@@ -35,7 +43,11 @@
         '" alt="Item photo">'
       );
     }
-    return '<span class="st-item-photo st-photo-empty" role="img" aria-label="No photo">No photo</span>';
+    return (
+      '<span class="st-item-photo st-photo-empty" role="img" aria-label="No photo">' +
+      CAMERA_ICON +
+      '<span class="st-photo-empty-label">No photo</span></span>'
+    );
   }
 
   function parPreview(values, highToOn) {
@@ -304,6 +316,8 @@
         }
       },
     });
+
+    dialog.element.classList.add("st-item-dialog");
 
     dialog.element.addEventListener("change", async (event) => {
       const input = event.target && event.target.closest ? event.target.closest("[data-photo-input]") : null;

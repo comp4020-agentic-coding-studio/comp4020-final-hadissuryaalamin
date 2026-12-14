@@ -17,21 +17,74 @@
 .st-high-to-copy h2 { margin: 0; font-size: 1.1rem; }
 .st-high-to-copy p { margin: 0; color: var(--text-muted); }
 .st-high-to-since { color: #92400e; font-weight: 700; }
+
+/* The High TO tab keeps the soft mint active fill from the mockup. */
+.st-catalogue .st-tabs button[data-value="high-to"][aria-pressed="true"] {
+  background: var(--green-50);
+  border-color: var(--green-100);
+  color: var(--green-800);
+  box-shadow: inset 0 0 0 1px var(--green-100);
+}
+
+/* Search: no uppercase label, just a subtle icon inside the field. */
+.st-high-to .st-toolbar { align-items: center; }
+.st-high-to .st-search-iconed { position: relative; display: block; }
+.st-high-to .st-search-iconed .st-search-icon {
+  position: absolute;
+  left: 0.8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.st-high-to .st-search-iconed input { width: 100%; padding-left: 2.4rem; }
+.st-high-to .st-missing-filter { flex: none; }
+
 .st-high-to-table td { vertical-align: middle; }
-.st-high-to-table td small { display: block; color: var(--text-muted); }
-.st-high-to-table input { width: 5.5rem; min-height: 2.75rem; text-align: right; }
+.st-high-to-table .st-high-to-name { color: var(--text); }
+.st-category-pill { justify-self: start; }
+.st-high-to-table input { width: 4.5rem; min-height: 2.75rem; text-align: right; }
+.st-pct-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.st-pct-field input { width: 4.5rem; padding: 0; border: 0; background: transparent; text-align: right; font-weight: 700; }
+.st-pct-field:focus-within { outline: 2px solid var(--green-600); outline-offset: 2px; }
+.st-pct-field input:focus-visible { outline: none; }
+.st-pct-suffix { color: var(--text-muted); font-weight: 700; }
 .st-raised { color: var(--green-800); font-weight: 700; }
 
 .st-item-form { gap: 1rem; }
 .st-photo-field { display: grid; gap: 0.4rem; }
 .st-field-label { font-weight: 700; color: var(--text); }
 .st-photo-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
-.st-item-photo { width: 5.5rem; height: 5.5rem; border-radius: var(--radius); object-fit: cover; background: var(--surface-sunk); display: grid; place-items: center; color: var(--text-muted); font-size: 0.8rem; }
-.st-photo-actions { display: grid; gap: 0.5rem; }
+.st-item-photo { width: 5.5rem; height: 5.5rem; border-radius: 0.75rem; object-fit: cover; background: var(--surface-sunk); display: grid; place-items: center; color: var(--text-muted); font-size: 0.8rem; }
+/* Light-gray rounded camera placeholder, matching components.js. */
+.st-dialog .st-item-photo.st-photo-empty {
+  display: grid;
+  place-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface-sunk);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.st-dialog .st-item-photo.st-photo-empty::before { content: none; }
+.st-item-photo .st-photo-icon { width: 1.6rem; height: 1.6rem; opacity: 0.75; }
+.st-photo-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .st-photo-pick { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.4rem 1rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); font-weight: 600; cursor: pointer; }
 .st-photo-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .st-photo-pick:focus-within { outline: 2px solid var(--green-800); outline-offset: 2px; }
 .st-photo-remove { min-height: 2.75rem; color: var(--danger); }
+.st-item-form .st-switch { padding: 0.25rem 0; }
 .st-form-grid { display: grid; gap: 0.75rem; }
 .st-form-grid > label { display: grid; gap: 0.3rem; font-weight: 600; color: var(--text); }
 .st-form-grid input, .st-form-grid select, .st-form-grid textarea { min-height: 2.75rem; }
@@ -39,11 +92,51 @@
 .st-form-wide { grid-column: 1 / -1; }
 .st-par-preview { margin: 0; }
 
+/* Keep the editor footer actions visible while the form body scrolls. */
+.st-item-dialog .st-dialog-box { display: flex; flex-direction: column; overflow: hidden; }
+.st-item-dialog .st-dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 0.15rem; }
+.st-item-dialog .st-dialog-actions { flex: none; padding-top: 0.75rem; border-top: 1px solid var(--border); background: var(--surface); }
+.st-item-dialog .st-dialog-actions button { flex: 1 1 auto; }
+
 @media (min-width: 720px) {
   .st-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 720px) {
   .st-high-to-card { align-items: center; flex-wrap: nowrap; }
-  .st-high-to-table input { width: 100%; }
+  .st-high-to .st-toolbar { align-items: stretch; }
+  .st-high-to .st-search { flex: 1 1 100%; }
+  .st-high-to .st-missing-filter { align-self: flex-start; }
+
+  /* High TO rows become clean white cards on a phone. */
+  .st-high-to-table { display: block; }
+  .st-high-to-table thead { display: none; }
+  .st-high-to-table tbody { display: grid; gap: 0.75rem; }
+  .st-high-to-table tr.st-high-to-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem 0.75rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-1);
+  }
+  .st-high-to-table td { display: block; padding: 0; border: 0; min-width: 0; }
+  .st-high-to-table .st-high-to-item { grid-column: 1 / -1; display: grid; gap: 0.35rem; }
+  .st-high-to-table .st-high-to-item::before { content: none; }
+  .st-high-to-table .st-high-to-name { font-size: 1rem; overflow-wrap: anywhere; }
+  .st-high-to-table .st-high-to-par,
+  .st-high-to-table .st-high-to-raised { display: flex; flex-direction: column; gap: 0.15rem; }
+  .st-high-to-table .st-high-to-par::before,
+  .st-high-to-table .st-high-to-raised::before,
+  .st-high-to-table .st-high-to-pct::before {
+    content: attr(data-label);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .st-high-to-table .st-high-to-pct { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+  .st-high-to-table .st-pct-field { flex: none; }
+  .st-high-to-table .st-pct-field input { width: 4rem; }
 }

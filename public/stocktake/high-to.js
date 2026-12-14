@@ -7,6 +7,11 @@
 
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+  // Subtle magnifying glass that sits inside the search field.
+  const SEARCH_ICON =
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">' +
+    '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>';
+
   function raisedPar(par, pct) {
     if (par === null || par === undefined) return null;
     return Math.floor((Number(par) * (100 + Number(pct)) + 99) / 100);
@@ -52,15 +57,22 @@
     const categories = (catalogue && catalogue.categories) || [];
     const category = categories.find((entry) => Number(entry.id) === Number(item.category_id));
     const par = item.par === null || item.par === undefined ? "No PAR" : C.escape(item.par);
+    const categoryPill = category
+      ? '<span class="pill st-category-pill">' + C.escape(category.name) + "</span>"
+      : "";
     return (
       '<tr class="st-high-to-row" data-item-id="' + C.escape(item.id) + '">' +
-      '<td data-label="Item and category"><strong>' + C.escape(item.name) + "</strong>" +
-      (category ? "<small>" + C.escape(category.name) + "</small>" : "") + "</td>" +
-      '<td data-label="PAR">' + par + "</td>" +
-      '<td data-label="High TO increase"><input type="number" inputmode="numeric" min="0" max="100" step="1" value="' +
+      '<td class="st-high-to-item" data-label="Item and category">' +
+      '<strong class="st-high-to-name">' + C.escape(item.name) + "</strong>" + categoryPill + "</td>" +
+      '<td class="st-high-to-par" data-label="PAR">' + par + "</td>" +
+      '<td class="st-high-to-pct" data-label="High TO increase">' +
+      '<span class="st-pct-field">' +
+      '<input type="number" inputmode="numeric" min="0" max="100" step="1" value="' +
       C.escape(item.high_to_pct) + '" data-high-to-input="' + C.escape(item.id) +
-      '" aria-label="High TO increase for ' + C.escape(item.name) + '"> %</td>' +
-      '<td data-label="Raised PAR" class="st-raised">' + C.escape(raisedLabel(item, highToOn)) + "</td>" +
+      '" aria-label="High TO increase for ' + C.escape(item.name) + '">' +
+      '<span class="st-pct-suffix" aria-hidden="true">%</span></span></td>' +
+      '<td class="st-high-to-raised" data-label="Raised PAR">' +
+      '<span class="st-raised">' + C.escape(raisedLabel(item, highToOn)) + "</span></td>" +
       "</tr>"
     );
   }
@@ -88,9 +100,10 @@
     return (
       '<div class="st-high-to">' +
       switchHtml(highTo) +
-      '<div class="st-toolbar">' +
-      '<label class="st-search"><span class="st-search-label">Search</span>' +
-      '<input id="st-high-to-search" type="search" placeholder="Search items" value="' +
+      '<div class="st-toolbar st-high-to-toolbar">' +
+      '<label class="st-search st-search-iconed">' +
+      '<span class="st-search-icon" aria-hidden="true">' + SEARCH_ICON + "</span>" +
+      '<input id="st-high-to-search" type="search" aria-label="Search items" placeholder="Search items" value="' +
       C.escape(opts.query || "") + '"></label>' +
       '<button type="button" class="st-missing-filter" data-action="filter-zero" aria-pressed="' +
       (opts.zeroOnly ? "true" : "false") + '">0% items</button>' +
