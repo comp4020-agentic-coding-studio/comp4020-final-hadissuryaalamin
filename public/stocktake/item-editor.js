@@ -63,6 +63,17 @@
     );
   }
 
+  function formatPriceInput(value) {
+    if (value === null || value === undefined || value === "") return "";
+    const num = Number(value);
+    return Number.isFinite(num) ? num.toFixed(2) : String(value);
+  }
+
+  function invalidAttrs(error, errorId) {
+    if (!error) return "";
+    return ' class="st-input-error" aria-invalid="true" aria-describedby="' + C.escape(errorId) + '"';
+  }
+
   function formHtml(values, errors, message, options) {
     const v = values || {};
     const e = errors || {};
@@ -89,47 +100,67 @@
         )
         .join("");
     const parValue = v.par === null || v.par === undefined ? "" : v.par;
-    const priceValue = v.purchase_price === null || v.purchase_price === undefined ? "" : v.purchase_price;
+    const priceValue = formatPriceInput(v.purchase_price);
     const pctValue = v.high_to_pct === null || v.high_to_pct === undefined ? 15 : v.high_to_pct;
     const photoControls = opts.canPhoto || imageId
       ? '<div class="st-photo-actions">' +
-        '<label class="st-photo-pick">' + (imageId ? "Replace photo" : "Add photo") +
+        '<label class="st-photo-pick">' + (imageId ? "Replace photo" : "Upload photo") +
         '<input type="file" accept="image/jpeg" data-photo-input></label>' +
         (imageId ? '<button type="button" class="ghost st-photo-remove" data-action="remove-photo">Remove photo</button>' : "") +
         "</div>"
       : '<p class="st-note">Save the item before adding a photo.</p>';
+    const photoNote = imageId
+      ? "Visible to the Storekeeper on count screens"
+      : "Visible to the Storekeeper on count screens. No photo shows a placeholder.";
     return (
       '<div class="st-form st-item-form">' +
       (message ? '<p class="status error" role="alert">' + C.escape(message) + "</p>" : "") +
       '<div class="st-photo-field"><span class="st-field-label">Photo</span>' +
       '<div class="st-photo-row">' + photoHtml(imageId) + photoControls + "</div>" +
-      '<p class="st-note">Visible to the Storekeeper on count screens.</p></div>' +
+      '<p class="st-note">' + C.escape(photoNote) + "</p></div>" +
       '<div class="st-form-grid">' +
-      '<label>Name<input name="name" value="' + C.escape(v.name || "") + '" required></label>' +
-      C.fieldError("st-item-name-error", e.name) +
-      '<label>Category<select name="category_id">' + categoryOptions + "</select></label>" +
-      C.fieldError("st-item-category-error", e.category_id) +
-      '<label>Count unit<input name="count_unit" value="' + C.escape(v.count_unit || "") + '" required></label>' +
-      C.fieldError("st-item-unit-error", e.count_unit) +
-      '<label>PAR<input name="par" type="number" inputmode="numeric" min="0" max="' + PAR_MAX +
-      '" step="1" value="' + C.escape(parValue) + '"></label>' +
+      '<div class="st-field"><label>Name<input name="name" value="' + C.escape(v.name || "") + '" required' +
+      invalidAttrs(e.name, "st-item-name-error") + "></label>" +
+      C.fieldError("st-item-name-error", e.name) + "</div>" +
+      '<div class="st-field"><label>Category<select name="category_id"' +
+      invalidAttrs(e.category_id, "st-item-category-error") + ">" + categoryOptions + "</select></label>" +
+      C.fieldError("st-item-category-error", e.category_id) + "</div>" +
+      '<div class="st-field-pair">' +
+      '<div class="st-field"><label>Count unit<input name="count_unit" value="' + C.escape(v.count_unit || "") + '" required' +
+      invalidAttrs(e.count_unit, "st-item-unit-error") + "></label>" +
+      C.fieldError("st-item-unit-error", e.count_unit) + "</div>" +
+      '<div class="st-field"><label>PAR<input name="par" type="number" inputmode="numeric" min="0" max="' + PAR_MAX +
+      '" step="1" value="' + C.escape(parValue) + '"' + invalidAttrs(e.par, "st-item-par-error") + "></label>" +
       C.fieldError("st-item-par-error", e.par) +
-      '<p class="st-note st-par-preview" id="st-item-par-preview">' + C.escape(parPreview(v, Boolean(opts.highToOn))) + "</p>" +
-      '<label>Supplier<select name="supplier_id">' + supplierOptions + "</select></label>" +
-      C.fieldError("st-item-supplier-error", e.supplier_id) +
-      '<label>Purchase price<input name="purchase_price" type="number" inputmode="decimal" min="0" step="0.01" value="' +
-      C.escape(priceValue) + '"></label>' +
-      C.fieldError("st-item-price-error", e.purchase_price) +
-      '<label>Supplier reference<input name="supplier_reference" value="' + C.escape(v.supplier_reference || "") + '"></label>' +
-      C.fieldError("st-item-reference-error", e.supplier_reference) +
-      '<label>Count frequency<select name="count_frequency">' + frequencyOptions(v.count_frequency) + "</select></label>" +
+      '<p class="st-note st-par-preview" id="st-item-par-preview">' + C.escape(parPreview(v, Boolean(opts.highToOn))) + "</p></div>" +
+      "</div>" +
+      '<div class="st-field"><label>Supplier<select name="supplier_id"' +
+      invalidAttrs(e.supplier_id, "st-item-supplier-error") + ">" + supplierOptions + "</select></label>" +
+      C.fieldError("st-item-supplier-error", e.supplier_id) + "</div>" +
+      '<div class="st-field"><label>Purchase price' +
+      '<span class="st-currency-field' + (e.purchase_price ? " st-input-error" : "") + '">' +
+      '<span class="st-currency-prefix" aria-hidden="true">$</span>' +
+      '<input name="purchase_price" type="number" inputmode="decimal" min="0" step="0.01" value="' +
+      C.escape(priceValue) + '"' + (e.purchase_price ? ' aria-invalid="true" aria-describedby="st-item-price-error"' : "") + ">" +
+      "</span></label>" +
+      C.fieldError("st-item-price-error", e.purchase_price) + "</div>" +
+      '<div class="st-field"><label>Supplier reference<input name="supplier_reference" value="' + C.escape(v.supplier_reference || "") + '"' +
+      invalidAttrs(e.supplier_reference, "st-item-reference-error") + "></label>" +
+      C.fieldError("st-item-reference-error", e.supplier_reference) + "</div>" +
+      '<div class="st-field"><label>Count frequency<select name="count_frequency"' +
+      invalidAttrs(e.count_frequency, "st-item-frequency-error") + ">" + frequencyOptions(v.count_frequency) + "</select></label>" +
       C.fieldError("st-item-frequency-error", e.count_frequency) +
-      '<label>High TO increase<input name="high_to_pct" type="number" inputmode="numeric" min="0" max="100" step="1" value="' +
-      C.escape(pctValue) + '"></label>' +
+      '<p class="st-note">Options: Daily, Twice weekly, Weekly, Monthly</p></div>' +
+      '<div class="st-field"><label>High TO increase' +
+      '<span class="st-pct-field st-editor-pct' + (e.high_to_pct ? " st-input-error" : "") + '">' +
+      '<input name="high_to_pct" type="number" inputmode="numeric" min="0" max="100" step="1" value="' +
+      C.escape(pctValue) + '"' + (e.high_to_pct ? ' aria-invalid="true" aria-describedby="st-item-high-to-error"' : "") + ">" +
+      '<span class="st-pct-suffix" aria-hidden="true">%</span></span></label>' +
       C.fieldError("st-item-high-to-error", e.high_to_pct) +
-      '<p class="st-note">Used only while High TO is on. 0% leaves this item unchanged.</p>' +
-      '<label class="st-form-wide">Notes<textarea name="notes" rows="3">' + C.escape(v.notes || "") + "</textarea></label>" +
-      C.fieldError("st-item-notes-error", e.notes) +
+      '<p class="st-note">Used only while High TO is on. 0% leaves this item unchanged.</p></div>' +
+      '<div class="st-field st-form-wide"><label>Notes<textarea name="notes" rows="3" placeholder="Add a note"' +
+      invalidAttrs(e.notes, "st-item-notes-error") + ">" + C.escape(v.notes || "") + "</textarea></label>" +
+      C.fieldError("st-item-notes-error", e.notes) + "</div>" +
       "</div>" +
       C.switchControl({
         id: "st-item-active",
@@ -251,6 +282,8 @@
     const item = options.item || null;
     const catalogue = options.catalogue || {};
     const highToOn = Boolean(options.highToOn);
+    const doc = options.document || document;
+    const host = options.host || null;
     const messageFor = options.messageFor || ((error) => (error && error.message) || "Could not save the item.");
     let values = item
       ? { ...item }
@@ -271,6 +304,12 @@
     let errors = {};
     let message = "";
 
+    const categories = catalogue.categories || [];
+    const category = categories.find((entry) => Number(entry.id) === Number(values.category_id));
+    const subtitle = item
+      ? [item.name, category ? category.name : ""].filter(Boolean).join(" · ")
+      : "New catalogue item";
+
     const body = () =>
       formHtml(
         { ...values, image_id: imageId },
@@ -283,45 +322,110 @@
           canPhoto: Boolean(item && item.id),
         },
       );
+
+    let dialog;
     const renderBody = () => {
-      dialog.element.querySelector(".st-dialog-body").innerHTML = body();
+      const slot = dialog.element.querySelector(".st-dialog-body");
+      if (slot) slot.innerHTML = body();
     };
 
-    const dialog = C.dialog({
-      title: item ? "Edit item" : "Add item",
-      body: body(),
-      actions: [
-        { label: "Cancel", value: "cancel" },
-        { label: "Save item", value: "save", primary: true },
-      ],
-      onAction: async (value) => {
-        if (value === "cancel") {
-          dialog.close();
-          return;
-        }
-        if (value !== "save") return;
-        values = readForm(dialog.element);
-        errors = validateForm(values);
-        if (Object.keys(errors).length > 0) {
-          message = "";
-          renderBody();
-          return;
-        }
-        try {
-          await options.onSave(values);
-          dialog.close();
-        } catch (error) {
-          message = messageFor(error);
-          renderBody();
-        }
-      },
-    });
+    const handleAction = async (value) => {
+      if (value === "cancel") {
+        dialog.close();
+        return;
+      }
+      if (value !== "save") return;
+      values = readForm(dialog.element);
+      errors = validateForm(values);
+      if (Object.keys(errors).length > 0) {
+        message = "";
+        renderBody();
+        return;
+      }
+      try {
+        await options.onSave(values);
+        dialog.close();
+      } catch (error) {
+        message = messageFor(error);
+        renderBody();
+      }
+    };
 
-    dialog.element.classList.add("st-item-dialog");
+    if (host) {
+      const titleId = "st-item-editor-title-" + Math.random().toString(36).slice(2, 8);
+      const element = doc.createElement("section");
+      element.className = "st-item-editor-view";
+      element.setAttribute("role", "dialog");
+      element.setAttribute("aria-labelledby", titleId);
+      element.hidden = true;
+      element.innerHTML =
+        '<div class="st-item-editor-head">' +
+        '<h1 id="' + titleId + '">' + C.escape(item ? "Edit item" : "Add item") + "</h1>" +
+        '<p class="st-count-meta">' + C.escape(subtitle) + "</p>" +
+        "</div>" +
+        '<div class="st-item-editor-card">' +
+        '<div class="st-dialog-body">' + body() + "</div>" +
+        '<div class="st-item-editor-actions">' +
+        '<button type="button" class="ghost" data-value="cancel">Cancel</button>' +
+        '<button type="button" class="primary" data-value="save">Save item</button>' +
+        "</div></div>";
+
+      let closed = false;
+      let returnFocus = null;
+      const onKeyDown = (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          close();
+        }
+      };
+
+      function close() {
+        if (closed) return;
+        closed = true;
+        doc.removeEventListener("keydown", onKeyDown);
+        element.hidden = true;
+        if (element.parentNode) element.parentNode.removeChild(element);
+        const listEl = host.querySelector(".st-catalogue");
+        if (listEl) listEl.hidden = false;
+        if (options.onClose) options.onClose();
+        if (returnFocus && returnFocus.focus && returnFocus.isConnected) returnFocus.focus();
+        returnFocus = null;
+      }
+
+      function open() {
+        returnFocus = doc.activeElement;
+        const listEl = host.querySelector(".st-catalogue");
+        if (listEl) listEl.hidden = true;
+        if (!element.isConnected) host.appendChild(element);
+        element.hidden = false;
+        doc.addEventListener("keydown", onKeyDown);
+        const first = element.querySelector("input, select, textarea, button");
+        if (first && first.focus) first.focus();
+      }
+
+      element.addEventListener("click", (event) => {
+        const button = event.target && event.target.closest ? event.target.closest("button[data-value]") : null;
+        if (button) handleAction(button.getAttribute("data-value"));
+      });
+
+      dialog = { element, open, close };
+    } else {
+      dialog = C.dialog({
+        title: item ? "Edit item" : "Add item",
+        body: body(),
+        actions: [
+          { label: "Cancel", value: "cancel" },
+          { label: "Save item", value: "save", primary: true },
+        ],
+        onAction: handleAction,
+      });
+      dialog.element.classList.add("st-item-dialog");
+    }
 
     dialog.element.addEventListener("change", async (event) => {
       const input = event.target && event.target.closest ? event.target.closest("[data-photo-input]") : null;
       if (!input || !input.files || !input.files[0] || !item) return;
+      values = { ...values, ...readForm(dialog.element) };
       try {
         const result = await uploadPhoto(options.api, options.images, item.id, input.files[0]);
         imageId = result.image_id;
@@ -337,6 +441,7 @@
     dialog.element.addEventListener("click", async (event) => {
       const remove = event.target && event.target.closest ? event.target.closest('[data-action="remove-photo"]') : null;
       if (!remove || !item) return;
+      values = { ...values, ...readForm(dialog.element) };
       try {
         await removePhoto(options.api, item.id);
         imageId = null;

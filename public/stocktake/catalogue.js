@@ -37,7 +37,11 @@
         '" alt="" loading="lazy" decoding="async">'
       );
     }
-    return '<span class="st-photo st-photo-empty" role="img" aria-label="No photo">No photo</span>';
+    return (
+      '<span class="st-photo st-photo-empty" role="img" aria-label="No photo">' +
+      C.icon("camera") +
+      '<span class="st-photo-empty-label">No photo</span></span>'
+    );
   }
 
   function itemRowHtml(item, catalogue) {
@@ -45,6 +49,9 @@
     const suppliers = (catalogue && catalogue.suppliers) || [];
     const category = categories.find((entry) => Number(entry.id) === Number(item.category_id));
     const supplier = suppliers.find((entry) => Number(entry.id) === Number(item.supplier_id));
+    const categoryName = category ? category.name : "";
+    const freqText = frequencyLabel(item.count_frequency);
+    const mobileMeta = [categoryName, item.count_unit, freqText].filter(Boolean).join(" · ");
     const par =
       item.par === null || item.par === undefined
         ? '<span class="st-missing">No PAR</span>'
@@ -59,16 +66,18 @@
     return (
       '<tr class="st-catalogue-row' + (item.active ? "" : " st-inactive") +
       '" data-item-id="' + C.escape(item.id) + '">' +
-      '<td data-label="Photo">' + photoHtml(item) + "</td>" +
-      '<td data-label="Name"><button type="button" class="st-link" data-action="edit-item" data-item-id="' +
-      C.escape(item.id) + '"><strong>' + C.escape(item.name) + "</strong></button></td>" +
-      '<td data-label="Category">' + C.escape(category ? category.name : "") + "</td>" +
-      '<td data-label="Unit">' + C.escape(item.count_unit) + "</td>" +
-      '<td data-label="PAR">' + par + "</td>" +
-      '<td data-label="Supplier">' + supplierCell + "</td>" +
-      '<td data-label="Price">' + price + "</td>" +
-      '<td data-label="Frequency">' + C.escape(frequencyLabel(item.count_frequency)) + "</td>" +
-      '<td data-label="Status">' + statusBadge(item.active) + "</td>" +
+      '<td class="st-col-photo" data-label="Photo">' + photoHtml(item) + "</td>" +
+      '<td class="st-col-name" data-label="Name"><button type="button" class="st-link" data-action="edit-item" data-item-id="' +
+      C.escape(item.id) + '"><strong>' + C.escape(item.name) + "</strong>" +
+      (mobileMeta ? '<span class="st-mobile-meta">' + C.escape(mobileMeta) + "</span>" : "") +
+      "</button></td>" +
+      '<td class="st-col-category" data-label="Category">' + C.escape(categoryName) + "</td>" +
+      '<td class="st-col-unit" data-label="Unit">' + C.escape(item.count_unit) + "</td>" +
+      '<td class="st-col-par" data-label="PAR">' + par + "</td>" +
+      '<td class="st-col-supplier" data-label="Supplier">' + supplierCell + "</td>" +
+      '<td class="st-col-price" data-label="Price">' + price + "</td>" +
+      '<td class="st-col-frequency" data-label="Frequency">' + C.escape(freqText) + "</td>" +
+      '<td class="st-col-status" data-label="Status">' + statusBadge(item.active) + "</td>" +
       "</tr>"
     );
   }
@@ -116,12 +125,13 @@
       return C.empty("No items", "Nothing matches these filters.");
     }
     return (
+      '<div class="st-catalogue-table-wrap">' +
       '<table class="st-table st-catalogue-table"><thead><tr>' +
       "<th>Photo</th><th>Name</th><th>Category</th><th>Unit</th><th>PAR</th>" +
       "<th>Supplier</th><th>Price</th><th>Frequency</th><th>Status</th>" +
       "</tr></thead><tbody>" +
       filtered.map((item) => itemRowHtml(item, catalogue)).join("") +
-      "</tbody></table>"
+      "</tbody></table></div>"
     );
   }
 
@@ -203,12 +213,18 @@
         ? '<div class="st-suppliers">' + S.listHtml(suppliers) +
           '<p class="st-note">Weekend cover raises PAR on the chosen day for the next count. The saved PAR does not change.</p></div>'
         : tab === "high-to"
-          ? window.StocktakeHighTo.listHtml(catalogue, opts)
+          ? window.StocktakeHighTo.listHtml(catalogue, {
+              query: opts.highToQuery !== undefined ? opts.highToQuery : opts.query,
+              categoryId: opts.highToCategoryId !== undefined ? opts.highToCategoryId : opts.categoryId,
+              zeroOnly: opts.zeroOnly,
+              highToOn: opts.highToOn,
+            })
           : itemsPanelHtml(catalogue, opts);
+    const rolePrefix = opts.role === "admin" ? '<span class="st-desktop-only">Admin · </span>' : "";
     return (
       '<div class="st-catalogue">' +
       '<div class="st-catalogue-head"><div><h1>Catalogue</h1>' +
-      '<p class="st-count-meta">' + C.escape(items.length) + " items, " +
+      '<p class="st-count-meta">' + rolePrefix + C.escape(items.length) + " items, " +
       C.escape(suppliers.length) + " suppliers</p></div>" + add + "</div>" +
       tabs + error + panel + "</div>"
     );
@@ -220,12 +236,14 @@
     const win = opts.window || window;
     const root = opts.root || doc.getElementById("stocktake-catalogue");
     const state = {
+      role: opts.role || null,
       tab: "items",
       catalogue: null,
       query: "",
       categoryId: "",
       missing: null,
       highToQuery: "",
+      highToCategoryId: "",
       zeroOnly: false,
       error: null,
       categoryError: null,
@@ -233,18 +251,34 @@
     };
     let searchTimer = null;
     let highToTimer = null;
+    let activeEditor = null;
+
+    const TAB_CRUMBS = {
+      items: "Catalogue / Items",
+      suppliers: "Catalogue / Suppliers",
+      "high-to": "Catalogue / High TO",
+    };
+
+    function syncBreadcrumb(custom) {
+      if (win.StayCrew && typeof win.StayCrew.setBreadcrumb === "function") {
+        win.StayCrew.setBreadcrumb(custom || TAB_CRUMBS[state.tab] || "Catalogue / Items");
+      }
+    }
 
     function highToOn() {
       return Boolean(state.catalogue && state.catalogue.high_to && state.catalogue.high_to.on);
     }
 
     function render() {
+      syncBreadcrumb();
       root.innerHTML = listHtml(state.catalogue, {
+        role: state.role,
         tab: state.tab,
         query: state.query,
         categoryId: state.categoryId,
         missing: state.missing,
         highToQuery: state.highToQuery,
+        highToCategoryId: state.highToCategoryId,
         zeroOnly: state.zeroOnly,
         highToOn: highToOn(),
         error: state.error,
@@ -270,6 +304,7 @@
       }
       results.innerHTML = window.StocktakeHighTo.resultsHtml(state.catalogue, {
         query: state.highToQuery,
+        categoryId: state.highToCategoryId,
         zeroOnly: state.zeroOnly,
         highToOn: highToOn(),
       });
@@ -284,7 +319,7 @@
         state.error = api.messageFor(error);
       } finally {
         state.loading = false;
-        render();
+        if (!activeEditor) render();
       }
     }
 
@@ -376,10 +411,13 @@
     }
 
     function openItemForm(item) {
-      return window.StocktakeItemEditor.openForm({
+      const editor = window.StocktakeItemEditor.openForm({
         item,
         catalogue: state.catalogue,
         highToOn: highToOn(),
+        host: root,
+        document: doc,
+        window: win,
         api,
         images: window.StocktakeImages,
         messageFor: api.messageFor,
@@ -388,7 +426,14 @@
           await load();
         },
         onPhotoChanged: () => load(),
+        onClose: () => {
+          activeEditor = null;
+          render();
+        },
       });
+      activeEditor = editor;
+      syncBreadcrumb(item ? "Catalogue / Items / " + item.name : "Catalogue / Items / Add item");
+      return editor;
     }
 
     async function setHighTo(on) {
@@ -504,6 +549,11 @@
       if (!event.target) return;
       if (event.target.id === "st-category-filter") {
         setCategory(event.target.value);
+        return;
+      }
+      if (event.target.id === "st-high-to-category") {
+        state.highToCategoryId = String(event.target.value || "");
+        renderHighToResults();
         return;
       }
       if (event.target.id === "st-high-to-switch") {

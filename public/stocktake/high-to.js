@@ -28,11 +28,14 @@
     const on = Boolean(highTo && highTo.on);
     const since = on ? sinceLabel(highTo.since) : "";
     return (
-      '<section class="st-high-to-card">' +
+      '<section class="st-high-to-card' + (on ? " st-high-to-on" : "") + '">' +
+      '<div class="st-high-to-top">' +
       '<div class="st-high-to-copy"><h2>High TO</h2>' +
-      '<p class="st-high-to-since">' + (on ? "On since " + C.escape(since) : "Off") + "</p>" +
-      "<p>Switching on raises PAR for the next count. Remember to switch it off afterwards.</p></div>" +
+      '<p class="st-high-to-since' + (on ? " st-high-to-since-on" : "") + '">' +
+      (on ? "On since " + C.escape(since) : "Off") + "</p></div>" +
       C.switchControl({ id: "st-high-to-switch", label: on ? "High TO on" : "High TO off", checked: on }) +
+      "</div>" +
+      '<p class="st-high-to-desc">Switching on raises PAR for the next count. Remember to switch it off afterwards.</p>' +
       "</section>"
     );
   }
@@ -40,8 +43,13 @@
   function filterItems(items, options) {
     const opts = options || {};
     const query = String(opts.query || "").trim().toLowerCase();
+    const categoryId =
+      opts.categoryId === "" || opts.categoryId === null || opts.categoryId === undefined
+        ? null
+        : Number(opts.categoryId);
     return (items || []).filter((item) => {
       if (query && String(item.name).toLowerCase().indexOf(query) === -1) return false;
+      if (categoryId !== null && Number(item.category_id) !== categoryId) return false;
       if (opts.zeroOnly && Number(item.high_to_pct) !== 0) return false;
       return true;
     });
@@ -56,10 +64,21 @@
   function rowHtml(item, catalogue, highToOn) {
     const categories = (catalogue && catalogue.categories) || [];
     const category = categories.find((entry) => Number(entry.id) === Number(item.category_id));
-    const par = item.par === null || item.par === undefined ? "No PAR" : C.escape(item.par);
+    const par = item.par === null || item.par === undefined ? '<span class="st-missing">No PAR</span>' : C.escape(item.par);
     const categoryPill = category
       ? '<span class="pill st-category-pill">' + C.escape(category.name) + "</span>"
       : "";
+    const isRaised =
+      highToOn &&
+      item.par !== null &&
+      item.par !== undefined &&
+      raisedPar(item.par, item.high_to_pct) > Number(item.par);
+    const raisedClass =
+      item.par === null || item.par === undefined
+        ? "st-raised st-raised-missing"
+        : isRaised
+          ? "st-raised st-raised-active"
+          : "st-raised";
     return (
       '<tr class="st-high-to-row" data-item-id="' + C.escape(item.id) + '">' +
       '<td class="st-high-to-item" data-label="Item and category">' +
@@ -72,7 +91,7 @@
       '" aria-label="High TO increase for ' + C.escape(item.name) + '">' +
       '<span class="st-pct-suffix" aria-hidden="true">%</span></span></td>' +
       '<td class="st-high-to-raised" data-label="Raised PAR">' +
-      '<span class="st-raised">' + C.escape(raisedLabel(item, highToOn)) + "</span></td>" +
+      '<span class="' + raisedClass + '">' + C.escape(raisedLabel(item, highToOn)) + "</span></td>" +
       "</tr>"
     );
   }
@@ -86,17 +105,29 @@
     const filtered = filterItems(catalogue ? catalogue.items : [], opts);
     if (filtered.length === 0) return C.empty("No items", "Nothing matches these filters.");
     return (
+      '<div class="st-high-to-table-wrap">' +
       '<table class="st-table st-high-to-table"><thead><tr>' +
       "<th>Item and category</th><th>PAR</th><th>High TO increase</th><th>Raised PAR</th>" +
       "</tr></thead><tbody>" +
       filtered.map((item) => rowHtml(item, catalogue, highToOn)).join("") +
-      "</tbody></table>"
+      "</tbody></table></div>"
     );
   }
 
   function listHtml(catalogue, options) {
     const opts = options || {};
     const highTo = (catalogue && catalogue.high_to) || { on: false, since: null };
+    const categories = (catalogue && catalogue.categories) || [];
+    const categoryOptions =
+      '<option value="">All categories</option>' +
+      categories
+        .map(
+          (category) =>
+            '<option value="' + C.escape(category.id) + '"' +
+            (Number(opts.categoryId) === Number(category.id) ? " selected" : "") + ">" +
+            C.escape(category.name) + "</option>",
+        )
+        .join("");
     return (
       '<div class="st-high-to">' +
       switchHtml(highTo) +
@@ -105,8 +136,12 @@
       '<span class="st-search-icon" aria-hidden="true">' + SEARCH_ICON + "</span>" +
       '<input id="st-high-to-search" type="search" aria-label="Search items" placeholder="Search items" value="' +
       C.escape(opts.query || "") + '"></label>' +
+      '<div class="st-high-to-filters">' +
+      '<label class="st-select">' +
+      '<select id="st-high-to-category" aria-label="Category">' + categoryOptions + "</select></label>" +
       '<button type="button" class="st-missing-filter" data-action="filter-zero" aria-pressed="' +
       (opts.zeroOnly ? "true" : "false") + '">0% items</button>' +
+      "</div>" +
       "</div>" +
       '<div id="st-high-to-results">' + resultsHtml(catalogue, opts) + "</div>" +
       '<p class="st-note">0% leaves the item unchanged.</p>' +

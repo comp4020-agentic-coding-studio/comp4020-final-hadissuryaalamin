@@ -43,8 +43,7 @@
     return (
       '<button type="button" class="st-supplier-row' + (supplier.active ? "" : " st-inactive") +
       '" data-action="edit-supplier" data-supplier-id="' + C.escape(supplier.id) + '">' +
-      '<span class="st-supplier-name"><strong>' + C.escape(supplier.name) + "</strong>" +
-      "<small>" + C.escape(supplier.code) + "</small></span>" +
+      '<span class="st-supplier-name"><strong>' + C.escape(supplier.name) + "</strong></span>" +
       '<span class="st-supplier-cell" data-label="Order days"><small>Order days</small>' +
       "<strong>" + C.escape(orderDaysLabel(supplier.order_days)) + "</strong></span>" +
       '<span class="st-supplier-cell" data-label="Weekend cover"><small>Weekend cover</small>' +
@@ -59,9 +58,11 @@
       return C.empty("No suppliers", "Add the first supplier.");
     }
     return (
+      '<div class="st-supplier-table-card">' +
       '<div class="st-supplier-columns" aria-hidden="true"><span>Name</span><span>Order days</span>' +
       "<span>Weekend cover</span><span>Status</span></div>" +
-      '<div class="st-supplier-list">' + suppliers.map(supplierRowHtml).join("") + "</div>"
+      '<div class="st-supplier-list">' + suppliers.map(supplierRowHtml).join("") + "</div>" +
+      "</div>"
     );
   }
 

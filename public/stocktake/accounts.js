@@ -39,6 +39,11 @@
     );
   }
 
+  function invalidAttrs(error, errorId) {
+    if (!error) return "";
+    return ' class="st-input-error" aria-invalid="true" aria-describedby="' + C.escape(errorId) + '"';
+  }
+
   function formHtml(values, errors, message) {
     const v = values || {};
     const e = errors || {};
@@ -51,9 +56,11 @@
     return (
       '<form class="st-form st-account-form" novalidate>' +
       (message ? '<p class="status ok" role="status">' + C.escape(message) + "</p>" : "") +
-      '<label>Username<input name="username" autocomplete="off" value="' + C.escape(v.username || "") + '"></label>' +
+      '<label>Username<input name="username" autocomplete="off" value="' + C.escape(v.username || "") + '"' +
+      invalidAttrs(e.username, "st-account-username-error") + "></label>" +
       C.fieldError("st-account-username-error", e.username) +
-      '<label>Password<input name="password" type="password" autocomplete="new-password" value=""></label>' +
+      '<label>Password<input name="password" type="password" autocomplete="new-password" value=""' +
+      invalidAttrs(e.password, "st-account-password-error") + "></label>" +
       C.fieldError("st-account-password-error", e.password) +
       '<fieldset class="st-role-choice-group"><legend>Role</legend>' + choices + "</fieldset>" +
       C.fieldError("st-account-role-error", e.role) +
@@ -91,7 +98,7 @@
     const error = state.error ? '<p class="status error" role="alert">' + C.escape(state.error) + "</p>" : "";
     return (
       '<div class="st-accounts"><div class="st-accounts-head"><div><h1>Stocktake accounts</h1>' +
-      '<p class="st-count-meta">Admin · Storekeeper and Purchasing roles</p></div></div>' + error +
+      '<p class="st-count-meta"><span class="st-desktop-only">Admin · </span>Storekeeper and Purchasing roles</p></div></div>' + error +
       '<div class="st-accounts-layout"><div class="st-accounts-list">' + listHtml(state.accounts) + "</div>" +
       '<section class="st-account-create"><h2>Create account</h2>' +
       formHtml(state.values, state.errors, state.message) + "</section></div></div>"
@@ -101,6 +108,7 @@
   function mount(options) {
     const opts = options || {};
     const doc = opts.document || document;
+    const win = opts.window || window;
     const root = opts.root || doc.getElementById("stocktake-accounts");
     const state = {
       accounts: [],
@@ -112,6 +120,9 @@
     };
 
     function render() {
+      if (win.StayCrew && typeof win.StayCrew.setBreadcrumb === "function") {
+        win.StayCrew.setBreadcrumb("Accounts");
+      }
       root.innerHTML = pageHtml(state);
     }
 
