@@ -26,15 +26,39 @@
     return counted(count) + " of " + count.lines.length + " counted";
   }
 
+  const MENU_ICON =
+    '<svg class="st-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
+    '<path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+
+  const SEARCH_ICON =
+    '<svg class="st-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+
+  const FILTER_ICON =
+    '<svg class="st-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M4 5h16l-6.5 7.5v5.5l-3 1.5v-7z"/></svg>';
+
+  const CHEV_LEFT =
+    '<svg class="st-btn-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="m15 6-6 6 6 6"/></svg>';
+
+  const CHEV_RIGHT =
+    '<svg class="st-btn-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="m9 6 6 6-6 6"/></svg>';
+
+  const CHECK_CIRCLE_ICON =
+    '<svg class="st-btn-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>';
+
   function progressHtml(count) {
     const total = count.lines.length;
     const done = counted(count);
     const pct = total ? Math.round((done / total) * 100) : 0;
     return (
       '<div class="st-progress">' +
-      '<div class="st-progress-stats"><span><strong>' + done + "</strong> of " + total + " counted</span>" +
-      "<span>" + total + " items due</span></div>" +
+      '<span class="st-progress-count"><strong>' + done + " of " + total + " counted</strong></span>" +
       '<div class="stat-bar" role="progressbar" aria-label="Counted items" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + done + '"><i style="width:' + pct + '%"></i></div>' +
+      '<span class="st-progress-due">' + total + " items due</span>" +
       "</div>"
     );
   }
@@ -67,32 +91,55 @@
     return labels;
   }
 
-  function parBreakdown(line) {
-    if (line.par === null || line.par === undefined) return "";
+  function parFormula(line) {
+    if (line.par === null || line.par === undefined) return "No PAR set";
     const pct = (line.high_to_pct || 0) + (line.cover_pct || 0);
-    return " · PAR " + line.par + (pct > 0 ? " +" + pct + "%" : "") + ", rounded up";
+    return "PAR " + line.par + (pct > 0 ? " +" + pct + "%, rounded up" : "");
   }
 
-  // Stock vs PAR card: a green progress bar, the three breakdown rows and a
-  // warm amber callout only when the server says something must be ordered.
+  // Stock vs PAR card: status badge, green progress bar, On hand / Incoming /
+  // Effective PAR rows with clear subtext, and a warm amber callout box when
+  // the server says something must be ordered.
   function stockVsParHtml(line) {
-    const onHand = line.on_hand === null || line.on_hand === undefined ? 0 : line.on_hand;
+    const hasOnHand = line.on_hand !== null && line.on_hand !== undefined;
+    const onHand = hasOnHand ? line.on_hand : 0;
     const incoming = line.incoming === null || line.incoming === undefined ? 0 : line.incoming;
     const par = line.effective_par === null || line.effective_par === undefined ? 0 : line.effective_par;
     const order = line.preview_order === null || line.preview_order === undefined ? 0 : line.preview_order;
-    const pct = par > 0 ? Math.min(100, Math.round((onHand / par) * 100)) : 0;
+    const pct = !line.no_par && par > 0 ? Math.min(100, Math.round((onHand / par) * 100)) : 0;
+    const statusBadge = line.no_par
+      ? '<span class="st-badge st-closed">No PAR</span>'
+      : order > 0 || (hasOnHand && par > 0 && onHand < par)
+        ? '<span class="st-badge st-order">Below PAR</span>'
+        : hasOnHand
+          ? '<span class="st-badge st-ok">At PAR</span>'
+          : "";
+    const shelfVal = line.shelf === null || line.shelf === undefined ? null : line.shelf;
+    const storageVal = line.storage === null || line.storage === undefined ? null : line.storage;
+    const onHandSub = shelfVal !== null && storageVal !== null
+      ? "Shelf " + shelfVal + " + Storage " + storageVal
+      : "Enter Shelf and Storage";
+    const incomingSub = incoming > 0 ? "On order" : "Nothing on order";
+    const orderSub = incoming > 0
+      ? "PAR " + par + " minus on hand " + onHand + " and incoming " + incoming
+      : "PAR " + par + " minus on hand " + onHand;
     const orderCallout = line.no_par
-      ? ""
+      ? '<p class="st-note">No PAR. This item is counted but not ordered automatically.</p>'
       : order > 0
-        ? '<div class="st-to-order" role="status"><span>To order</span><strong>' + C.escape(order) + "</strong></div>"
+        ? '<div class="st-to-order" role="status"><div><span>To order</span><small>' + C.escape(orderSub) + "</small></div><strong>" + C.escape(order) + "</strong></div>"
         : '<p class="st-order st-order-none">To order <strong>0</strong></p>';
+    const barSection = line.no_par
+      ? ""
+      : '<div class="stat-bar st-par-bar" role="progressbar" aria-label="Stock against PAR" aria-valuemin="0" aria-valuemax="' + C.escape(par) + '" aria-valuenow="' + C.escape(onHand) + '"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="st-par-caption"><strong>' + C.escape(onHand) + " of " + C.escape(par) + "</strong><span>Effective PAR " + C.escape(par) + "</span></div>";
     return (
+      '<div class="st-preview-head"><h2>Stock vs PAR</h2>' + statusBadge + "</div>" +
       '<div class="st-preview">' +
-      '<div class="stat-bar st-par-bar" role="progressbar" aria-label="Stock against PAR" aria-valuemin="0" aria-valuemax="' + C.escape(par) + '" aria-valuenow="' + C.escape(onHand) + '"><i style="width:' + pct + '%"></i></div>' +
+      barSection +
       '<dl class="kv st-par-rows">' +
-      "<div><dt>On hand</dt><dd>" + C.escape(onHand) + "</dd></div>" +
-      "<div><dt>Incoming</dt><dd>" + C.escape(incoming) + "</dd></div>" +
-      "<div><dt>Effective PAR</dt><dd>" + C.escape(par) + "</dd></div>" +
+      "<div><dt><span>On hand</span><small>" + C.escape(onHandSub) + "</small></dt><dd>" + C.escape(onHand) + "</dd></div>" +
+      "<div><dt><span>Incoming</span><small>" + C.escape(incomingSub) + "</small></dt><dd>" + C.escape(incoming) + "</dd></div>" +
+      "<div><dt><span>Effective PAR</span><small>" + C.escape(parFormula(line)) + "</small></dt><dd>" + (line.no_par ? "—" : C.escape(par)) + "</dd></div>" +
       "</dl>" +
       orderCallout +
       "</div>"
@@ -101,62 +148,98 @@
 
   // The shared stepper has no field marker, so add one for the page's own
   // change and step handlers.
-  function stepper(field, label, value) {
-    return C.stepper({ id: field, label, value })
+  function stepper(field, label, value, prefilled) {
+    let html = C.stepper({ id: field, label, value })
       .replace('<input id="' + field + '"', '<input data-field="' + field + '" id="' + field + '"')
       .replace('data-step="-1"', 'data-step="-1" data-field="' + field + '"')
       .replace('data-step="1"', 'data-step="1" data-field="' + field + '"');
+    if (prefilled) {
+      html = html.replace('class="st-stepper"', 'class="st-stepper st-stepper-prefilled"');
+    }
+    return html;
+  }
+
+  function itemHeroHtml(line) {
+    const increases = increaseLabels(line);
+    const photo = line.image_id
+      ? '<img class="st-hero-photo" src="/api/stocktake/images/' + encodeURIComponent(line.image_id) + '" alt="" loading="lazy" decoding="async">'
+      : '<span class="st-photo-box st-hero-photo-empty" role="img" aria-label="No photo">' +
+        C.icon("camera") +
+        "<span>No photo</span></span>";
+    const unitPart = line.count_unit ? " (" + C.escape(line.count_unit) + ")" : "";
+    const supplier = line.supplier_name ? line.supplier_name : "No supplier";
+    const parMeta = line.no_par || line.par === null || line.par === undefined ? "No PAR" : "PAR " + line.par;
+    const pills = [
+      line.category ? '<span class="st-badge st-ok">' + C.escape(line.category) + "</span>" : "",
+      ...increases.map((label) => '<span class="st-badge st-order">' + C.escape(label) + "</span>"),
+    ].filter(Boolean).join("");
+    return (
+      '<div class="st-item-hero">' +
+      photo +
+      '<div class="st-item-hero-info">' +
+      '<h2 class="st-item-title">' + C.escape(line.name) + unitPart + "</h2>" +
+      '<p class="st-item-sub">' + C.escape(supplier + " · " + parMeta) + "</p>" +
+      (pills ? '<div class="st-item-pills">' + pills + "</div>" : "") +
+      "</div></div>"
+    );
   }
 
   function itemCardHtml(line, options = {}) {
-    const increases = increaseLabels(line);
-    const identity = C.itemIdentity(
-      { name: line.name, count_unit: line.count_unit, category: line.category, image_id: line.image_id },
-      { increase: increases.join(" · ") },
-    );
     const draft = options.draft || null;
     const shelf = draft ? draft.shelf : line.shelf;
     const storage = draft ? draft.storage : line.storage;
-    const fromLast = line.from_last_count && !line.confirmed
-      ? '<div class="st-from-last"><span class="pill st-status st-closed">From last count</span><span>Confirm or edit to count it</span></div>' +
-        '<button type="button" class="ghost" data-action="confirm" data-item-id="' + line.item_id + '">Confirm count</button>'
-      : "";
+    const prefilled = Boolean(line.from_last_count && !line.confirmed);
+    const statusRow = prefilled
+      ? '<div class="st-from-last">' +
+        '<div class="st-from-last-text"><span class="st-badge st-closed">From last count</span><span>Confirm or edit to count it</span></div>' +
+        '<button type="button" class="ghost st-confirm-inline" data-action="confirm" data-item-id="' + line.item_id + '">Confirm count</button>' +
+        "</div>"
+      : line.confirmed
+        ? '<div class="st-from-last"><div class="st-from-last-text"><span class="st-badge st-ok">Counted</span><span>Confirmed for today</span></div></div>'
+        : "";
     const unsaved = draft
       ? '<div class="st-unsaved" role="status"><p>Not saved. Your entry is kept on this device.</p>' +
-        '<button type="button" class="ghost" data-action="retry" data-item-id="' + line.item_id + '">Retry save</button></div>'
-      : "";
-    const parNote = line.no_par
-      ? '<p class="st-note">No PAR. This item is counted but not ordered automatically.</p>'
-      : '<p class="st-par-note">Effective PAR <strong>' + C.escape(line.effective_par) + "</strong>" + parBreakdown(line) + "</p>";
-    const next = options.nextLine
-      ? '<div class="st-next"><span>Next <strong>' + C.escape(options.nextLine.name) + "</strong> " + C.escape(options.nextLine.count_unit) + "</span><span>" +
-        (options.nextLine.confirmed ? "Counted" : "Not counted") + "</span></div>"
+        '<button type="button" class="danger" data-action="retry" data-item-id="' + line.item_id + '">Retry save</button></div>'
       : "";
     return (
-      '<section class="card st-item-card" data-item-id="' + line.item_id + '">' +
-      identity +
-      fromLast +
       unsaved +
-      '<div class="st-fields">' + stepper("shelf", "Shelf", shelf) + stepper("storage", "Storage", storage) + "</div>" +
-      '<div class="card st-preview-card"><h2>Stock vs PAR</h2>' + stockVsParHtml(line) + parNote + "</div>" +
-      next +
-      "</section>"
+      '<section class="card st-item-card" data-item-id="' + line.item_id + '">' +
+      itemHeroHtml(line) +
+      statusRow +
+      '<div class="st-fields">' + stepper("shelf", "Shelf", shelf, prefilled) + stepper("storage", "Storage", storage, prefilled) + "</div>" +
+      "</section>" +
+      '<section class="card st-preview-card">' + stockVsParHtml(line) + "</section>"
+    );
+  }
+
+  function nextCardHtml(nextLine) {
+    if (!nextLine) return "";
+    return (
+      '<button type="button" class="st-next" data-action="next">' +
+      '<span class="st-next-text">Next <strong>' + C.escape(nextLine.name) + "</strong>" +
+      (nextLine.count_unit ? ' <small class="st-next-unit">' + C.escape(nextLine.count_unit) + "</small>" : "") +
+      "</span>" +
+      '<span class="st-next-status">' + (nextLine.confirmed ? "Counted" : "Not counted") + CHEV_RIGHT + "</span>" +
+      "</button>"
     );
   }
 
   function allItemRow(line, current) {
     const photo = line.image_id
       ? '<img class="st-photo" src="/api/stocktake/images/' + encodeURIComponent(line.image_id) + '" alt="" loading="lazy" decoding="async">'
-      : '<span class="st-photo st-photo-empty" role="img" aria-label="No photo">No photo</span>';
+      : '<span class="st-photo st-photo-empty st-all-thumb-empty" role="img" aria-label="No photo">' +
+        C.icon("camera") +
+        '<span class="st-all-thumb-label">No photo</span></span>';
     const check = line.confirmed ? '<span class="st-check" aria-label="Counted">✓</span>' : "";
     const status = line.confirmed ? "Counted" : line.from_last_count ? "From last count" : "Not counted";
     const chip = line.on_hand !== null && line.on_hand !== undefined && line.effective_par !== null && line.effective_par !== undefined
-      ? '<span class="st-chip ' + (line.on_hand < line.effective_par ? "st-chip-low" : "st-chip-ok") + '">' + C.escape(line.on_hand) + " / " + C.escape(line.effective_par) + "</span>"
+      ? '<span class="st-chip ' + (line.on_hand < line.effective_par ? "st-chip-low" : "st-chip-ok") + '">' +
+        (line.on_hand < line.effective_par ? "↓ " : "") + C.escape(line.on_hand) + " / " + C.escape(line.effective_par) + "</span>"
       : '<span class="st-chip st-chip-none">Not counted</span>';
     return (
       '<button type="button" class="st-all-row" data-action="select-item" data-item-id="' + line.item_id + '" aria-current="' + (current ? "true" : "false") + '">' +
       '<span class="st-all-photo">' + photo + check + "</span>" +
-      '<span class="st-all-text"><strong>' + C.escape(line.name) + "</strong><small>" + C.escape(line.category) + "</small><span>" + status + "</span></span>" +
+      '<span class="st-all-text"><strong>' + C.escape(line.name) + '</strong><span class="st-all-meta"><span class="st-badge st-ok st-all-cat">' + C.escape(line.category) + "</span><span>" + status + "</span></span></span>" +
       chip +
       "</button>"
     );
@@ -189,9 +272,13 @@
 
   function allItemsHtml(count, filter, currentItemId) {
     return (
-      '<div class="st-all-head"><h2>All items</h2><button type="button" class="ghost st-all-close" data-action="close-all">Close</button></div>' +
+      '<div class="st-all-head">' +
+      '<h2 class="st-all-title-text">All items</h2>' +
+      '<button type="button" class="st-all-title-btn" data-action="all-items">All items</button>' +
+      '<button type="button" class="ghost st-all-close" data-action="close-all">Close</button>' +
+      "</div>" +
       '<div class="st-toolbar st-all-toolbar"><input id="st-search" type="search" aria-label="Search items" placeholder="Search items" value="' + C.escape(filter.query || "") + '">' +
-      '<button type="button" class="ghost st-not-counted" data-action="not-counted" aria-pressed="' + (filter.notCounted ? "true" : "false") + '">Not counted</button></div>' +
+      '<button type="button" class="st-missing-filter st-not-counted" data-action="not-counted" aria-pressed="' + (filter.notCounted ? "true" : "false") + '">Not counted</button></div>' +
       '<div id="st-all-list">' + allItemsListHtml(count, filter, currentItemId) + "</div>"
     );
   }
@@ -222,8 +309,8 @@
       card =
         '<section class="card st-summary-card"><h2>Due today</h2><p class="st-big">' + today.due_count + " items</p>" +
         (today.is_order_day
-          ? '<span class="pill st-status st-ok">Order day</span>'
-          : '<span class="pill st-status st-closed">Not an order day</span>') +
+          ? '<span class="st-badge st-ok">Order day</span>'
+          : '<span class="st-badge st-closed">Not an order day</span>') +
         "<p>" +
         (today.is_order_day
           ? "Submitting the count creates a request for each supplier ordered today."
@@ -236,17 +323,25 @@
     } else {
       card = '<section class="card">' + C.empty("Nothing is due today", "The next count appears on its due day.") + "</section>";
     }
-    const reminder = today.undelivered && today.undelivered.length
-      ? '<div class="st-reminder" role="status"><strong>' + today.undelivered.length + " orders are still incoming.</strong><span>Record anything that has arrived.</span></div>"
+    const incomingCount = today.undelivered ? today.undelivered.length : 0;
+    const reminder = incomingCount > 0
+      ? C.infoBanner(
+          (incomingCount === 1 ? "1 order is" : incomingCount + " orders are") +
+          " still incoming. Record anything that has arrived.",
+        )
       : "";
     const canStart = Boolean(open) || today.due_count > 0 || today.next_kind === "correction";
     const label = open ? "Resume count" : today.next_kind === "correction" ? "Start correction" : "Start count";
     return (
+      '<div class="st-s1-wrap">' +
       '<div class="st-count-head"><div><h1>Stock count</h1><p class="st-count-meta">' + C.escape(formatDate(today.date)) + "</p></div></div>" +
       card +
       reminder +
       '<div id="st-save-status"></div>' +
-      (canStart ? '<div class="st-s1-actions">' + C.actionBar('<button type="button" class="primary" data-action="start">' + label + "</button>") + "</div>" : "")
+      (canStart
+        ? '<div class="st-action-bar st-s1-bar"><button type="button" class="primary st-s1-start" data-action="start">' + label + "</button></div>"
+        : "") +
+      "</div>"
     );
   }
 
@@ -266,46 +361,61 @@
     );
   }
 
+  function saveStatusInner(saveState, message) {
+    if (saveState === "saved" && message === undefined) {
+      return '<p class="status ok st-save-inline" role="status" aria-live="polite">' + CHECK_CIRCLE_ICON + "<span>Saved</span></p>";
+    }
+    return C.saveStatus(saveState, message);
+  }
+
   function countHtml(count, today, state) {
     const current = currentLineOf(count, state.currentItemId);
     const unsaved = Object.keys(state.drafts || {}).length > 0;
     const categoryHtml = categories(count)
       .map((group) => {
         const pressed = state.filter.category === group.name;
+        const remaining = group.total - group.counted;
         return (
           '<button type="button" class="st-category" data-category="' + C.escape(group.name) + '" aria-pressed="' + pressed + '">' +
-          "<span><strong>" + C.escape(group.name) + "</strong><small>" + (group.total - group.counted) + " not counted</small></span>" +
-          "<span>" + group.counted + " of " + group.total + "</span></button>"
+          '<span class="st-cat-info"><strong>' + C.escape(group.name) + "</strong><small>" + (remaining === 0 ? "All counted" : remaining + " not counted") + "</small></span>" +
+          '<span class="st-cat-frac">' + group.counted + " of " + group.total + "</span></button>"
         );
       })
       .join("");
+    const nextLine = current ? nextLineOf(count, current) : null;
     const main = current
       ? itemCardHtml(current, {
           highToOn: count.high_to_on,
-          nextLine: nextLineOf(count, current),
+          nextLine,
           draft: state.drafts && state.drafts[current.item_id],
         })
       : C.empty("No items yet", "Add an item from All items.");
+    const actionsHtml =
+      '<div class="st-action-bar st-count-actions">' +
+      '<div class="st-count-nav-row">' +
+      '<button type="button" class="st-btn-outline st-prev-btn" data-action="previous">' + CHEV_LEFT + "<span>Previous</span></button>" +
+      '<button type="button" class="primary st-next-btn" data-action="confirm-next"><span>Confirm and next</span>' + CHEV_RIGHT + "</button>" +
+      "</div>" +
+      '<button type="button" class="st-btn-outline st-review-bar" data-action="review"' + (unsaved ? ' disabled aria-disabled="true"' : "") + ">Review count</button>" +
+      "</div>";
     return (
-      '<div class="st-count-head">' +
-      '<div><h1>Stock count</h1><p class="st-count-meta">' + C.escape(formatDate(count.count_date)) + (today.is_order_day ? " · Order day" : "") + "</p></div>" +
-      '<div class="st-progress-wrap">' + progressHtml(count) + '<div id="st-save-status">' + C.saveStatus(state.saveState) + "</div>" +
-      (unsaved ? '<p class="st-note" role="status">Save or retry your entries before reviewing.</p>' : "") +
-      '<button type="button" class="ghost st-review-head" data-action="review"' + (unsaved ? ' disabled aria-disabled="true"' : "") + ">Review count</button></div>" +
+      '<div class="st-toolbar st-count-toolbar">' +
+      '<button type="button" class="st-tool-btn st-tool-search" style="order:2" data-action="search-items" aria-label="Search items">' + SEARCH_ICON + "</button>" +
+      '<button type="button" class="st-tool-btn" style="order:1" data-action="all-items">' + MENU_ICON + "<span>All items</span></button>" +
+      '<button type="button" class="st-tool-btn st-missing-filter" style="order:3" data-action="not-counted" aria-pressed="' + state.filter.notCounted + '">' + FILTER_ICON + "<span>Not counted</span></button>" +
+      "</div>" +
+      '<div class="st-count-head st-s2-head">' +
+      '<div class="st-s2-title"><h1>Stock count</h1><p class="st-count-meta">' + C.escape(formatDate(count.count_date)) + (today.is_order_day ? " · Order day" : "") + "</p></div>" +
+      '<div class="st-progress-wrap">' + progressHtml(count) + '<div id="st-save-status">' + saveStatusInner(state.saveState) + "</div>" +
+      (unsaved ? '<p class="st-note st-unsaved-note" role="status">Save or retry your entries before reviewing.</p>' : "") +
+      '<button type="button" class="st-btn-outline st-review-head" data-action="review"' + (unsaved ? ' disabled aria-disabled="true"' : "") + ">Review count</button></div>" +
       "</div>" +
       conflictHtml(state.conflict) +
-      '<div class="st-toolbar st-count-toolbar"><button type="button" class="ghost" data-action="all-items">All items</button>' +
-      '<button type="button" class="ghost" data-action="not-counted" aria-pressed="' + state.filter.notCounted + '">Not counted</button></div>' +
       '<div class="st-count-layout">' +
       '<aside class="st-categories" aria-label="Categories"><h2 class="st-categories-head">Categories</h2>' + categoryHtml + "</aside>" +
-      '<div class="st-count-main">' + main + "</div>" +
+      '<div class="st-count-main">' + main + actionsHtml + nextCardHtml(nextLine) + "</div>" +
       '<aside class="st-all-panel" data-open="' + state.allOpen + '" aria-label="All items">' + allItemsHtml(count, state.filter, state.currentItemId) + addableHtml(today.addable_items) + "</aside>" +
-      "</div>" +
-      C.actionBar(
-        '<button type="button" class="ghost st-review-bar" data-action="review"' + (unsaved ? ' disabled aria-disabled="true"' : "") + ">Review count</button>" +
-        '<button type="button" class="ghost" data-action="previous">Previous</button>' +
-        '<button type="button" class="primary" data-action="confirm-next">Confirm and next</button>'
-      ).replace('class="st-action-bar"', 'class="st-action-bar st-count-actions"')
+      "</div>"
     );
   }
 
@@ -415,9 +525,35 @@
       if (hasUnsaved()) state.saveState = "unsaved";
     }
 
+    function syncShellChrome(saveState, message) {
+      const shell = window.StayCrew;
+      if (!shell) return;
+      if (shell.setBreadcrumb) {
+        const crumb = state.view === "result"
+          ? "Count result"
+          : state.view === "photos"
+            ? "Count photos"
+            : state.view === "review"
+              ? "Review count"
+              : "Stock count";
+        shell.setBreadcrumb(crumb);
+      }
+      if (shell.setHeaderStatus) {
+        if (state.view === "count" && state.count) {
+          const st = saveState || state.saveState;
+          if (st === "saving") shell.setHeaderStatus("Saving…", "saving");
+          else if (st === "unsaved") shell.setHeaderStatus(message || "Not saved", "unsaved");
+          else shell.setHeaderStatus("Saved", "saved");
+        } else {
+          shell.setHeaderStatus("");
+        }
+      }
+    }
+
     function setSaveStatus(saveState, message) {
       const element = root.querySelector("#st-save-status");
-      if (element) element.innerHTML = C.saveStatus(saveState, message);
+      if (element) element.innerHTML = saveStatusInner(saveState, message);
+      syncShellChrome(saveState, message);
     }
 
     let lastView = null;
@@ -427,6 +563,7 @@
         lastView = state.view;
         window.scrollTo(0, 0);
       }
+      syncShellChrome();
       if (state.view === "result" && state.result) {
         root.innerHTML = window.StocktakeCountResult.resultHtml(state.result, state.count, state.today);
       } else if (state.view === "photos" && state.count) {
@@ -436,6 +573,7 @@
           missing: state.missing,
           saving: state.submitting,
           error: state.error,
+          uploads: state.uploads,
         });
       } else {
         root.innerHTML = state.count ? countHtml(state.count, state.today, state) : summaryHtml(state.today);
@@ -846,6 +984,11 @@
       else if (action === "all-items") {
         state.allOpen = !state.allOpen;
         render();
+      } else if (action === "search-items") {
+        state.allOpen = true;
+        render();
+        const search = root.querySelector("#st-search");
+        if (search) search.focus();
       } else if (action === "close-all") {
         state.allOpen = false;
         render();

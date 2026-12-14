@@ -5,12 +5,11 @@
 (function () {
   const C = window.StocktakeComponents;
 
-  // Decorative camera icon for the compact tinted placeholder. The wrapping
+  // Decorative landscape placeholder icon matching the S3 mockup. The wrapping
   // element carries the accessible "No photo" name.
-  const CAMERA_ICON =
-    '<svg class="st-photo-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
-    '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1-1.6A1.5 1.5 0 0 1 9.97 3.7h4.06a1.5 1.5 0 0 1 1.27.7l1 1.6h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/>' +
-    '<circle cx="12" cy="12.5" r="3.2"/>' +
+  const PLACEHOLDER_ICON =
+    '<svg class="st-photo-icon" viewBox="0 0 28 24" width="28" height="24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M2.5 20.5 10.5 5l5 9.5 3.2-5.2 6.8 11.2z"/>' +
     "</svg>";
 
   const AREAS = [
@@ -46,42 +45,61 @@
     }).length;
   }
 
-  function previewHtml(photo) {
-    if (photo && photo.image_id !== null) {
+  function previewHtml(photo, status) {
+    if (status !== "failed" && status !== "uploading" && photo && photo.image_id !== null) {
       return '<img class="st-area-photo" src="/api/stocktake/images/' + encodeURIComponent(photo.image_id) + '" alt="" loading="lazy" decoding="async">';
     }
-    return '<span class="st-area-photo st-photo-empty" role="img" aria-label="No photo">' + CAMERA_ICON + "</span>";
+    const stateClass = status === "failed"
+      ? " st-photo-failed"
+      : status === "uploading"
+        ? " st-photo-uploading"
+        : "";
+    return '<span class="st-area-photo st-photo-empty' + stateClass + '" role="img" aria-label="No photo">' + PLACEHOLDER_ICON + "</span>";
   }
 
   function cardHtml(count, entry, uploads) {
     const photo = photoFor(count, entry.area);
     const status = uploads[entry.area];
     let body;
+    let cardClass = "card st-area-card";
     if (status === "uploading") {
+      cardClass += " st-area-uploading";
       body =
+        '<div class="st-photo-progress">' +
         '<p class="st-photo-status" role="status">Uploading…</p>' +
-        '<div class="stat-bar st-indeterminate" role="progressbar" aria-label="Uploading ' + C.escape(entry.label) + '"><i></i></div>';
+        '<div class="stat-bar st-indeterminate" role="progressbar" aria-label="Uploading ' + C.escape(entry.label) + '"><i></i></div>' +
+        "</div>";
     } else if (status === "failed") {
+      cardClass += " st-area-failed";
       body =
         '<p class="st-photo-status st-error" role="alert">Upload failed</p>' +
-        '<button type="button" class="danger" data-action="retry-photo" data-area="' + entry.area + '">Retry</button>';
-    } else if (photo && photo.image_id !== null) {
-      body =
-        '<p class="st-photo-status st-ok">✓ Done</p>' +
         '<div class="st-photo-actions">' +
-        '<button type="button" class="ghost" data-action="take-photo" data-area="' + entry.area + '">Replace</button>' +
-        '<button type="button" class="ghost" data-action="remove-photo" data-area="' + entry.area + '" data-image-id="' + photo.image_id + '">Remove</button>' +
+        '<button type="button" class="danger st-photo-btn" data-action="retry-photo" data-area="' + entry.area + '">Retry</button>' +
         "</div>";
+    } else if (photo && photo.image_id !== null) {
+      cardClass += " st-area-done";
+      body =
+        '<div class="st-photo-done-row">' +
+        '<p class="st-photo-status st-ok">' + C.icon("check") + "<span>Done</span></p>" +
+        '<div class="st-photo-links">' +
+        '<button type="button" class="st-photo-link" data-action="take-photo" data-area="' + entry.area + '">Replace</button>' +
+        '<button type="button" class="st-photo-link st-photo-link-muted" data-action="remove-photo" data-area="' + entry.area + '" data-image-id="' + photo.image_id + '">Remove</button>' +
+        "</div></div>";
     } else if (photo && photo.expired) {
       body =
         '<p class="st-photo-status">Photo deleted after 90 days</p>' +
-        '<div class="st-photo-actions"><button type="button" class="ghost" data-action="take-photo" data-area="' + entry.area + '">Take photo</button></div>';
+        '<div class="st-photo-actions">' +
+        '<button type="button" class="ghost st-photo-btn" data-action="take-photo" data-area="' + entry.area + '">' + C.icon("camera") + "<span>Take photo</span></button>" +
+        "</div>";
     } else {
-      body = '<div class="st-photo-actions"><button type="button" class="ghost" data-action="take-photo" data-area="' + entry.area + '">Take photo</button></div>';
+      body =
+        '<div class="st-photo-actions">' +
+        '<button type="button" class="ghost st-photo-btn" data-action="take-photo" data-area="' + entry.area + '">' + C.icon("camera") + "<span>Take photo</span></button>" +
+        "</div>";
     }
     return (
-      '<section class="card st-area-card" data-area="' + entry.area + '">' +
-      previewHtml(photo) +
+      '<section class="' + cardClass + '" data-area="' + entry.area + '">' +
+      previewHtml(photo, status) +
       "<h2>" + C.escape(entry.label) + "</h2>" +
       body +
       "</section>"
@@ -95,15 +113,12 @@
       : "";
     return (
       '<div class="st-count-head"><div><h1>Count photos</h1>' +
-      '<p class="st-count-meta">' + doneCount(count) + " of 9 photos</p></div>" +
+      '<p class="st-count-meta">' + doneCount(count) + " of 9 photos. Photos are kept for 90 days.</p></div>" +
       '<button type="button" class="primary st-s3-review" data-action="review">Review count</button></div>' +
-      "<p>Photos are kept for 90 days.</p>" +
       correction +
       '<div class="st-area-grid">' + AREAS.map((entry) => cardHtml(count, entry, uploads)).join("") + "</div>" +
       '<input id="st-photo-input" type="file" accept="image/jpeg" capture="environment" hidden>' +
-      '<div class="st-s3-bar">' +
-      C.actionBar('<button type="button" class="primary" data-action="review">Review count</button>') +
-      "</div>"
+      '<div class="st-action-bar st-s3-bar"><button type="button" class="primary" data-action="review">Review count</button></div>'
     );
   }
 
