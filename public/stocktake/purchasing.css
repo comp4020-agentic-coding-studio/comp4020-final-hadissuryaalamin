@@ -1,10 +1,13 @@
 /* S7 pending request and S8 incoming request (task T25). Scoped to the orders page. */
 
 .st-purchasing { display: grid; gap: 1rem; min-width: 0; }
-.st-purchasing .st-line-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-start; justify-content: space-between; }
-.st-purchasing .st-line-head .st-item { flex: 1 1 12rem; min-width: 0; }
-.st-purchasing .st-quantities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.st-shelf-note { margin: 0; color: var(--text-muted); font-size: 0.78rem; }
+.st-purchasing .st-request-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-start; justify-content: space-between; }
+.st-purchasing .st-request-head h1 { margin: 0; }
+.st-request-head-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: flex-end; }
+.st-request-head-actions .st-action-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.st-request-head-actions .st-action-bar button { min-height: 2.75rem; }
+
+.st-shelf-note { display: block; margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.78rem; }
 .st-purchasing .st-par { margin: 0; color: var(--text-body); font-weight: 600; }
 .st-purchasing .st-price { margin: 0; color: var(--text-body); }
 
@@ -57,11 +60,92 @@
 .st-evidence-attached p { margin: 0; }
 .st-evidence-attached button { min-height: 2.75rem; justify-self: start; }
 
+/* Item rows: white cards on phones, a white-wrapped table on desktop. */
+.st-purchasing-table { display: grid; gap: 0.75rem; min-width: 0; }
+.st-purchasing-thead { display: none; }
+
+.st-purchasing-line {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  min-width: 0;
+}
+.st-purchasing-cell { min-width: 0; }
+.st-cell-item { grid-column: 1 / -1; }
+.st-cell-par,
+.st-cell-price,
+.st-cell-action { grid-column: 1 / -1; }
+.st-qty-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.st-qty-value { display: block; font-weight: 700; color: var(--text); }
+.st-cell-par .st-qty-value { font-weight: 600; }
+.st-cell-action { display: flex; justify-content: flex-end; }
+.st-cell-action .ghost,
+.st-cell-action .primary { min-height: 2.75rem; }
+.st-cell-item .pill { margin-top: 0.35rem; margin-right: 0.35rem; }
+
+/* An open form or a dropped note needs the full row width. */
+.st-purchasing-line:has(.st-drop-form) .st-cell-action,
+.st-purchasing-line:has(.st-dropped) .st-cell-action,
+.st-purchasing-line:has(.st-adjust-form) .st-cell-action { grid-column: 1 / -1; }
+
+/* S8 incoming: two quantity blocks on phones, adjustment spans the row. */
+.st-incoming-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.st-incoming-line .st-cell-adjustment { grid-column: 1 / -1; }
+
 .st-purchasing .st-action-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .st-purchasing .st-action-bar button { min-height: 2.75rem; flex: 1 1 8rem; }
 
 @media (min-width: 900px) {
-  .st-purchasing .st-quantities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .st-purchasing-table {
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .st-purchasing-thead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 5rem 5rem 12rem 5rem 7rem 8rem;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    background: var(--surface-sunk);
+    border-bottom: 1px solid var(--border);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+  .st-purchasing-line {
+    grid-template-columns: minmax(0, 1fr) 5rem 5rem 12rem 5rem 7rem 8rem;
+    gap: 1rem;
+    align-items: start;
+    padding: 0.85rem 1rem;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+  }
+  .st-purchasing-line:last-child { border-bottom: 0; }
+  .st-cell-item,
+  .st-cell-par,
+  .st-cell-price,
+  .st-cell-action { grid-column: auto; }
+  .st-qty-label { display: none; }
+  .st-cell-action { justify-content: flex-end; }
+
+  .st-incoming-thead { grid-template-columns: minmax(0, 1fr) 6rem 6rem minmax(0, 1.4fr) 10rem; }
+  .st-incoming-line { grid-template-columns: minmax(0, 1fr) 6rem 6rem minmax(0, 1.4fr) 10rem; }
+  .st-incoming-line .st-cell-adjustment { grid-column: auto; }
+
   .st-purchasing .st-action-bar { justify-content: flex-end; }
   .st-purchasing .st-action-bar button { flex: 0 0 auto; min-width: 10rem; }
 }

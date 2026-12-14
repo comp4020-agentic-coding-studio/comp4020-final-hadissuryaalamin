@@ -1,23 +1,32 @@
 /* S9 receive delivery (task T26). Scoped to the orders page. */
 
-.st-receiving { display: grid; gap: 1rem; }
+.st-receiving { display: grid; gap: 1rem; min-width: 0; }
+.st-receive-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-start; justify-content: space-between; }
 .st-receive-head h1 { margin: 0; }
 .st-receive-head .st-count-meta { margin: 0.25rem 0 0; }
+.st-receive-head-actions { display: none; }
+.st-receive-head-actions .st-action-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.st-receive-head-actions .st-action-bar button { min-height: 2.75rem; }
 
 .st-receive-lines { display: grid; gap: 0.75rem; }
 .st-receive-line {
   display: grid;
-  gap: 0.5rem;
-  padding: 0.9rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.9rem 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
+  min-width: 0;
 }
-.st-receive-main { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; justify-content: space-between; }
-.st-receive-main strong { flex: 1 1 10rem; }
-.st-receive-main small { color: var(--text-muted); }
-.st-receive-line label { font-weight: 700; }
-.st-receive-line input { min-height: 2.75rem; }
+.st-receive-item { display: grid; gap: 0.2rem; min-width: 0; }
+.st-receive-expected { color: var(--text-muted); }
+.st-receive-qty { display: grid; gap: 0.35rem; justify-items: end; text-align: right; }
+.st-receive-qty label { font-weight: 700; }
+.st-receive-input-row { display: flex; align-items: center; gap: 0.4rem; }
+.st-receive-input-row input { width: 5.5rem; min-height: 2.75rem; text-align: right; }
+.st-receive-unit { color: var(--text-muted); font-weight: 600; }
 .st-receive-line.st-finished { background: var(--surface-sunk); }
 .st-receive-line.st-finished small { color: var(--text-muted); }
 
@@ -64,6 +73,9 @@
 .st-receiving .st-action-bar button { min-height: 2.75rem; flex: 1 1 8rem; }
 
 @media (min-width: 900px) {
+  .st-receive-head-actions { display: flex; align-items: center; }
+  .st-receive-head-actions .st-action-bar button { flex: 0 0 auto; min-width: 10rem; }
+  .st-receive-save-bottom { display: none; }
   .st-receiving .st-action-bar { justify-content: flex-end; }
   .st-receiving .st-action-bar button { flex: 0 0 auto; min-width: 10rem; }
   .st-delivery-saved .st-action-bar { justify-content: flex-start; }

@@ -79,8 +79,8 @@
     if (line.finished) {
       return (
         '<article class="st-receive-line st-finished" data-line-id="' + C.escape(line.id) + '">' +
-        '<div class="st-receive-main">' + identity +
-        "<small>Expected " + C.escape(line.expected) + "</small></div>" +
+        '<div class="st-receive-item">' + identity +
+        '<small class="st-receive-expected">Expected ' + C.escape(line.expected) + "</small></div>" +
         '<span class="pill st-status st-received">Finished</span>' +
         "</article>"
       );
@@ -89,16 +89,29 @@
     const short = shortFor(line, value);
     return (
       '<article class="st-receive-line" data-line-id="' + C.escape(line.id) + '">' +
-      '<div class="st-receive-main">' + identity +
-      "<small>Expected " + C.escape(line.expected) + "</small>" +
-      '<span class="pill st-short" data-short-for="' + C.escape(line.id) + '"' + (short > 0 ? "" : " hidden") + ">" +
-      (short > 0 ? "Short " + C.escape(short) : "") +
-      "</span></div>" +
+      '<div class="st-receive-item">' + identity +
+      '<small class="st-receive-expected">Expected ' + C.escape(line.expected) + "</small></div>" +
+      '<div class="st-receive-qty">' +
       '<label for="st-received-' + C.escape(line.id) + '">Received</label>' +
+      '<div class="st-receive-input-row">' +
       '<input id="st-received-' + C.escape(line.id) + '" type="number" inputmode="numeric" min="0" step="1" data-received="' +
       C.escape(line.id) + '" value="' + C.escape(value) + '">' +
+      '<span class="st-receive-unit">' + C.escape(line.count_unit) + "</span>" +
+      "</div>" +
+      '<span class="pill st-short" data-short-for="' + C.escape(line.id) + '"' + (short > 0 ? "" : " hidden") + ">" +
+      (short > 0 ? "Short " + C.escape(short) : "") +
+      "</span>" +
       errorHtml(state.errors, line.id) +
+      "</div>" +
       "</article>"
+    );
+  }
+
+  function saveButtonHtml(state) {
+    return (
+      '<button type="button" class="primary" data-action="save-delivery"' +
+      (hasAnyValue(state) ? "" : " disabled") +
+      ">Save delivery</button>"
     );
   }
 
@@ -106,18 +119,15 @@
     const lines = detail.lines || [];
     return (
       '<div class="st-receiving">' +
-      '<div class="st-receive-head"><h1>Receive delivery</h1>' +
+      '<div class="st-receive-head"><div><h1>Receive delivery</h1>' +
       '<p class="st-count-meta">' + C.escape(detail.po_number || "No PO number") + " · " +
       C.escape(detail.supplier_name || "No supplier") + " · " + C.escape(lines.length) + " items</p></div>" +
+      '<div class="st-receive-head-actions">' + C.actionBar(saveButtonHtml(state)) + "</div></div>" +
       noticeHtml(state.notice) +
       errorHtml(state.errors, "general") +
       '<div class="st-receive-lines">' + lines.map((line) => lineHtml(line, state)).join("") + "</div>" +
       '<p class="st-note">Enter what arrived. A short quantity shows before you save.</p>' +
-      C.actionBar(
-        '<button type="button" class="primary" data-action="save-delivery"' +
-          (hasAnyValue(state) ? "" : " disabled") +
-          ">Save delivery</button>",
-      ) +
+      '<div class="st-receive-save-bottom">' + C.actionBar(saveButtonHtml(state)) + "</div>" +
       "</div>"
     );
   }
@@ -139,9 +149,9 @@
       : "";
     return (
       '<div class="st-receiving">' +
-      '<div class="st-receive-head"><h1>Confirm delivery</h1>' +
+      '<div class="st-receive-head"><div><h1>Confirm delivery</h1>' +
       '<p class="st-count-meta">' + C.escape(detail.po_number || "No PO number") + " · " +
-      C.escape(detail.supplier_name || "No supplier") + "</p></div>" +
+      C.escape(detail.supplier_name || "No supplier") + "</p></div></div>" +
       noticeHtml(state.notice) +
       '<p class="st-note">' + C.escape(count) + (count === 1 ? " item arrived short." : " items arrived short.") +
       " Check them before saving.</p>" +
@@ -231,8 +241,8 @@
     }
 
     function updateSaveButton() {
-      const button = root.querySelector('[data-action="save-delivery"]');
-      if (button) button.disabled = !hasAnyValue(state);
+      const buttons = root.querySelectorAll('[data-action="save-delivery"]');
+      for (const button of buttons) button.disabled = !hasAnyValue(state);
     }
 
     function setReceived(lineId, value) {

@@ -99,18 +99,22 @@
         ? droppedHtml(line, dropped)
         : dropForm
           ? dropFormHtml(line, state)
-          : '<button type="button" class="ghost" data-action="open-drop" data-line-id="' + C.escape(line.id) + '">Drop</button>';
+          : '<button type="button" class="ghost st-drop-button" data-action="open-drop" data-line-id="' + C.escape(line.id) + '">Drop</button>';
     return (
       '<article class="st-request-line st-purchasing-line" data-line-id="' + C.escape(line.id) + '">' +
-      '<div class="st-line-head">' + C.itemIdentity(line, { increase: increaseLabel(line) }) + dropControl + "</div>" +
-      '<dl class="kv st-quantities">' +
-      "<div><dt>Stock</dt><dd>" + C.escape(stockOf(line)) + "</dd></div>" +
-      "<div><dt>Incoming</dt><dd>" + C.escape(line.incoming || 0) + "</dd></div>" +
-      "<div><dt>Order</dt><dd>" + C.escape(line.requested) + "</dd></div>" +
-      "</dl>" +
-      '<p class="st-shelf-note">Shelf ' + C.escape(line.shelf || 0) + " + storage " + C.escape(line.storage || 0) + "</p>" +
-      '<p class="st-par">' + C.escape(parBreakdown(line)) + "</p>" +
-      '<p class="st-price">' + C.escape(money(line.price)) + " per " + C.escape(line.count_unit) + "</p>" +
+      '<div class="st-purchasing-cell st-cell-item">' + C.itemIdentity(line, { increase: increaseLabel(line) }) + "</div>" +
+      '<div class="st-purchasing-cell st-cell-stock"><span class="st-qty-label">Stock</span><span class="st-qty-value">' +
+      C.escape(stockOf(line)) + "</span></div>" +
+      '<div class="st-purchasing-cell st-cell-incoming"><span class="st-qty-label">Incoming</span><span class="st-qty-value">' +
+      C.escape(line.incoming || 0) + "</span></div>" +
+      '<div class="st-purchasing-cell st-cell-par"><span class="st-qty-label">PAR and increase</span>' +
+      '<span class="st-qty-value st-par">' + C.escape(parBreakdown(line)) + "</span>" +
+      '<span class="st-shelf-note">Shelf ' + C.escape(line.shelf || 0) + " + storage " + C.escape(line.storage || 0) + "</span></div>" +
+      '<div class="st-purchasing-cell st-cell-order"><span class="st-qty-label">Order</span><span class="st-qty-value">' +
+      C.escape(line.requested) + "</span></div>" +
+      '<div class="st-purchasing-cell st-cell-price"><span class="st-qty-label">Unit price</span><span class="st-qty-value">' +
+      C.escape(money(line.price)) + " per " + C.escape(line.count_unit) + "</span></div>" +
+      (dropControl ? '<div class="st-purchasing-cell st-cell-action">' + dropControl + "</div>" : "") +
       "</article>"
     );
   }
@@ -174,22 +178,25 @@
 
   function incomingLineHtml(line, state) {
     const adjustForm = state.adjustForm === line.id;
+    const adjusted = Boolean(line.adjustments && line.adjustments.length > 0);
     const control = line.finished
       ? '<p class="st-note">Finished</p>'
       : adjustForm
         ? adjustFormHtml(line, state)
-        : '<button type="button" class="ghost" data-action="open-adjust" data-line-id="' + C.escape(line.id) + '">Adjust quantity</button>';
+        : '<button type="button" class="ghost st-adjust-button" data-action="open-adjust" data-line-id="' + C.escape(line.id) + '">Adjust quantity</button>';
     return (
-      '<article class="st-request-line st-purchasing-line" data-line-id="' + C.escape(line.id) + '">' +
-      '<div class="st-line-head">' + C.itemIdentity(line, { increase: increaseLabel(line) }) +
+      '<article class="st-request-line st-purchasing-line st-incoming-line" data-line-id="' + C.escape(line.id) + '">' +
+      '<div class="st-purchasing-cell st-cell-item">' + C.itemIdentity(line, { increase: increaseLabel(line) }) +
       (line.finished ? '<span class="pill st-status st-received">Finished</span>' : "") +
+      (adjusted ? '<span class="pill st-status st-pending st-adjusted">Adjusted</span>' : "") +
       "</div>" +
-      '<dl class="kv st-quantities">' +
-      "<div><dt>Requested</dt><dd>" + C.escape(line.requested) + "</dd></div>" +
-      "<div><dt>Confirmed</dt><dd>" + C.escape(line.confirmed === null || line.confirmed === undefined ? "—" : line.confirmed) + "</dd></div>" +
-      "</dl>" +
-      adjustmentsHtml(line) +
-      control +
+      '<div class="st-purchasing-cell st-cell-requested"><span class="st-qty-label">Requested</span><span class="st-qty-value">' +
+      C.escape(line.requested) + "</span></div>" +
+      '<div class="st-purchasing-cell st-cell-confirmed"><span class="st-qty-label">Confirmed</span><span class="st-qty-value">' +
+      C.escape(line.confirmed === null || line.confirmed === undefined ? "—" : line.confirmed) + "</span></div>" +
+      '<div class="st-purchasing-cell st-cell-adjustment"><span class="st-qty-label">Adjustment</span>' +
+      adjustmentsHtml(line) + "</div>" +
+      '<div class="st-purchasing-cell st-cell-action">' + control + "</div>" +
       "</article>"
     );
   }
@@ -261,13 +268,24 @@
     const pendingStyle = pending || replaced;
     const badge = readOnly
       ? '<span class="pill st-status st-no_supplier">Needs a supplier</span>'
-      : C.statusBadge(detail.status);
+      : pending
+        ? '<span class="pill st-status st-pending">Pending approval</span>'
+        : C.statusBadge(detail.status);
 
     const body = pendingStyle
-      ? lines.map((line) => pendingLineHtml(line, state, readOnly || replaced)).join("")
-      : lines.map((line) => incomingLineHtml(line, state)).join("");
+      ? '<div class="st-purchasing-table">' +
+        '<div class="st-purchasing-thead" aria-hidden="true">' +
+        "<span>Item</span><span>Stock</span><span>Incoming</span><span>PAR and increase</span>" +
+        "<span>Order</span><span>Unit price</span><span>Action</span></div>" +
+        lines.map((line) => pendingLineHtml(line, state, readOnly || replaced)).join("") +
+        "</div>"
+      : '<div class="st-purchasing-table st-incoming-table">' +
+        '<div class="st-purchasing-thead st-incoming-thead" aria-hidden="true">' +
+        "<span>Item</span><span>Requested</span><span>Confirmed</span><span>Adjustment</span><span>Action</span></div>" +
+        lines.map((line) => incomingLineHtml(line, state)).join("") +
+        "</div>";
 
-    const actionBar =
+    const headerActions =
       (pending || replaced) && !readOnly
         ? C.actionBar(
             '<button type="button" class="ghost" data-action="open-reject">Reject</button>' +
@@ -282,7 +300,8 @@
       '<div class="st-request-head"><div><h1>' + C.escape(supplier) + "</h1>" +
       '<p class="st-count-meta">' + C.escape(po) + " · Created " + C.escape(formatDate(detail.created_at)) +
       " · " + C.escape(lines.length) + " items</p></div>" +
-      '<div class="st-request-badges">' + badge + "</div></div>" +
+      '<div class="st-request-head-actions"><div class="st-request-badges">' + badge + "</div>" +
+      headerActions + "</div></div>" +
       noticeHtml(state.notice) +
       errorHtml(state.errors, "general") +
       (readOnly ? '<p class="st-readonly">Approval unavailable until the Admin assigns a supplier.</p>' : "") +
@@ -291,7 +310,6 @@
       (pendingStyle && highTo ? '<p class="st-high-to">High TO is on</p>' : "") +
       '<div class="st-request-lines">' + body + "</div>" +
       (state.rejectForm ? rejectFormHtml(state) : "") +
-      actionBar +
       "</div>"
     );
   }
