@@ -6,11 +6,11 @@
 .st-catalogue-head h1 { margin: 0; }
 .st-count-meta { margin: 0.2rem 0 0; color: var(--text-muted); }
 
-/* Mockup: tabs are separate pills, active is light green with a green border. */
+/* Mockup: rounded-rectangle tabs; the active tab uses a soft green fill. */
 .st-tabs { display: inline-flex; gap: 0.5rem; padding: 0; border: 0; background: transparent; border-radius: 0; flex-wrap: wrap; }
-.st-tabs button { min-height: 2.75rem; padding: 0.4rem 1.1rem; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text); font-weight: 600; }
+.st-tabs button { min-height: 2.75rem; padding: 0.4rem 1.1rem; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface); color: var(--text); font-weight: 600; }
 .st-tabs button:hover { background: var(--surface-sunk); }
-.st-tabs button[aria-pressed="true"] { background: var(--green-50); border-color: var(--green-800); color: var(--green-800); }
+.st-tabs button[aria-pressed="true"] { background: var(--green-50); border-color: var(--green-100); color: var(--green-800); }
 
 .st-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; }
 .st-search { display: grid; gap: 0.3rem; flex: 1 1 14rem; }
@@ -18,16 +18,18 @@
 .st-search input, .st-select select { min-height: 2.75rem; }
 .st-select { display: grid; gap: 0.3rem; flex: 0 1 14rem; }
 
-.st-missing-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.st-missing-filter { min-height: 2.75rem; padding: 0.4rem 0.9rem; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text); font-weight: 600; }
+.st-missing-filters { display: flex; flex-wrap: nowrap; gap: 0.4rem; }
+.st-missing-filter { min-height: 2.75rem; padding: 0.4rem 0.7rem; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.9rem; white-space: nowrap; }
 .st-missing-filter .st-count { background: transparent; padding: 0; margin-left: 0.35rem; font-size: inherit; min-width: 0; }
 .st-missing-filter[aria-pressed="true"] { border-color: var(--green-800); background: var(--green-50); color: var(--green-800); }
 
 .st-catalogue-table thead th, .st-high-to-table thead th { text-transform: none; letter-spacing: 0; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
 .st-catalogue-table .st-photo { width: 2.75rem; height: 2.75rem; border-radius: 0.6rem; object-fit: cover; background: var(--surface-sunk); }
 .st-catalogue-table td { vertical-align: middle; }
+.st-catalogue-table .st-link { color: var(--text); font-weight: 700; }
+.st-catalogue-table .st-link strong { color: var(--text); }
 .st-catalogue-row.st-inactive, .st-supplier-row.st-inactive { opacity: 0.65; }
-.st-missing { color: var(--danger); font-weight: 600; }
+.st-missing { color: #b45309; font-weight: 600; }
 
 .st-status.st-active { color: var(--green-800); background: var(--green-50); border-color: var(--green-100); }
 .st-status.st-inactive { color: var(--text-muted); background: var(--surface-sunk); border-color: var(--border); }
@@ -45,7 +47,7 @@
 .st-suppliers { display: grid; gap: 0.75rem; }
 .st-supplier-columns { display: none; }
 .st-supplier-list { display: grid; gap: 0.6rem; }
-.st-supplier-row { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 0.5rem; width: 100%; padding: 0.9rem 1rem; text-align: left; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.st-supplier-row { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 0.5rem; width: 100%; min-height: 3.25rem; padding: 0.75rem 1rem; text-align: left; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .st-supplier-row:hover { border-color: var(--border-strong); }
 .st-supplier-name { display: grid; gap: 0.15rem; min-width: 0; }
 .st-supplier-name strong { color: var(--text); overflow-wrap: anywhere; }
@@ -53,7 +55,7 @@
 .st-supplier-cell { display: grid; gap: 0.1rem; }
 .st-supplier-cell small { color: var(--text-muted); font-size: 0.78rem; }
 .st-supplier-cell strong { color: var(--text); }
-.st-cover { color: #92400e; }
+.st-cover { color: #b45309; }
 .st-supplier-status { justify-self: start; }
 .st-note { margin: 0; color: var(--text-muted); font-size: 0.85rem; }
 

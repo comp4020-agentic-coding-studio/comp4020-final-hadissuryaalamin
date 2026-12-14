@@ -164,11 +164,11 @@
         .join("");
     return (
       '<div class="st-toolbar">' +
-      '<label class="st-search"><span class="st-search-label">Search</span>' +
-      '<input id="st-catalogue-search" type="search" placeholder="Search items" value="' +
+      '<label class="st-search">' +
+      '<input id="st-catalogue-search" type="search" aria-label="Search items" placeholder="Search items" value="' +
       C.escape(options.query || "") + '"></label>' +
-      '<label class="st-select"><span class="st-search-label">Category</span>' +
-      '<select id="st-category-filter">' + categoryOptions + "</select></label>" +
+      '<label class="st-select">' +
+      '<select id="st-category-filter" aria-label="Category">' + categoryOptions + "</select></label>" +
       missingFiltersHtml(catalogue, options.missing) +
       "</div>" +
       '<div id="st-catalogue-results">' + resultsHtml(catalogue, options) + "</div>" +
@@ -208,7 +208,7 @@
     return (
       '<div class="st-catalogue">' +
       '<div class="st-catalogue-head"><div><h1>Catalogue</h1>' +
-      '<p class="st-count-meta">Admin · ' + C.escape(items.length) + " items, " +
+      '<p class="st-count-meta">' + C.escape(items.length) + " items, " +
       C.escape(suppliers.length) + " suppliers</p></div>" + add + "</div>" +
       tabs + error + panel + "</div>"
     );

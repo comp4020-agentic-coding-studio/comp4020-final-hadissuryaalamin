@@ -113,9 +113,8 @@ describe("S11 catalogue items", () => {
     const h = harness();
     const html = h.catalogue.listHtml(catalogue(), { tab: "items" });
     expect(html).toContain("Catalogue");
-    expect(html).toContain("Admin");
-    expect(html).toContain("5 items");
-    expect(html).toContain("3 suppliers");
+    expect(html).not.toContain("Admin");
+    expect(html).toContain("5 items, 3 suppliers");
     expect(html).toContain("Items");
     expect(html).toContain("Suppliers");
   });
