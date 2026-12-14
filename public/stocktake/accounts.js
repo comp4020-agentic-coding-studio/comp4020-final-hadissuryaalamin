@@ -25,7 +25,7 @@
     if (list.length === 0) return C.empty("No accounts yet", "Create the first Storekeeper or Purchasing account.");
     return (
       '<table class="st-table st-accounts-table"><thead><tr>' +
-      "<th>Username</th><th>Role</th><th>Status</th>" +
+      '<th scope="col">Username</th><th scope="col">Role</th><th scope="col">Status</th>' +
       "</tr></thead><tbody>" +
       list
         .map(
@@ -46,7 +46,7 @@
     const choices = ROLES.map(
       (entry) =>
         '<label class="st-role-choice"><input type="radio" name="role" value="' + entry.value + '"' +
-        (role === entry.value ? " checked" : "") + "> " + entry.label + "</label>",
+        (role === entry.value ? " checked" : "") + ">" + entry.label + "</label>",
     ).join("");
     return (
       '<form class="st-form st-account-form" novalidate>' +

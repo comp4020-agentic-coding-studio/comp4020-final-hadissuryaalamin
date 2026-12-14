@@ -67,7 +67,7 @@
     if (lines.length === 0) return C.empty("No items", "This count has no lines.");
     return (
       '<table class="st-table st-history-table"><thead><tr>' +
-      "<th>Item</th><th>Shelf</th><th>Storage</th><th>Total</th>" +
+      '<th scope="col">Item</th><th scope="col">Shelf</th><th scope="col">Storage</th><th scope="col">Total</th>' +
       "</tr></thead><tbody>" +
       lines
         .map(
