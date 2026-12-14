@@ -16,8 +16,37 @@
     '<circle cx="12" cy="12.5" r="3.2"/>' +
     "</svg>";
 
+  const WARN_ICON =
+    '<svg class="st-status-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>' +
+    '<path d="M12 9v4M12 17h.01"/>' +
+    "</svg>";
+
+  const CHECK_ICON =
+    '<svg class="st-status-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="m5 12 4.5 4.5L19 7"/>' +
+    "</svg>";
+
+  const CART_ICON =
+    '<svg class="st-status-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M1.5 5h1.7l2.2 11"/><path d="M4 9h16l-2 7H5.4"/><circle cx="8.5" cy="19.5" r="1.5"/><circle cx="16" cy="19.5" r="1.5"/>' +
+    "</svg>";
+
+  const INLINE_ICONS = {
+    camera: CAMERA_ICON,
+    warn: WARN_ICON,
+    check: CHECK_ICON,
+    cart: CART_ICON,
+  };
+
+  function icon(name) {
+    return INLINE_ICONS[name] || "";
+  }
+
   const STATUS_LABELS = {
     pending: "Pending",
+    pending_approval: "Pending approval",
+    approved: "Approved",
     incoming: "Incoming",
     received: "Received",
     closed: "Closed",
@@ -26,13 +55,33 @@
     short: "Short",
     ok: "OK",
     order: "Order",
+    active: "Active",
     no_supplier: "No supplier",
   };
 
-  function statusBadge(status) {
+  function statusBadge(status, labelOverride) {
     const key = String(status === null || status === undefined ? "" : status).toLowerCase();
-    const label = STATUS_LABELS[key] || String(status === null || status === undefined ? "" : status);
-    return '<span class="pill st-status st-' + escape(key) + '">' + escape(label) + "</span>";
+    const label = labelOverride !== undefined ? String(labelOverride) : STATUS_LABELS[key] || String(status === null || status === undefined ? "" : status);
+    const leading = key === "no_supplier" ? WARN_ICON : "";
+    return '<span class="pill st-status st-' + escape(key) + '">' + leading + escape(label) + "</span>";
+  }
+
+  function banner(message, variant) {
+    const kind = variant === "amber" || variant === "warning" ? "st-banner-amber" : "st-banner-info";
+    return (
+      '<div class="st-banner ' + kind + '" role="note">' +
+      '<span class="st-banner-icon" aria-hidden="true">i</span>' +
+      "<span>" + escape(message) + "</span>" +
+      "</div>"
+    );
+  }
+
+  function infoBanner(message) {
+    return banner(message, "info");
+  }
+
+  function warningBanner(message) {
+    return banner(message, "amber");
   }
 
   function itemIdentity(item, options = {}) {
@@ -216,7 +265,11 @@
 
   window.StocktakeComponents = {
     escape,
+    icon,
     statusBadge,
+    banner,
+    infoBanner,
+    warningBanner,
     itemIdentity,
     quantityPreview,
     saveStatus,

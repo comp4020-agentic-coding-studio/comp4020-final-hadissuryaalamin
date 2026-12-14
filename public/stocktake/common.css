@@ -1,7 +1,7 @@
 /* Stocktake interface additions (task T21). Scoped to .st- classes and the
    Stocktake pages; existing tokens and shell styles stay untouched. */
 
-.st-page { display: flex; flex-direction: column; gap: 1.25rem; }
+.st-page { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; max-width: 100%; }
 
 /* Touch targets: every Stocktake control is at least 44 px tall (design §11).
    The base button and segmented tab rules are shorter, so raise them here. */
@@ -16,23 +16,31 @@
 /* Short tab labels ("All") would otherwise be narrower than 44 px. */
 .st-page .segmented button { min-width: 2.75rem; }
 
-/* Status badges: text plus colour, never colour alone. Sentence case, filled
-   green for active/ok and filled amber for pending/warning. */
-.st-status { white-space: nowrap; text-transform: none; }
+/* Status badges: text plus colour, never colour alone. Sentence case, soft
+   mint for active/ok/received/approved, warm amber for pending/order, warm
+   red/pink for short/rejected/no_supplier. */
+.st-status { white-space: nowrap; text-transform: none; gap: 0.3rem; }
+.st-status svg, .st-badge svg { width: 0.85rem; height: 0.85rem; flex-shrink: 0; }
 /* Pills are inline-flex; keep them from stretching when a grid card stretches its items. */
 .st-page .pill { justify-self: start; }
-.st-status.st-pending, .st-status.st-order { color: var(--amber-700); background: var(--amber-50); border-color: var(--amber-200); }
-.st-status.st-incoming { color: #1e40af; background: var(--info-bg); border-color: #bfdbfe; }
-.st-status.st-received, .st-status.st-ok, .st-status.st-active { color: var(--green-800); background: var(--green-50); border-color: var(--green-100); }
+.st-status.st-pending, .st-status.st-pending_approval, .st-status.st-order { color: var(--legend); background: var(--legend-soft); border-color: var(--amber-200); }
+.st-status.st-incoming { color: #1e40af; background: #dbeafe; border-color: #bfdbfe; }
+.st-status.st-received, .st-status.st-ok, .st-status.st-active, .st-status.st-approved { color: var(--green-900); background: var(--green-100); border-color: #a7f3d0; }
 .st-status.st-closed { color: var(--text-muted); background: var(--surface-sunk); border-color: var(--border); }
-.st-status.st-rejected, .st-status.st-short { color: #991b1b; background: var(--danger-soft); border-color: var(--danger-border); }
+.st-status.st-rejected, .st-status.st-short { color: #991b1b; background: #fee2e2; border-color: #fca5a5; }
 .st-status.st-replaced { color: #6b21a8; background: #faf5ff; border-color: #e9d5ff; }
-.st-status.st-no_supplier { color: var(--text-muted); background: var(--surface-sunk); border-color: var(--border-strong); }
+.st-status.st-no_supplier { color: #991b1b; background: #fee2e2; border-color: #fecaca; }
 
-/* Generic status badge (sentence case, filled green/amber). */
-.st-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.12rem 0.6rem; border-radius: 8px; font-size: 0.72rem; font-weight: 700; text-transform: none; white-space: nowrap; }
-.st-badge.st-ok, .st-badge.st-active { color: var(--green-800); background: var(--green-50); border: 1px solid var(--green-100); }
-.st-badge.st-pending, .st-badge.st-warning { color: var(--amber-700); background: var(--amber-50); border: 1px solid var(--amber-200); }
+/* Generic status badge (sentence case, light-mint / warm-amber / red-pink). */
+.st-badge { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.16rem 0.6rem; border-radius: 0.45rem; font-size: 0.74rem; font-weight: 700; text-transform: none; white-space: nowrap; border: 1px solid transparent; }
+.st-badge.st-ok, .st-badge.st-active, .st-badge.st-approved, .st-badge.st-received { color: var(--green-900); background: var(--green-100); border-color: #a7f3d0; }
+.st-badge.st-pending, .st-badge.st-pending_approval, .st-badge.st-warning, .st-badge.st-order { color: var(--legend); background: var(--legend-soft); border-color: var(--amber-200); }
+.st-badge.st-incoming { color: #1e40af; background: #dbeafe; border-color: #bfdbfe; }
+.st-badge.st-short, .st-badge.st-rejected, .st-badge.st-no_supplier { color: #991b1b; background: #fee2e2; border-color: #fca5a5; }
+
+/* Shared shortage emphasis helpers for receiving and finished order views. */
+.st-short-value { color: var(--danger); font-weight: 700; }
+.st-card-short { border-color: #fca5a5; }
 
 /* Item identity */
 .st-item { min-width: 0; }
@@ -52,6 +60,25 @@
 .st-photo-empty .st-photo-empty-label { font-size: 0.58rem; line-height: 1; }
 /* The 3rem thumbnail shows the icon only; the accessible name stays on the box. */
 .st-photo.st-photo-empty .st-photo-empty-label { display: none; }
+/* Reusable photo placeholder boxes (dashed empty or solid gray filled). */
+.st-photo-box {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  border-radius: 0.65rem;
+  border: 1.5px dashed var(--border-strong);
+  background: var(--surface-sunk);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.st-photo-box.st-photo-filled {
+  border: 0;
+  background: #dfe6ef;
+  color: var(--slate-700);
+}
 /* Large editor/area variant (item editor dialog). */
 .st-dialog .st-item-photo.st-photo-empty {
   display: flex;
@@ -82,6 +109,15 @@
 
 /* Fields */
 .st-field-error { margin: 0.25rem 0 0; color: var(--danger); font-size: 0.82rem; font-weight: 600; }
+.st-page input.st-input-error,
+.st-page input[aria-invalid="true"],
+.st-page select.st-input-error,
+.st-page textarea.st-input-error,
+.st-dialog input.st-input-error,
+.st-dialog input[aria-invalid="true"] {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
 .st-stepper { display: grid; gap: 0.35rem; }
 .st-stepper > label { font-weight: 700; color: var(--text); }
 .st-stepper-row { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; gap: 0.5rem; align-items: stretch; }
@@ -107,10 +143,10 @@
 }
 .st-page .st-tabs button:hover { background: var(--surface-sunk); }
 .st-page .st-tabs button[aria-pressed="true"] {
-  background: var(--green-50);
+  background: var(--green-100);
   border-color: var(--green-600);
-  color: var(--green-800);
-  box-shadow: inset 0 0 0 1px var(--green-600);
+  color: var(--green-900);
+  box-shadow: none;
 }
 .st-page .st-missing-filter {
   min-height: 2.75rem;
@@ -123,43 +159,55 @@
 }
 .st-page .st-missing-filter:hover { background: var(--surface-sunk); }
 .st-page .st-missing-filter[aria-pressed="true"] {
-  background: var(--green-50);
+  background: var(--green-100);
   border-color: var(--green-600);
-  color: var(--green-800);
-  box-shadow: inset 0 0 0 1px var(--green-600);
+  color: var(--green-900);
+  box-shadow: none;
 }
 .st-count { display: inline-block; min-width: 1.4rem; margin-left: 0.3rem; padding: 0 0.35rem; border-radius: 999px; background: var(--surface-sunk); font-size: 0.72rem; font-weight: 700; }
-.st-page .st-tabs button[aria-pressed="true"] .st-count { background: var(--green-100); color: var(--green-800); }
+.st-page .st-tabs button[aria-pressed="true"] .st-count { background: rgba(0, 81, 58, 0.12); color: var(--green-900); }
 
 /* Missing data uses warm amber, not error red. */
 .st-page .st-missing { color: var(--amber-700); font-weight: 600; }
 
-/* Info banners: light-blue tint with a green circular info icon. */
+/* Info and warning banners: light-blue info tint with green "i" icon, and warm
+   amber banner (e.g. "High TO is on") with amber "i" icon. */
 .st-banner {
   display: flex;
-  gap: 0.65rem;
-  align-items: flex-start;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--info-border);
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.8rem 1rem;
+  border: 1px solid #d5e2f5;
   border-radius: 0.75rem;
   background: var(--info-bg);
-  color: var(--info-text);
-  font-size: 0.88rem;
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.4;
 }
 .st-banner .st-banner-icon {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.45rem;
+  height: 1.45rem;
   border-radius: 50%;
-  background: var(--green-600);
+  background: var(--green-900);
   color: #fff;
   font-size: 0.8rem;
   font-weight: 800;
   line-height: 1;
 }
-.st-banner strong { color: var(--info-text); }
+.st-banner strong { color: var(--text); }
+.st-banner.st-banner-amber, .st-banner.st-banner-warning {
+  background: var(--legend-soft);
+  border-color: var(--legend-border);
+  color: var(--text);
+}
+.st-banner.st-banner-amber .st-banner-icon,
+.st-banner.st-banner-warning .st-banner-icon {
+  background: var(--legend);
+  color: #fff;
+}
 
 /* Table headers: sentence case on a subtle white background. */
 .st-page thead th {
