@@ -32,9 +32,9 @@
     const pct = total ? Math.round((done / total) * 100) : 0;
     return (
       '<div class="st-progress">' +
-      "<span>" + done + " of " + total + " counted</span>" +
+      '<div class="st-progress-stats"><span><strong>' + done + "</strong> of " + total + " counted</span>" +
+      "<span>" + total + " items due</span></div>" +
       '<div class="stat-bar" role="progressbar" aria-label="Counted items" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + done + '"><i style="width:' + pct + '%"></i></div>' +
-      "<span>" + total + " items due</span>" +
       "</div>"
     );
   }
@@ -71,6 +71,32 @@
     if (line.par === null || line.par === undefined) return "";
     const pct = (line.high_to_pct || 0) + (line.cover_pct || 0);
     return " · PAR " + line.par + (pct > 0 ? " +" + pct + "%" : "") + ", rounded up";
+  }
+
+  // Stock vs PAR card: a green progress bar, the three breakdown rows and a
+  // warm amber callout only when the server says something must be ordered.
+  function stockVsParHtml(line) {
+    const onHand = line.on_hand === null || line.on_hand === undefined ? 0 : line.on_hand;
+    const incoming = line.incoming === null || line.incoming === undefined ? 0 : line.incoming;
+    const par = line.effective_par === null || line.effective_par === undefined ? 0 : line.effective_par;
+    const order = line.preview_order === null || line.preview_order === undefined ? 0 : line.preview_order;
+    const pct = par > 0 ? Math.min(100, Math.round((onHand / par) * 100)) : 0;
+    const orderCallout = line.no_par
+      ? ""
+      : order > 0
+        ? '<div class="st-to-order" role="status"><span>To order</span><strong>' + C.escape(order) + "</strong></div>"
+        : '<p class="st-order st-order-none">To order <strong>0</strong></p>';
+    return (
+      '<div class="st-preview">' +
+      '<div class="stat-bar st-par-bar" role="progressbar" aria-label="Stock against PAR" aria-valuemin="0" aria-valuemax="' + C.escape(par) + '" aria-valuenow="' + C.escape(onHand) + '"><i style="width:' + pct + '%"></i></div>' +
+      '<dl class="kv st-par-rows">' +
+      "<div><dt>On hand</dt><dd>" + C.escape(onHand) + "</dd></div>" +
+      "<div><dt>Incoming</dt><dd>" + C.escape(incoming) + "</dd></div>" +
+      "<div><dt>Effective PAR</dt><dd>" + C.escape(par) + "</dd></div>" +
+      "</dl>" +
+      orderCallout +
+      "</div>"
+    );
   }
 
   // The shared stepper has no field marker, so add one for the page's own
@@ -112,7 +138,7 @@
       fromLast +
       unsaved +
       '<div class="st-fields">' + stepper("shelf", "Shelf", shelf) + stepper("storage", "Storage", storage) + "</div>" +
-      '<div class="card st-preview-card"><h2>Stock vs PAR</h2>' + C.quantityPreview(line) + parNote + "</div>" +
+      '<div class="card st-preview-card"><h2>Stock vs PAR</h2>' + stockVsParHtml(line) + parNote + "</div>" +
       next +
       "</section>"
     );
@@ -164,7 +190,8 @@
   function allItemsHtml(count, filter, currentItemId) {
     return (
       '<div class="st-all-head"><h2>All items</h2><button type="button" class="ghost st-all-close" data-action="close-all">Close</button></div>' +
-      '<div class="st-toolbar"><input id="st-search" type="search" aria-label="Search items" placeholder="Search items" value="' + C.escape(filter.query || "") + '"></div>' +
+      '<div class="st-toolbar st-all-toolbar"><input id="st-search" type="search" aria-label="Search items" placeholder="Search items" value="' + C.escape(filter.query || "") + '">' +
+      '<button type="button" class="ghost st-not-counted" data-action="not-counted" aria-pressed="' + (filter.notCounted ? "true" : "false") + '">Not counted</button></div>' +
       '<div id="st-all-list">' + allItemsListHtml(count, filter, currentItemId) + "</div>"
     );
   }
@@ -219,7 +246,7 @@
       card +
       reminder +
       '<div id="st-save-status"></div>' +
-      (canStart ? C.actionBar('<button type="button" class="primary" data-action="start">' + label + "</button>") : "")
+      (canStart ? '<div class="st-s1-actions">' + C.actionBar('<button type="button" class="primary" data-action="start">' + label + "</button>") + "</div>" : "")
     );
   }
 
@@ -264,17 +291,21 @@
       '<div><h1>Stock count</h1><p class="st-count-meta">' + C.escape(formatDate(count.count_date)) + (today.is_order_day ? " · Order day" : "") + "</p></div>" +
       '<div class="st-progress-wrap">' + progressHtml(count) + '<div id="st-save-status">' + C.saveStatus(state.saveState) + "</div>" +
       (unsaved ? '<p class="st-note" role="status">Save or retry your entries before reviewing.</p>' : "") +
-      '<button type="button" class="ghost" data-action="review"' + (unsaved ? ' disabled aria-disabled="true"' : "") + ">Review count</button></div>" +
+      '<button type="button" class="ghost st-review-head" data-action="review"' + (unsaved ? ' disabled aria-disabled="true"' : "") + ">Review count</button></div>" +
       "</div>" +
       conflictHtml(state.conflict) +
-      '<div class="st-toolbar"><button type="button" class="ghost" data-action="all-items">All items</button>' +
+      '<div class="st-toolbar st-count-toolbar"><button type="button" class="ghost" data-action="all-items">All items</button>' +
       '<button type="button" class="ghost" data-action="not-counted" aria-pressed="' + state.filter.notCounted + '">Not counted</button></div>' +
       '<div class="st-count-layout">' +
-      '<aside class="st-categories" aria-label="Categories">' + categoryHtml + "</aside>" +
+      '<aside class="st-categories" aria-label="Categories"><h2 class="st-categories-head">Categories</h2>' + categoryHtml + "</aside>" +
       '<div class="st-count-main">' + main + "</div>" +
       '<aside class="st-all-panel" data-open="' + state.allOpen + '" aria-label="All items">' + allItemsHtml(count, state.filter, state.currentItemId) + addableHtml(today.addable_items) + "</aside>" +
       "</div>" +
-      C.actionBar('<button type="button" class="ghost" data-action="previous">Previous</button><button type="button" class="primary" data-action="confirm-next">Confirm and next</button>')
+      C.actionBar(
+        '<button type="button" class="ghost st-review-bar" data-action="review"' + (unsaved ? ' disabled aria-disabled="true"' : "") + ">Review count</button>" +
+        '<button type="button" class="ghost" data-action="previous">Previous</button>' +
+        '<button type="button" class="primary" data-action="confirm-next">Confirm and next</button>'
+      ).replace('class="st-action-bar"', 'class="st-action-bar st-count-actions"')
     );
   }
 
