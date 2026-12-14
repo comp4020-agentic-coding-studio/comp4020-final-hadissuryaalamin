@@ -18,7 +18,7 @@
 .st-search input, .st-select select { min-height: 2.75rem; }
 .st-select { display: grid; gap: 0.3rem; flex: 0 1 14rem; }
 
-.st-missing-filters { display: flex; flex-wrap: nowrap; gap: 0.4rem; }
+.st-missing-filters { display: flex; flex-wrap: wrap; gap: 0.4rem; max-width: 100%; }
 .st-missing-filter { min-height: 2.75rem; padding: 0.4rem 0.7rem; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.9rem; white-space: nowrap; }
 .st-missing-filter .st-count { background: transparent; padding: 0; margin-left: 0.35rem; font-size: inherit; min-width: 0; }
 .st-missing-filter[aria-pressed="true"] { border-color: var(--green-800); background: var(--green-50); color: var(--green-800); }

@@ -76,6 +76,10 @@
 .st-review-metrics dd { margin: 0; color: var(--text); font-weight: 700; overflow-wrap: anywhere; }
 .st-review-row-foot { display: flex; justify-content: flex-end; }
 .st-edit-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
   min-height: 2.75rem;
   padding: 0 0.25rem;
   border: 0;

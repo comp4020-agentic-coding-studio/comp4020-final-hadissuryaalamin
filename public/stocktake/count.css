@@ -92,7 +92,7 @@
   .st-categories, .st-all-panel { display: grid; }
   .st-categories { align-content: start; padding: 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); }
   .st-all-panel { position: sticky; top: 1rem; align-content: start; padding: 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); }
-  .st-all-close, .st-count-toolbar { display: none; }
+  .st-all-close { display: none; }
   .st-s1-actions .st-action-bar { justify-content: flex-start; }
   .st-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
