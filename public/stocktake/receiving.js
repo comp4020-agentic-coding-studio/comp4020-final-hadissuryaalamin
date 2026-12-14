@@ -73,6 +73,12 @@
     return Object.keys(state.received).some((key) => String(state.received[key]).trim() !== "");
   }
 
+  function setBreadcrumb(win, text) {
+    if (win && win.StayCrew && typeof win.StayCrew.setBreadcrumb === "function") {
+      win.StayCrew.setBreadcrumb(text);
+    }
+  }
+
   function lineHtml(line, state) {
     // FR-43: every order screen shows the item photo or its placeholder.
     const identity = C.itemIdentity(line);
@@ -88,46 +94,44 @@
     const value = receivedValue(state, line);
     const short = shortFor(line, value);
     return (
-      '<article class="st-receive-line" data-line-id="' + C.escape(line.id) + '">' +
+      '<article class="st-receive-line' + (short > 0 ? " st-card-short" : "") + '" data-line-id="' + C.escape(line.id) + '">' +
       '<div class="st-receive-item">' + identity +
-      '<small class="st-receive-expected">Expected ' + C.escape(line.expected) + "</small></div>" +
+      '<div class="st-receive-meta">' +
+      '<small class="st-receive-expected">Expected ' + C.escape(line.expected) + "</small>" +
+      '<span class="pill st-badge st-short" data-short-for="' + C.escape(line.id) + '"' + (short > 0 ? "" : " hidden") + ">" +
+      (short > 0 ? "Short " + C.escape(short) : "") +
+      "</span>" +
+      "</div>" +
+      errorHtml(state.errors, line.id) +
+      "</div>" +
       '<div class="st-receive-qty">' +
       '<label for="st-received-' + C.escape(line.id) + '">Received</label>' +
       '<div class="st-receive-input-row">' +
       '<input id="st-received-' + C.escape(line.id) + '" type="number" inputmode="numeric" min="0" step="1" data-received="' +
-      C.escape(line.id) + '" value="' + C.escape(value) + '">' +
-      '<span class="st-receive-unit">' + C.escape(line.count_unit) + "</span>" +
+      C.escape(line.id) + '" value="' + C.escape(value) + '" placeholder="—">' +
       "</div>" +
-      '<span class="pill st-short" data-short-for="' + C.escape(line.id) + '"' + (short > 0 ? "" : " hidden") + ">" +
-      (short > 0 ? "Short " + C.escape(short) : "") +
-      "</span>" +
-      errorHtml(state.errors, line.id) +
       "</div>" +
       "</article>"
     );
   }
 
-  function saveButtonHtml(state) {
-    return (
-      '<button type="button" class="primary" data-action="save-delivery"' +
-      (hasAnyValue(state) ? "" : " disabled") +
-      ">Save delivery</button>"
-    );
+  function saveButtonHtml() {
+    return '<button type="button" class="primary" data-action="save-delivery">Save delivery</button>';
   }
 
   function entryHtml(detail, state) {
     const lines = detail.lines || [];
+    const itemCount = lines.length + (lines.length === 1 ? " item" : " items");
     return (
       '<div class="st-receiving">' +
-      '<div class="st-receive-head"><div><h1>Receive delivery</h1>' +
+      '<div class="st-receive-head"><h1>Receive delivery</h1>' +
       '<p class="st-count-meta">' + C.escape(detail.po_number || "No PO number") + " · " +
-      C.escape(detail.supplier_name || "No supplier") + " · " + C.escape(lines.length) + " items</p></div>" +
-      '<div class="st-receive-head-actions">' + C.actionBar(saveButtonHtml(state)) + "</div></div>" +
+      C.escape(detail.supplier_name || "No supplier") + " · " + C.escape(itemCount) + "</p></div>" +
       noticeHtml(state.notice) +
       errorHtml(state.errors, "general") +
       '<div class="st-receive-lines">' + lines.map((line) => lineHtml(line, state)).join("") + "</div>" +
-      '<p class="st-note">Enter what arrived. A short quantity shows before you save.</p>' +
-      '<div class="st-receive-save-bottom">' + C.actionBar(saveButtonHtml(state)) + "</div>" +
+      '<p class="st-note st-receive-help">Enter what arrived. A short quantity shows before you save.</p>' +
+      '<div class="st-receive-actions">' + saveButtonHtml() + "</div>" +
       "</div>"
     );
   }
@@ -139,29 +143,28 @@
     const shortList = short
       .map(
         (entry) =>
-          "<li><strong>" + C.escape(entry.line.name) + " (" + C.escape(entry.line.count_unit) + ")</strong>" +
-          "<span>Expected " + C.escape(entry.line.expected) + ", received " + C.escape(entry.value) + "</span>" +
-          "<strong>Short " + C.escape(entry.short) + "</strong></li>",
+          '<li><div class="st-short-item"><strong>' + C.escape(entry.line.name) + " (" + C.escape(entry.line.count_unit) + ")</strong>" +
+          "<span>Expected " + C.escape(entry.line.expected) + ", received " + C.escape(entry.value) + "</span></div>" +
+          '<strong class="st-short-count">Short ' + C.escape(entry.short) + "</strong></li>",
       )
       .join("");
     const fullNote = full.length
       ? '<p class="st-note">' + C.escape(full.join(", ")) + " arrived in full.</p>"
       : "";
     return (
-      '<div class="st-receiving">' +
-      '<div class="st-receive-head"><div><h1>Confirm delivery</h1>' +
+      '<div class="st-receiving st-receiving-confirm">' +
+      '<div class="st-receive-head"><h1>Confirm delivery</h1>' +
       '<p class="st-count-meta">' + C.escape(detail.po_number || "No PO number") + " · " +
-      C.escape(detail.supplier_name || "No supplier") + "</p></div></div>" +
+      C.escape(detail.supplier_name || "No supplier") + "</p></div>" +
       noticeHtml(state.notice) +
-      '<p class="st-note">' + C.escape(count) + (count === 1 ? " item arrived short." : " items arrived short.") +
-      " Check them before saving.</p>" +
+      C.infoBanner(count + (count === 1 ? " item arrived short." : " items arrived short.") + " Check them before saving.") +
       '<h2 class="st-receive-subhead">Short items</h2>' +
       '<ul class="st-short-list">' + shortList + "</ul>" +
       fullNote +
-      C.actionBar(
-        '<button type="button" class="ghost" data-action="back">Back</button>' +
-          '<button type="button" class="primary" data-action="save-delivery">Save delivery</button>',
-      ) +
+      '<div class="st-receive-actions">' +
+      '<button type="button" class="ghost st-back-btn" data-action="back">Back</button>' +
+      '<button type="button" class="primary" data-action="save-delivery">Save delivery</button>' +
+      "</div>" +
       "</div>"
     );
   }
@@ -184,8 +187,8 @@
       '<div class="st-saved-card"><div class="st-saved-check" aria-hidden="true">✓</div><h1>Delivery saved</h1>' +
       "<p>" + C.escape(detail.po_number || "No PO number") + " from " +
       C.escape(detail.supplier_name || "No supplier") + " is updated. " + C.escape(shortText) + "</p></div>" +
-      '<p class="st-note">If a count is open, check these items again before submitting it.</p>' +
-      C.actionBar('<button type="button" class="primary" data-action="back-to-count">Back to count</button>') +
+      C.infoBanner("If a count is open, check these items again before submitting it.") +
+      '<div class="st-saved-actions"><button type="button" class="primary" data-action="back-to-count">Back to count</button></div>' +
       "</div>"
     );
   }
@@ -220,6 +223,8 @@
     };
 
     function paint() {
+      const crumb = state.saved ? "Delivery saved" : state.confirm ? "Confirm delivery" : "Receive delivery";
+      setBreadcrumb(win, crumb);
       root.innerHTML = detailHtml(state.detail, { role, ...state });
     }
 
@@ -240,23 +245,21 @@
       return (state.detail.lines || []).find((line) => line.id === Number(lineId));
     }
 
-    function updateSaveButton() {
-      const buttons = root.querySelectorAll('[data-action="save-delivery"]');
-      for (const button of buttons) button.disabled = !hasAnyValue(state);
-    }
-
     function setReceived(lineId, value) {
       const id = Number(lineId);
       state.received[id] = String(value === null || value === undefined ? "" : value);
       state.confirmed = false;
       const line = lineById(id);
       const pill = root.querySelector('[data-short-for="' + id + '"]');
-      if (line && pill) {
+      const card = root.querySelector('.st-receive-line[data-line-id="' + id + '"]');
+      if (line) {
         const short = shortFor(line, state.received[id]);
-        pill.textContent = short > 0 ? "Short " + short : "";
-        pill.hidden = short <= 0;
+        if (pill) {
+          pill.textContent = short > 0 ? "Short " + short : "";
+          pill.hidden = short <= 0;
+        }
+        if (card) card.classList.toggle("st-card-short", short > 0);
       }
-      updateSaveButton();
     }
 
     function collect() {

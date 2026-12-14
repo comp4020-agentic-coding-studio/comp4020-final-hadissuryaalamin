@@ -90,6 +90,27 @@
     );
   }
 
+  function setBreadcrumb(win, text) {
+    if (win && win.StayCrew && typeof win.StayCrew.setBreadcrumb === "function") {
+      win.StayCrew.setBreadcrumb(text);
+    }
+  }
+
+  function lineIdentityHtml(line, options = {}) {
+    const name = C.escape(line.name);
+    const unit = line.count_unit ? C.escape(line.count_unit) : "";
+    const category = line.category ? C.escape(line.category) : "";
+    const meta = [unit, category].filter(Boolean).join(" · ");
+    const photo = line.image_id
+      ? '<img class="st-photo" src="/api/stocktake/images/' + encodeURIComponent(line.image_id) + '" alt="" loading="lazy" decoding="async">'
+      : "";
+    const increase = options.increase ? '<span class="st-increase">' + C.escape(options.increase) + "</span>" : "";
+    return (
+      '<div class="who-cell st-item">' + photo + "<span><strong>" + name + "</strong>" +
+      (meta ? "<small>" + meta + "</small>" : "") + increase + "</span></div>"
+    );
+  }
+
   function pendingLineHtml(line, state, readOnly) {
     const dropped = state.drops[line.id];
     const dropForm = state.dropForm === line.id;
@@ -102,36 +123,43 @@
           : '<button type="button" class="ghost st-drop-button" data-action="open-drop" data-line-id="' + C.escape(line.id) + '">Drop</button>';
     return (
       '<article class="st-request-line st-purchasing-line" data-line-id="' + C.escape(line.id) + '">' +
-      '<div class="st-purchasing-cell st-cell-item">' + C.itemIdentity(line, { increase: increaseLabel(line) }) + "</div>" +
+      '<div class="st-purchasing-cell st-cell-item">' + lineIdentityHtml(line, { increase: increaseLabel(line) }) + "</div>" +
       '<div class="st-purchasing-cell st-cell-stock"><span class="st-qty-label">Stock</span><span class="st-qty-value">' +
-      C.escape(stockOf(line)) + "</span></div>" +
+      C.escape(stockOf(line)) + "</span>" +
+      '<span class="st-shelf-note">Shelf ' + C.escape(line.shelf || 0) + " + storage " + C.escape(line.storage || 0) + "</span></div>" +
       '<div class="st-purchasing-cell st-cell-incoming"><span class="st-qty-label">Incoming</span><span class="st-qty-value">' +
       C.escape(line.incoming || 0) + "</span></div>" +
       '<div class="st-purchasing-cell st-cell-par"><span class="st-qty-label">PAR and increase</span>' +
-      '<span class="st-qty-value st-par">' + C.escape(parBreakdown(line)) + "</span>" +
-      '<span class="st-shelf-note">Shelf ' + C.escape(line.shelf || 0) + " + storage " + C.escape(line.storage || 0) + "</span></div>" +
-      '<div class="st-purchasing-cell st-cell-order"><span class="st-qty-label">Order</span><span class="st-qty-value">' +
+      '<span class="st-qty-value st-par">' + C.escape(parBreakdown(line)) + "</span></div>" +
+      '<div class="st-purchasing-cell st-cell-order"><span class="st-qty-label">Order</span><span class="st-qty-value st-order-value">' +
       C.escape(line.requested) + "</span></div>" +
       '<div class="st-purchasing-cell st-cell-price"><span class="st-qty-label">Unit price</span><span class="st-qty-value">' +
-      C.escape(money(line.price)) + " per " + C.escape(line.count_unit) + "</span></div>" +
+      C.escape(money(line.price)) + (line.price === null || line.price === undefined ? "" : " per " + C.escape(line.count_unit)) + "</span></div>" +
       (dropControl ? '<div class="st-purchasing-cell st-cell-action">' + dropControl + "</div>" : "") +
       "</article>"
     );
   }
 
   function adjustmentsHtml(line) {
-    if (!line.adjustments || line.adjustments.length === 0) return "";
+    if (!line.adjustments || line.adjustments.length === 0) {
+      return '<span class="st-muted st-no-adjustment">No adjustment</span>';
+    }
     return (
       '<ul class="st-adjustments">' +
       line.adjustments
         .map(
           (adjustment) =>
             '<li class="st-adjustment">' +
-            "<p><strong>Reduced from " + C.escape(adjustment.from) + " to " + C.escape(adjustment.to) + "</strong></p>" +
-            '<p class="st-note">Reason: ' + C.escape(adjustment.reason) + "</p>" +
             (adjustment.image_id
-              ? '<a class="st-evidence" href="/api/stocktake/images/' + encodeURIComponent(adjustment.image_id) + '" target="_blank" rel="noopener">Evidence photo</a>'
+              ? '<a class="st-evidence-thumb" href="/api/stocktake/images/' + encodeURIComponent(adjustment.image_id) + '" target="_blank" rel="noopener">' +
+                '<img src="/api/stocktake/images/' + encodeURIComponent(adjustment.image_id) + '" alt="Evidence photo" loading="lazy" decoding="async">' +
+                "<span>Evidence photo</span></a>"
               : "") +
+            '<div class="st-adjustment-text">' +
+            '<p class="st-adj-title"><strong>Reduced from ' + C.escape(adjustment.from) + " to " + C.escape(adjustment.to) + "</strong></p>" +
+            '<p class="st-adj-reason">Reason: ' + C.escape(adjustment.reason) + "</p>" +
+            '<p class="st-note st-adj-note">Takes effect now. No second approval.</p>' +
+            "</div>" +
             "</li>",
         )
         .join("") +
@@ -179,22 +207,32 @@
   function incomingLineHtml(line, state) {
     const adjustForm = state.adjustForm === line.id;
     const adjusted = Boolean(line.adjustments && line.adjustments.length > 0);
+    const confirmedVal =
+      line.confirmed !== null && line.confirmed !== undefined
+        ? line.confirmed
+        : line.expected !== null && line.expected !== undefined
+          ? line.expected
+          : "—";
     const control = line.finished
       ? '<p class="st-note">Finished</p>'
       : adjustForm
         ? adjustFormHtml(line, state)
         : '<button type="button" class="ghost st-adjust-button" data-action="open-adjust" data-line-id="' + C.escape(line.id) + '">Adjust quantity</button>';
+    const badges =
+      (line.finished ? '<span class="pill st-status st-received">Finished</span>' : "") +
+      (adjusted ? '<span class="pill st-status st-pending st-adjusted">Adjusted</span>' : "");
     return (
       '<article class="st-request-line st-purchasing-line st-incoming-line" data-line-id="' + C.escape(line.id) + '">' +
-      '<div class="st-purchasing-cell st-cell-item">' + C.itemIdentity(line, { increase: increaseLabel(line) }) +
-      (line.finished ? '<span class="pill st-status st-received">Finished</span>' : "") +
-      (adjusted ? '<span class="pill st-status st-pending st-adjusted">Adjusted</span>' : "") +
-      "</div>" +
+      '<div class="st-purchasing-cell st-cell-item">' +
+      '<div class="st-item-row">' + lineIdentityHtml(line, { increase: increaseLabel(line) }) +
+      (badges ? '<div class="st-incoming-badges">' + badges + "</div>" : "") +
+      "</div></div>" +
       '<div class="st-purchasing-cell st-cell-requested"><span class="st-qty-label">Requested</span><span class="st-qty-value">' +
       C.escape(line.requested) + "</span></div>" +
-      '<div class="st-purchasing-cell st-cell-confirmed"><span class="st-qty-label">Confirmed</span><span class="st-qty-value">' +
-      C.escape(line.confirmed === null || line.confirmed === undefined ? "—" : line.confirmed) + "</span></div>" +
-      '<div class="st-purchasing-cell st-cell-adjustment"><span class="st-qty-label">Adjustment</span>' +
+      '<div class="st-purchasing-cell st-cell-confirmed"><span class="st-qty-label">Confirmed</span><span class="st-qty-value' +
+      (adjusted ? " st-confirmed-adjusted" : "") + '">' +
+      C.escape(confirmedVal) + "</span></div>" +
+      '<div class="st-purchasing-cell st-cell-adjustment' + (adjusted ? "" : " st-empty-adjustment") + '">' +
       adjustmentsHtml(line) + "</div>" +
       '<div class="st-purchasing-cell st-cell-action">' + control + "</div>" +
       "</article>"
@@ -258,12 +296,16 @@
     };
     const supplier = detail.supplier_name || "No supplier";
     const po = detail.po_number || "No PO number";
+    const title = detail.po_number || supplier;
+    const subLead = detail.po_number ? supplier : po;
     const lines = detail.lines || [];
+    const itemCount = lines.length + (lines.length === 1 ? " item" : " items");
     const readOnly = Boolean(detail.read_only);
     const replaced = detail.status === "replaced";
     const decided = detail.status !== "pending" && detail.status !== "incoming" && !replaced;
     const allDropped = lines.length > 0 && lines.every((line) => state.drops[line.id]);
     const highTo = lines.some((line) => (line.high_to_pct || 0) > 0);
+    const coverLine = lines.find((line) => (line.cover_pct || 0) > 0);
     const pending = detail.status === "pending";
     const pendingStyle = pending || replaced;
     const badge = readOnly
@@ -285,31 +327,44 @@
         lines.map((line) => incomingLineHtml(line, state)).join("") +
         "</div>";
 
-    const headerActions =
+    const actions =
       (pending || replaced) && !readOnly
-        ? C.actionBar(
-            '<button type="button" class="ghost" data-action="open-reject">Reject</button>' +
-              '<button type="button" class="primary" data-action="approve"' +
-              (replaced || allDropped ? " disabled" : "") +
-              ">Approve order</button>",
-          )
+        ? '<div class="st-purchasing-actions">' +
+          '<button type="button" class="ghost st-reject-trigger" data-action="open-reject">Reject</button>' +
+          '<button type="button" class="primary" data-action="approve"' +
+          (replaced || allDropped ? " disabled" : "") +
+          ">Approve order</button>" +
+          "</div>"
         : "";
+
+    const banners =
+      (readOnly
+        ? '<div class="st-banner st-banner-danger st-readonly" role="note">' +
+          '<span class="st-banner-icon" aria-hidden="true">i</span>' +
+          "<span>Approval unavailable until the Admin assigns a supplier.</span></div>"
+        : "") +
+      (pendingStyle && highTo ? C.warningBanner("High TO is on") : "") +
+      (pendingStyle && coverLine
+        ? C.warningBanner("Weekend cover +" + coverLine.cover_pct + "% on " + supplier)
+        : "");
 
     return (
       '<div class="st-request-detail st-purchasing">' +
-      '<div class="st-request-head"><div><h1>' + C.escape(supplier) + "</h1>" +
-      '<p class="st-count-meta">' + C.escape(po) + " · Created " + C.escape(formatDate(detail.created_at)) +
-      " · " + C.escape(lines.length) + " items</p></div>" +
-      '<div class="st-request-head-actions"><div class="st-request-badges">' + badge + "</div>" +
-      headerActions + "</div></div>" +
+      '<div class="st-request-head">' +
+      "<h1>" + C.escape(title) + "</h1>" +
+      '<div class="st-request-subrow">' +
+      '<p class="st-count-meta">' + C.escape(subLead) + " · Created " + C.escape(formatDate(detail.created_at)) +
+      " · " + C.escape(itemCount) + "</p>" +
+      '<div class="st-request-badges">' + badge + "</div>" +
+      "</div></div>" +
       noticeHtml(state.notice) +
       errorHtml(state.errors, "general") +
-      (readOnly ? '<p class="st-readonly">Approval unavailable until the Admin assigns a supplier.</p>' : "") +
+      banners +
       (replaced ? replacedHtml(detail) : "") +
       (decided ? decidedHtml(detail) : "") +
-      (pendingStyle && highTo ? '<p class="st-high-to">High TO is on</p>' : "") +
       '<div class="st-request-lines">' + body + "</div>" +
       (state.rejectForm ? rejectFormHtml(state) : "") +
+      actions +
       "</div>"
     );
   }
@@ -336,6 +391,9 @@
     };
 
     function paint() {
+      if (state.detail) {
+        setBreadcrumb(win, "Orders / " + (state.detail.po_number || state.detail.supplier_name || "No supplier"));
+      }
       root.innerHTML = detailHtml(state.detail, { role, ...state });
     }
 

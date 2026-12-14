@@ -23,11 +23,12 @@
     return "$" + Number(price).toFixed(2);
   }
 
-  function qtyCell(label, value) {
+  function qtyCell(label, value, valueClass) {
     const shown = value === null || value === undefined ? "—" : value;
+    const cls = valueClass ? "st-qty-value " + valueClass : "st-qty-value";
     return (
       '<span class="st-qty-label">' + label + "</span>" +
-      '<span class="st-qty-value">' + C.escape(shown) + "</span>"
+      '<span class="' + cls + '">' + C.escape(shown) + "</span>"
     );
   }
 
@@ -39,41 +40,73 @@
     return parts.join(" · ");
   }
 
+  function lineIdentityHtml(line) {
+    const name = C.escape(line.name);
+    const unit = line.count_unit ? C.escape(line.count_unit) : "";
+    const noPrice = line.price === null || line.price === undefined ? "No price" : "";
+    const meta = [unit, noPrice].filter(Boolean).join(" · ");
+    const photo = line.image_id
+      ? '<img class="st-photo" src="/api/stocktake/images/' + encodeURIComponent(line.image_id) + '" alt="" loading="lazy" decoding="async">'
+      : "";
+    const inc = increaseLabel(line);
+    const increase = inc ? '<span class="st-increase">' + C.escape(inc) + "</span>" : "";
+    return (
+      '<div class="who-cell st-item">' + photo + "<span><strong>" + name + "</strong>" +
+      (meta ? "<small>" + meta + "</small>" : "") + increase + "</span></div>"
+    );
+  }
+
   function adjustmentHtml(adjustment) {
-    const evidence = adjustment.image_id
-      ? '<a class="st-evidence" href="/api/stocktake/images/' + encodeURIComponent(adjustment.image_id) + '" target="_blank" rel="noopener">Evidence photo</a>'
+    const thumb = adjustment.image_id
+      ? '<a class="st-evidence-thumb" href="/api/stocktake/images/' + encodeURIComponent(adjustment.image_id) + '" target="_blank" rel="noopener">' +
+        '<img src="/api/stocktake/images/' + encodeURIComponent(adjustment.image_id) + '" alt="Evidence photo" loading="lazy" decoding="async">' +
+        "<span>Evidence photo</span></a>"
       : "";
     return (
       '<li class="st-adjustment">' +
+      thumb +
+      '<div class="st-adjustment-text">' +
       "<p><strong>Reduced from " + C.escape(adjustment.from) + " to " + C.escape(adjustment.to) + "</strong></p>" +
-      '<p class="st-note">Reason: ' + C.escape(adjustment.reason) + "</p>" +
-      evidence +
+      '<p class="st-adj-reason">Reason: ' + C.escape(adjustment.reason) + "</p>" +
+      "</div>" +
       "</li>"
     );
   }
 
-  function lineHtml(line) {
-    const dropped = line.drop_reason
-      ? '<div class="st-dropped"><span class="pill st-status st-rejected">Dropped</span>' +
+  function lineHtml(line, detail) {
+    const isDropped = Boolean(line.drop_reason);
+    const approvedStatus = detail && ["incoming", "received", "closed"].includes(detail.status);
+    const confirmedVal = isDropped
+      ? null
+      : line.confirmed !== null && line.confirmed !== undefined
+        ? line.confirmed
+        : approvedStatus && line.expected !== null && line.expected !== undefined
+          ? line.expected
+          : null;
+    const receivedVal = isDropped ? null : line.received;
+    const shortVal = isDropped ? null : line.short;
+    const shortClass = !isDropped && Number(line.short) > 0 ? "st-short-value" : "";
+
+    const dropped = isDropped
+      ? '<div class="st-dropped-inline"><span class="pill st-status st-closed st-dropped-pill">Dropped</span>' +
         "<p>Reason: " + C.escape(line.drop_reason) + "</p></div>"
       : "";
     const adjustments = line.adjustments && line.adjustments.length
       ? '<ul class="st-adjustments">' + line.adjustments.map(adjustmentHtml).join("") + "</ul>"
       : "";
-    const reason = dropped || adjustments
+    const hasReason = Boolean(dropped || adjustments);
+    const reason = hasReason
       ? '<div class="st-reason">' + dropped + adjustments + "</div>"
-      : '<span class="st-muted">—</span>';
+      : '<span class="st-muted st-no-changes">No changes</span>';
+
     return (
-      '<tr class="st-request-line">' +
-      '<td class="st-cell-item">' +
-      C.itemIdentity(line, { increase: increaseLabel(line) }) +
-      '<p class="st-price">' + C.escape(money(line.price)) + "</p>" +
-      "</td>" +
+      '<tr class="st-request-line' + (isDropped ? " st-line-dropped" : "") + '">' +
+      '<td class="st-cell-item">' + lineIdentityHtml(line) + "</td>" +
       '<td class="st-cell-qty">' + qtyCell("Requested", line.requested) + "</td>" +
-      '<td class="st-cell-qty">' + qtyCell("Confirmed", line.confirmed) + "</td>" +
-      '<td class="st-cell-qty">' + qtyCell("Received", line.received) + "</td>" +
-      '<td class="st-cell-qty">' + qtyCell("Short", line.short) + "</td>" +
-      '<td class="st-cell-reason">' + reason + "</td>" +
+      '<td class="st-cell-qty">' + qtyCell("Confirmed", confirmedVal) + "</td>" +
+      '<td class="st-cell-qty">' + qtyCell("Received", receivedVal) + "</td>" +
+      '<td class="st-cell-qty">' + qtyCell("Short", shortVal, shortClass) + "</td>" +
+      '<td class="st-cell-reason' + (hasReason ? "" : " st-empty-reason") + '">' + reason + "</td>" +
       "</tr>"
     );
   }
@@ -83,9 +116,12 @@
       .map(
         (entry) =>
           "<li>" +
-          '<time datetime="' + C.escape(entry.at) + '">' + C.escape(formatDate(entry.at)) + "</time>" +
-          "<p>" + C.escape(entry.text) + "</p>" +
-          (entry.by ? "<small>" + C.escape(entry.by.username) + "</small>" : "") +
+          '<span class="st-timeline-dot" aria-hidden="true"></span>' +
+          '<div class="st-timeline-entry">' +
+          '<p class="st-timeline-text">' + C.escape(entry.text) + "</p>" +
+          '<small class="st-timeline-meta"><time datetime="' + C.escape(entry.at) + '">' + C.escape(formatDate(entry.at)) + "</time>" +
+          (entry.by ? " · " + C.escape(entry.by.username) : "") + "</small>" +
+          "</div>" +
           "</li>",
       )
       .join("");
@@ -95,6 +131,8 @@
   function detailHtml(detail, options = {}) {
     const supplier = detail.supplier_name || "No supplier";
     const po = detail.po_number || "No PO number";
+    const title = detail.po_number || supplier;
+    const subLead = detail.po_number ? supplier : po;
     const partly = detail.partly_received
       ? '<span class="pill st-status st-incoming">Partly received</span>'
       : "";
@@ -106,18 +144,24 @@
       ? '<span class="pill st-status st-short">Short ' + C.escape(shortTotal) + "</span>"
       : "";
     const readOnly = detail.read_only
-      ? '<p class="st-readonly">Read only. Admin must assign a supplier before this list can be ordered.</p>'
+      ? '<div class="st-banner st-banner-danger st-readonly" role="note">' +
+        '<span class="st-banner-icon" aria-hidden="true">i</span>' +
+        "<span>Read only. Admin must assign a supplier before this list can be ordered.</span></div>"
       : "";
     const reject = detail.reject_reason
       ? '<p class="st-reject">Reason: ' + C.escape(detail.reject_reason) + "</p>"
       : "";
     return (
       '<div class="st-request-detail">' +
-      '<div class="st-request-head"><div><h1>' + C.escape(supplier) + "</h1>" +
-      '<p class="st-count-meta">' + C.escape(po) + " · Created " + C.escape(formatDate(detail.created_at)) + "</p></div>" +
-      '<div class="st-request-badges">' + C.statusBadge(detail.status) + partly + shortBadge + "</div></div>" +
+      '<div class="st-request-head">' +
+      "<h1>" + C.escape(title) + "</h1>" +
+      '<div class="st-request-subrow">' +
+      '<p class="st-count-meta">' + C.escape(subLead) + " · Created " + C.escape(formatDate(detail.created_at)) + " · Read only</p>" +
+      '<div class="st-request-badges">' + C.statusBadge(detail.status) + partly + shortBadge + "</div>" +
+      "</div></div>" +
       readOnly +
       reject +
+      '<div class="st-request-body">' +
       '<div class="st-request-table-wrap"><table class="st-request-table">' +
       "<thead><tr>" +
       '<th scope="col">Item</th>' +
@@ -127,9 +171,10 @@
       '<th scope="col">Short</th>' +
       '<th scope="col">Reason and evidence</th>' +
       "</tr></thead>" +
-      "<tbody>" + (detail.lines || []).map(lineHtml).join("") + "</tbody>" +
+      "<tbody>" + (detail.lines || []).map((line) => lineHtml(line, detail)).join("") + "</tbody>" +
       "</table></div>" +
       timelineHtml(detail.timeline) +
+      "</div>" +
       "</div>"
     );
   }
