@@ -238,3 +238,20 @@ Exit code 0. No trailing whitespace, no conflict markers.
 3. **V6 not run.** `pnpm test:stocktake-ui` does not exist until T31a. It cannot be recorded as a baseline.
 4. **Table-count assertion.** V3 passes against the current schema. T02a changes that assertion, so the T02a run must be compared with this record, not with the raw count of 43 tests.
 5. **Generated reports.** `data/evals/` and `data/postgres-tests/` now hold report files from this run. They are gitignored; confirm nothing from them is committed.
+
+
+## 4. Final post-review and Stage 5 verification (14 December 2026, `fc135d0`)
+
+After closing all Stage 6 review findings (`R-001`–`R-013` on `981917b`, plus `R-014`–`R-015` on `fc135d0`), completing Stage 5 visual polish (`4b7128a..fc135d0`), and completing the owner's mobile and desktop live check (`--serve --lan`), the full local verification suite passed on `fc135d0`:
+
+| Label | Command | Exit code | Result |
+| --- | --- | --- | --- |
+| **V1** | `pnpm typecheck` | 0 | Pass. `$ tsc --noEmit`, no diagnostics |
+| **V2** | `pnpm test:unit` | 0 | Pass. 87 test files, 854 tests, 0 failed |
+| **V3** | `pnpm check:postgres` | 0 | Pass. 17 PostgreSQL integration files (268 tests) and 7 running-server contract files (50 tests), 0 failed |
+| **V4** | `pnpm eval --mode replay` | 0 | Pass. Exit code 0 |
+| **V5** | `pnpm eval:stage3` | 0 | Pass (carried from `53a1508`: 36/36 exact replies, 0 paid API calls; zero Assistant/retrieval files changed since `53a1508`) |
+| **V6** | `pnpm test:stocktake-ui` | 0 | Pass. 19 passed, 0 skipped, 0 failed (390×844 and 1440×900, weekday-independent, >= 44 px touch targets) |
+| **V7** | `git diff --check` | 0 | Pass. Clean working tree, no whitespace or conflict-marker output |
+
+Stage 6 final review verdict by `@reviewer` (Carbon) on `fc135d0`: **VERDICT: PASS** (all 15 issues `R-001`–`R-015` verified `closed`).
