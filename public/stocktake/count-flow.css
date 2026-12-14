@@ -2,9 +2,28 @@
 
 /* S3 count photos */
 .st-area-grid { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.st-area-card { display: grid; gap: 0.6rem; align-content: start; }
-.st-area-card h2 { margin: 0; font-size: 1rem; color: var(--text); }
-.st-area-photo { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius); object-fit: cover; background: var(--surface-sunk); }
+.st-area-card {
+  display: grid;
+  gap: 0.55rem;
+  align-content: start;
+  padding: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.st-area-card h2 { margin: 0; font-size: 0.95rem; color: var(--text); }
+.st-area-photo { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 0.75rem; object-fit: cover; background: var(--surface-sunk); }
+/* Compact light-blue camera placeholder instead of an oversized grey dashed box. */
+.st-area-photo.st-photo-empty {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  color: #1e40af;
+}
+.st-area-photo.st-photo-empty .st-photo-icon { width: 1.6rem; height: 1.6rem; opacity: 0.9; }
 .st-photo-status { margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--text-muted); }
 .st-photo-status.st-ok { color: var(--green-800); }
 .st-photo-status.st-error { color: var(--danger); }
@@ -15,20 +34,64 @@
 .st-indeterminate i { width: 40%; animation: st-indeterminate 1.1s ease-in-out infinite alternate; }
 @keyframes st-indeterminate { from { margin-left: 0; } to { margin-left: 60%; } }
 
+/* Desktop-only top-right review action; the sticky bar covers phones. */
+.st-s3-review { display: none; }
+
 /* S4 review */
+.st-review-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+}
+.st-review-stat { display: grid; gap: 0.15rem; }
+.st-review-stat span { color: var(--text-muted); font-size: 0.8rem; font-weight: 600; }
+.st-review-stat strong { color: var(--text); font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
 .st-review-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .st-notice { padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--text-body); }
-.st-missing { display: grid; gap: 0.75rem; border-color: var(--danger-border); }
-.st-missing h2 { margin: 0; color: var(--danger); }
-.st-missing-group h3 { margin: 0 0 0.35rem; font-size: 0.95rem; }
+.st-missing { display: grid; gap: 0.75rem; border-color: var(--border); background: var(--surface); }
+.st-missing h2 { margin: 0; color: var(--text); font-size: 1.05rem; }
+.st-missing-group h3 { margin: 0 0 0.35rem; font-size: 0.95rem; text-transform: none; letter-spacing: 0; color: var(--text); }
 .st-missing-group ul { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .st-missing-more { align-self: center; color: var(--text-muted); font-size: 0.85rem; font-weight: 600; }
 .st-missing-group button { min-height: 2.75rem; }
+.st-review-list { display: grid; gap: 0.75rem; }
+.st-review-row {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+.st-review-row-head { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-start; justify-content: space-between; }
+.st-review-identity { display: grid; gap: 0.15rem; flex: 1 1 12rem; min-width: 0; }
+.st-review-supplier { color: var(--text-muted); font-size: 0.8rem; }
+.st-review-result { display: grid; gap: 0.2rem; justify-items: start; }
+.st-review-result-label { color: var(--text-muted); font-size: 0.72rem; font-weight: 600; }
+.st-review-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); gap: 0.5rem; margin: 0; }
+.st-review-metrics > div { display: grid; gap: 0.1rem; min-width: 0; }
+.st-review-metrics dt { color: var(--text-muted); font-size: 0.72rem; font-weight: 600; }
+.st-review-metrics dd { margin: 0; color: var(--text); font-weight: 700; overflow-wrap: anywhere; }
+.st-review-row-foot { display: flex; justify-content: flex-end; }
+.st-edit-link {
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--green-800);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.st-edit-link:hover { color: var(--green-900); background: transparent; }
 .st-review-table td small { display: block; color: var(--text-muted); }
 .st-no-par { color: var(--text-muted); font-size: 0.75rem; }
 .st-review-summary { margin: 0; color: var(--text-body); }
 
 /* S5 result */
+.st-result-grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 .st-result-group { display: grid; gap: 0.6rem; }
 .st-result-head { display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; align-items: baseline; justify-content: space-between; }
 .st-result-head h2 { margin: 0; font-size: 1.1rem; }
@@ -38,7 +101,23 @@
 .st-result-lines small, .st-waiting small { display: block; color: var(--text-muted); }
 .st-waiting { display: grid; gap: 0.6rem; }
 .st-waiting h2 { margin: 0; font-size: 1.05rem; }
+/* Desktop-only top-right Done action; the sticky bar covers phones. */
+.st-result-done { display: none; }
 
 @media (min-width: 900px) {
   .st-area-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .st-s3-review { display: inline-flex; }
+  .st-s3-bar { display: none; }
+  .st-result-done { display: inline-flex; }
+  .st-result-bar { display: none; }
+}
+
+@media (min-width: 1440px) {
+  .st-result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  /* Keep the sticky action bar clear of the last row of cards. */
+  .st-area-grid { padding-bottom: 5.5rem; }
+  .st-review-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

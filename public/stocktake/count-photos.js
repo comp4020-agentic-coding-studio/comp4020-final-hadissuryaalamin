@@ -5,6 +5,14 @@
 (function () {
   const C = window.StocktakeComponents;
 
+  // Decorative camera icon for the compact tinted placeholder. The wrapping
+  // element carries the accessible "No photo" name.
+  const CAMERA_ICON =
+    '<svg class="st-photo-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1-1.6A1.5 1.5 0 0 1 9.97 3.7h4.06a1.5 1.5 0 0 1 1.27.7l1 1.6h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/>' +
+    '<circle cx="12" cy="12.5" r="3.2"/>' +
+    "</svg>";
+
   const AREAS = [
     { area: "right_shelf", label: "Right shelf" },
     { area: "middle_shelf", label: "Middle shelf" },
@@ -42,7 +50,7 @@
     if (photo && photo.image_id !== null) {
       return '<img class="st-area-photo" src="/api/stocktake/images/' + encodeURIComponent(photo.image_id) + '" alt="" loading="lazy" decoding="async">';
     }
-    return '<span class="st-area-photo st-photo-empty" role="img" aria-label="No photo">No photo</span>';
+    return '<span class="st-area-photo st-photo-empty" role="img" aria-label="No photo">' + CAMERA_ICON + "</span>";
   }
 
   function cardHtml(count, entry, uploads) {
@@ -87,12 +95,15 @@
       : "";
     return (
       '<div class="st-count-head"><div><h1>Count photos</h1>' +
-      '<p class="st-count-meta">' + doneCount(count) + " of 9 photos</p></div></div>" +
+      '<p class="st-count-meta">' + doneCount(count) + " of 9 photos</p></div>" +
+      '<button type="button" class="primary st-s3-review" data-action="review">Review count</button></div>' +
       "<p>Photos are kept for 90 days.</p>" +
       correction +
       '<div class="st-area-grid">' + AREAS.map((entry) => cardHtml(count, entry, uploads)).join("") + "</div>" +
       '<input id="st-photo-input" type="file" accept="image/jpeg" capture="environment" hidden>' +
-      C.actionBar('<button type="button" class="primary" data-action="review">Review count</button>')
+      '<div class="st-s3-bar">' +
+      C.actionBar('<button type="button" class="primary" data-action="review">Review count</button>') +
+      "</div>"
     );
   }
 

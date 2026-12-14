@@ -63,12 +63,15 @@
     return (
       '<div class="st-count-head"><div><h1>Count result</h1>' +
       '<p class="st-count-meta">' + C.escape(formatDate(result.count_date)) +
-      (today && today.is_order_day ? " · Order day" : "") + "</p></div></div>" +
-      '<div class="st-notice" role="status">' + C.escape(notice) + "</div>" +
-      requests.map(requestHtml).join("") +
+      (today && today.is_order_day ? " · Order day" : "") + "</p></div>" +
+      '<button type="button" class="primary st-result-done" data-action="done">Done</button></div>' +
+      '<div class="st-banner" role="status"><span class="st-banner-icon" aria-hidden="true">i</span><span>' + C.escape(notice) + "</span></div>" +
+      '<div class="st-result-grid">' + requests.map(requestHtml).join("") + "</div>" +
       waitingHtml(waiting) +
       (noSupplier ? '<p class="st-note">Waiting for the Admin to assign a supplier.</p>' : "") +
-      C.actionBar('<button type="button" class="primary" data-action="done">Done</button>')
+      '<div class="st-result-bar">' +
+      C.actionBar('<button type="button" class="primary" data-action="done">Done</button>') +
+      "</div>"
     );
   }
 

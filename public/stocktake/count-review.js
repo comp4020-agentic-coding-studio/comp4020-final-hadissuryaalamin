@@ -110,18 +110,24 @@
   }
 
   function rowHtml(line) {
+    const supplier = line.supplier_name ? C.escape(line.supplier_name) : "No supplier";
     return (
-      '<tr data-item-id="' + line.item_id + '">' +
-      '<td data-label="Item">' + C.itemIdentity({ name: line.name, count_unit: line.count_unit, category: line.category, image_id: line.image_id }) +
-      (line.supplier_name ? "<small>" + C.escape(line.supplier_name) + "</small>" : "<small>No supplier</small>") + "</td>" +
-      '<td data-label="Shelf">' + C.escape(line.shelf) + "</td>" +
-      '<td data-label="Storage">' + C.escape(line.storage) + "</td>" +
-      '<td data-label="On hand">' + C.escape(line.on_hand) + "</td>" +
-      '<td data-label="Incoming">' + C.escape(line.incoming) + "</td>" +
-      '<td data-label="PAR">' + C.escape(line.effective_par) + "</td>" +
-      '<td data-label="Result">' + resultBadge(line) + "</td>" +
-      '<td data-label="Edit"><button type="button" class="ghost" data-action="edit-item" data-item-id="' + line.item_id + '">Edit</button></td>' +
-      "</tr>"
+      '<article class="st-review-row" data-item-id="' + line.item_id + '">' +
+      '<div class="st-review-row-head">' +
+      '<div class="st-review-identity">' +
+      C.itemIdentity({ name: line.name, count_unit: line.count_unit, category: line.category, image_id: line.image_id }) +
+      '<small class="st-review-supplier">' + supplier + "</small></div>" +
+      '<div class="st-review-result"><span class="st-review-result-label">Result</span>' + resultBadge(line) + "</div>" +
+      "</div>" +
+      '<dl class="st-review-metrics">' +
+      "<div><dt>Shelf</dt><dd>" + C.escape(line.shelf) + "</dd></div>" +
+      "<div><dt>Storage</dt><dd>" + C.escape(line.storage) + "</dd></div>" +
+      "<div><dt>On hand</dt><dd>" + C.escape(line.on_hand) + "</dd></div>" +
+      "<div><dt>Incoming</dt><dd>" + C.escape(line.incoming) + "</dd></div>" +
+      "<div><dt>PAR</dt><dd>" + C.escape(line.effective_par) + "</dd></div>" +
+      "</dl>" +
+      '<div class="st-review-row-foot"><button type="button" class="st-edit-link" data-action="edit-item" data-item-id="' + line.item_id + '">Edit</button></div>' +
+      "</article>"
     );
   }
 
@@ -129,6 +135,7 @@
     const missing = state.missing || readiness(count);
     const order = count.lines.filter((line) => line.result === "order").length;
     const noSupplier = count.lines.filter((line) => line.result === "no_supplier").length;
+    const photosAdded = (count.photos || []).filter((photo) => photo.image_id !== null).length;
     const summary =
       '<p class="st-review-summary">' + order + " items will be sent for approval, one request per supplier." +
       (noSupplier > 0
@@ -144,18 +151,20 @@
       '<div class="st-count-head"><div><h1>Review count</h1>' +
       '<p class="st-count-meta">' + count.lines.length + " items due · counted by " +
       C.escape(count.started_by ? count.started_by.username : "") + "</p></div></div>" +
+      '<section class="card st-review-stats">' +
+      '<div class="st-review-stat"><span>Items counted</span><strong>' + count.lines.length + "</strong></div>" +
+      '<div class="st-review-stat"><span>Photos added</span><strong>' + photosAdded + "</strong></div>" +
+      "</section>" +
       summaryChips(count) +
       notices(count) +
       error +
       missingHtml(missing) +
-      '<div class="card flush st-table-wrap"><table class="st-table st-review-table"><thead><tr>' +
-      "<th>Item</th><th>Shelf</th><th>Storage</th><th>On hand</th><th>Incoming</th><th>PAR</th><th>Result</th><th>Edit</th>" +
-      "</tr></thead><tbody>" + count.lines.map(rowHtml).join("") + "</tbody></table></div>" +
+      '<div class="st-review-list">' + count.lines.map(rowHtml).join("") + "</div>" +
       summary +
       C.actionBar(
+        '<button type="button" class="primary" data-action="submit"' + (submitDisabled ? ' disabled aria-disabled="true"' : "") + ">Finish and send for approval</button>" +
         '<button type="button" class="ghost" data-action="back">Back to counting</button>' +
-        (canDiscard ? '<button type="button" class="ghost" data-action="discard">Discard count</button>' : "") +
-        '<button type="button" class="primary" data-action="submit"' + (submitDisabled ? ' disabled aria-disabled="true"' : "") + ">Finish and send for approval</button>",
+        (canDiscard ? '<button type="button" class="ghost" data-action="discard">Discard count</button>' : ""),
       )
     );
   }
