@@ -10,6 +10,7 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { readFileSync, readdirSync, rmSync } from "node:fs";
+import { networkInterfaces } from "node:os";
 import { join, resolve } from "node:path";
 import type { AddressInfo } from "node:net";
 import { buildApp } from "../src/build-app.ts";
@@ -198,6 +199,7 @@ async function main(): Promise<void> {
   let app: ReturnType<typeof buildApp> | undefined;
   try {
     const isServe = process.argv.includes("--serve");
+    const isLan = isServe && process.argv.includes("--lan");
     await applyMigrations(owner);
     await seedSyntheticData(owner, isServe);
 
@@ -211,11 +213,20 @@ async function main(): Promise<void> {
 
     app = buildApp({ db: runtime, imageStorage: createInMemoryImageStorage() });
     await app.ready();
-    await app.listen({ host: "127.0.0.1", port: 0 });
+    await app.listen({ host: isLan ? "0.0.0.0" : "127.0.0.1", port: 0 });
     const address = app.server.address() as AddressInfo;
     const url = `http://127.0.0.1:${address.port}`;
 
     console.log(`Stocktake UI app: ${url}`);
+    if (isLan) {
+      for (const [name, addrs] of Object.entries(networkInterfaces())) {
+        for (const info of addrs ?? []) {
+          if (info.family === "IPv4" && !info.internal) {
+            console.log(`  LAN (${name}): http://${info.address}:${address.port}`);
+          }
+        }
+      }
+    }
     for (const account of ACCOUNTS) console.log(`  ${account.role}: ${account.username} / ${PASSWORD}`);
 
     if (isServe) {
