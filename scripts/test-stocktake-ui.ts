@@ -180,8 +180,8 @@ async function seedSyntheticData(owner: PostgresDatabase, isServe: boolean): Pro
           `INSERT INTO staycrew.stocktake_request_lines
              (request_id, item_id, requested, name, count_unit, price, source_count_id,
               shelf, storage, incoming, par, high_to_pct, cover_pct, effective_par)
-           VALUES ($1, $2, $3, $4, 'each', $5, $6, $7, $8, 0, $9, 0, 0, $9)`,
-          [reqId, itemIds[n - 1], requested, `Synthetic item ${n}`, price, seededCount.rows[0].id, shelf, storage, par],
+           VALUES ($1, $2, $3, $4, 'each', $5, $6, $7, $8, 0, $9, 0, 0, $10)`,
+          [reqId, itemIds[n - 1], requested, `Synthetic item ${n}`, price, seededCount.rows[0].id, shelf, storage, par, par],
         );
       }
     }
