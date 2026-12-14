@@ -153,6 +153,7 @@
       role,
       list: null,
       detail: null,
+      dirty: false,
       error: null,
       loading: false,
     };
@@ -168,6 +169,7 @@
             onBack: () => back(),
             onChanged: (detail) => {
               state.detail = detail;
+              state.dirty = true;
             },
           })
         : null;
@@ -178,8 +180,10 @@
             document: doc,
             window: win,
             role,
+            onBack: () => back(),
             onChanged: (detail) => {
               state.detail = detail;
+              state.dirty = true;
             },
           })
         : null;
@@ -226,6 +230,7 @@
     async function openRequest(id) {
       try {
         state.detail = await api.request("/api/stocktake/requests/" + encodeURIComponent(id));
+        state.dirty = false;
         state.error = null;
       } catch (error) {
         state.error = api.messageFor(error);
@@ -234,8 +239,15 @@
     }
 
     function back() {
+      if (!state.detail) return;
+      const needsRefresh = state.dirty;
       state.detail = null;
-      render();
+      state.dirty = false;
+      if (needsRefresh) {
+        load();
+      } else {
+        render();
+      }
     }
 
     function setStatus(status) {
@@ -258,6 +270,11 @@
     root.addEventListener("click", (event) => {
       const target = event.target;
       if (!target || !target.closest) return;
+      const backBtn = target.closest('[data-action="back-to-orders"]');
+      if (backBtn) {
+        back();
+        return;
+      }
       const card = target.closest('[data-action="open-request"]');
       if (card) {
         openRequest(card.getAttribute("data-request-id"));

@@ -279,6 +279,16 @@
     );
   }
 
+  function backButtonHtml() {
+    return (
+      '<div class="st-back-row">' +
+      '<button type="button" class="ghost st-back-orders" data-action="back-to-orders">' +
+      '<svg class="st-back-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>' +
+      "<span>Orders</span>" +
+      "</button></div>"
+    );
+  }
+
   function detailHtml(detail, options = {}) {
     const state = {
       drops: options.drops || {},
@@ -350,6 +360,7 @@
 
     return (
       '<div class="st-request-detail st-purchasing">' +
+      backButtonHtml() +
       '<div class="st-request-head">' +
       "<h1>" + C.escape(title) + "</h1>" +
       '<div class="st-request-subrow">' +
@@ -730,6 +741,7 @@
       else if (action === "open-latest") {
         if (options.onOpenRequest) options.onOpenRequest(state.detail.latest_request_id);
       } else if (action === "back-to-orders") {
+        if (!button.closest(".st-purchasing")) return;
         if (options.onBack) options.onBack();
       } else if (action === "open-adjust") openAdjust(lineId);
       else if (action === "cancel-adjust") {

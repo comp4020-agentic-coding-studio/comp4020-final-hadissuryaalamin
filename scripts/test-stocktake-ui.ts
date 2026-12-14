@@ -47,7 +47,7 @@ async function applyMigrations(owner: PostgresDatabase): Promise<void> {
   }
 }
 
-async function seedSyntheticData(owner: PostgresDatabase): Promise<void> {
+async function seedSyntheticData(owner: PostgresDatabase, isServe: boolean): Promise<void> {
   const passwordHash = await hashPassword(PASSWORD);
   for (const account of ACCOUNTS) {
     await owner.query("INSERT INTO staycrew.users (username, password_hash, role) VALUES ($1, $2, $3)",
@@ -109,6 +109,83 @@ async function seedSyntheticData(owner: PostgresDatabase): Promise<void> {
      VALUES ($1, $2, 5, 'Synthetic item 7', 'each', NULL, $3, 0, 0, 0, 17, 15, 0, 20)`,
     [seededRequest.rows[0].id, itemIds[6], seededCount.rows[0].id],
   );
+
+  // Interactive `--serve` mode adds a previous submitted count (so every due
+  // item starts prefilled in gray from the last count) plus two pending
+  // supplier requests so Purchasing review and Back navigation can be tested
+  // immediately without affecting the deterministic Playwright test suite.
+  if (isServe) {
+    const storekeeper = await owner.query("SELECT id FROM staycrew.users WHERE username = 'ui-storekeeper'");
+    const storekeeperId = Number(storekeeper.rows[0].id);
+    const previousCount = await owner.query(
+      `INSERT INTO staycrew.stocktake_counts
+         (count_date, kind, status, started_by, started_at, submitted_by, submitted_at)
+       VALUES (CURRENT_DATE - 2, 'regular', 'submitted', $1, now() - interval '2 days', $1, now() - interval '2 days')
+       RETURNING id`,
+      [storekeeperId],
+    );
+    const prevCountId = Number(previousCount.rows[0].id);
+
+    const prevItemIds: number[] = [];
+    const prevShelves: number[] = [];
+    const prevStorages: number[] = [];
+    const prevPars: (number | null)[] = [];
+    const prevShortages: (number | null)[] = [];
+    for (let n = 1; n <= 232; n++) {
+      const shelf = 3 + (n % 7);
+      const storage = 1 + (n % 5);
+      const par = n % 10 === 0 ? null : 10 + (n % 40);
+      prevItemIds.push(itemIds[n - 1]);
+      prevShelves.push(shelf);
+      prevStorages.push(storage);
+      prevPars.push(par);
+      prevShortages.push(par === null ? null : Math.max(0, par - (shelf + storage)));
+    }
+    await owner.query(
+      `INSERT INTO staycrew.stocktake_count_lines
+         (count_id, item_id, due_reason, shelf, storage, confirmed, counted_by, counted_at,
+          par, high_to_pct, cover_pct, effective_par, incoming, shortage)
+       SELECT $1::bigint, item_id, 'scheduled', shelf, storage, true, $2::bigint, now() - interval '2 days',
+              par, 0, 0, par, 0, shortage
+       FROM unnest($3::bigint[], $4::bigint[], $5::bigint[], $6::integer[], $7::bigint[])
+         AS source(item_id, shelf, storage, par, shortage)`,
+      [prevCountId, storekeeperId, prevItemIds, prevShelves, prevStorages, prevPars, prevShortages],
+    );
+
+    const demoRequests = [
+      {
+        supplierId: supplierIds[0], // Capital Linen
+        items: [1, 31, 61],
+      },
+      {
+        supplierId: supplierIds[1], // Synthetic supplier 2
+        items: [2, 32, 62],
+      },
+    ];
+    for (const demo of demoRequests) {
+      const req = await owner.query(
+        `INSERT INTO staycrew.stocktake_requests (po_number, supplier_id, status, count_id)
+         VALUES ('PO-' || lpad(nextval('staycrew.stocktake_po_number_seq')::text, 4, '0'), $1, 'pending', $2)
+         RETURNING id`,
+        [demo.supplierId, seededCount.rows[0].id],
+      );
+      const reqId = Number(req.rows[0].id);
+      for (const n of demo.items) {
+        const shelf = 3 + (n % 7);
+        const storage = 1 + (n % 5);
+        const par = 10 + (n % 40);
+        const requested = Math.max(1, par - (shelf + storage));
+        const price = n % 5 === 0 ? null : 1.5 + (n % 10);
+        await owner.query(
+          `INSERT INTO staycrew.stocktake_request_lines
+             (request_id, item_id, requested, name, count_unit, price, source_count_id,
+              shelf, storage, incoming, par, high_to_pct, cover_pct, effective_par)
+           VALUES ($1, $2, $3, $4, 'each', $5, $6, $7, $8, 0, $9, 0, 0, $9)`,
+          [reqId, itemIds[n - 1], requested, `Synthetic item ${n}`, price, seededCount.rows[0].id, shelf, storage, par],
+        );
+      }
+    }
+  }
 }
 
 async function main(): Promise<void> {
@@ -120,8 +197,9 @@ async function main(): Promise<void> {
   let runtime: PostgresDatabase | undefined;
   let app: ReturnType<typeof buildApp> | undefined;
   try {
+    const isServe = process.argv.includes("--serve");
     await applyMigrations(owner);
-    await seedSyntheticData(owner);
+    await seedSyntheticData(owner, isServe);
 
     const password = randomBytes(24).toString("hex");
     await owner.query(`CREATE ROLE staycrew_ui_runtime LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; GRANT staycrew_backend TO staycrew_ui_runtime`);
@@ -140,7 +218,7 @@ async function main(): Promise<void> {
     console.log(`Stocktake UI app: ${url}`);
     for (const account of ACCOUNTS) console.log(`  ${account.role}: ${account.username} / ${PASSWORD}`);
 
-    if (process.argv.includes("--serve")) {
+    if (isServe) {
       console.log("Serving until Ctrl+C. The database is removed on exit.");
       await new Promise<void>((complete) => {
         process.once("SIGINT", complete);

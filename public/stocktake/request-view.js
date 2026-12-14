@@ -128,6 +128,16 @@
     return '<section class="st-timeline"><h2>Timeline</h2><ol>' + entries + "</ol></section>";
   }
 
+  function backButtonHtml() {
+    return (
+      '<div class="st-back-row">' +
+      '<button type="button" class="ghost st-back-orders" data-action="back-to-orders">' +
+      '<svg class="st-back-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>' +
+      "<span>Orders</span>" +
+      "</button></div>"
+    );
+  }
+
   function detailHtml(detail, options = {}) {
     const supplier = detail.supplier_name || "No supplier";
     const po = detail.po_number || "No PO number";
@@ -153,6 +163,7 @@
       : "";
     return (
       '<div class="st-request-detail">' +
+      backButtonHtml() +
       '<div class="st-request-head">' +
       "<h1>" + C.escape(title) + "</h1>" +
       '<div class="st-request-subrow">' +

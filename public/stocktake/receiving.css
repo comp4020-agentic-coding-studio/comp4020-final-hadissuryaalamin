@@ -149,11 +149,12 @@
     align-items: start;
   }
   .st-receiving > * { grid-column: 1 / -1; }
-  .st-receive-head { grid-column: 1; grid-row: 1; }
+  .st-receiving .st-back-row { grid-column: 1 / -1; grid-row: 1; }
+  .st-receive-head { grid-column: 1; grid-row: 2; }
   .st-receive-actions {
     position: static;
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 2;
     align-self: center;
     padding: 0;
     margin: 0;

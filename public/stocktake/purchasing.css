@@ -269,7 +269,8 @@
     align-items: start;
   }
   .st-purchasing > * { grid-column: 1 / -1; }
-  .st-purchasing .st-request-head { grid-column: 1; grid-row: 1; }
+  .st-purchasing .st-back-row { grid-column: 1 / -1; grid-row: 1; }
+  .st-purchasing .st-request-head { grid-column: 1; grid-row: 2; }
   .st-purchasing .st-request-subrow {
     flex-direction: row;
     flex-wrap: wrap;
@@ -279,7 +280,7 @@
   .st-purchasing-actions {
     position: static;
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 2;
     align-self: center;
     padding: 0;
     margin: 0;

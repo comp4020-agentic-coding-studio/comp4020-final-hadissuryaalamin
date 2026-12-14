@@ -86,6 +86,32 @@
 }
 .st-request-meta .pill { border-radius: 0.45rem; padding: 0.18rem 0.58rem; }
 
+/* Back to Orders button shared by S7, S8, S9, and S10. */
+.st-back-row { display: flex; align-items: center; margin-bottom: -0.35rem; }
+button.st-back-orders {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0.4rem 0.85rem 0.4rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+button.st-back-orders:hover {
+  background: var(--surface-sunk);
+  border-color: var(--border-strong);
+}
+button.st-back-orders .st-back-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
 /* S10 Request detail */
 .st-request-detail { display: grid; gap: 1rem; min-width: 0; }
 .st-request-lines, .st-request-line { min-width: 0; }

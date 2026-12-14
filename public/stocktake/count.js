@@ -1003,7 +1003,10 @@
       else if (action === "retry") track(retry(Number(target.dataset.itemId)));
       else if (action === "keep-mine") track(keepMine(Number(target.dataset.itemId)));
       else if (action === "use-server") useServer(Number(target.dataset.itemId));
-      else if (action === "confirm-next") track(confirmAndNext());
+      else if (action === "confirm-next") {
+        const pending = last;
+        track(pending.then(() => confirmAndNext()));
+      }
       else if (action === "review") openReview();
       else if (action === "photos") {
         state.view = "photos";

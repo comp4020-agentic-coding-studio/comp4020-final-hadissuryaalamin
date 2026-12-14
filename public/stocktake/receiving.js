@@ -119,11 +119,22 @@
     return '<button type="button" class="primary" data-action="save-delivery">Save delivery</button>';
   }
 
+  function backButtonHtml() {
+    return (
+      '<div class="st-back-row">' +
+      '<button type="button" class="ghost st-back-orders" data-action="back-to-orders">' +
+      '<svg class="st-back-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>' +
+      "<span>Orders</span>" +
+      "</button></div>"
+    );
+  }
+
   function entryHtml(detail, state) {
     const lines = detail.lines || [];
     const itemCount = lines.length + (lines.length === 1 ? " item" : " items");
     return (
       '<div class="st-receiving">' +
+      backButtonHtml() +
       '<div class="st-receive-head"><h1>Receive delivery</h1>' +
       '<p class="st-count-meta">' + C.escape(detail.po_number || "No PO number") + " · " +
       C.escape(detail.supplier_name || "No supplier") + " · " + C.escape(itemCount) + "</p></div>" +
@@ -153,6 +164,7 @@
       : "";
     return (
       '<div class="st-receiving st-receiving-confirm">' +
+      backButtonHtml() +
       '<div class="st-receive-head"><h1>Confirm delivery</h1>' +
       '<p class="st-count-meta">' + C.escape(detail.po_number || "No PO number") + " · " +
       C.escape(detail.supplier_name || "No supplier") + "</p></div>" +
@@ -184,6 +196,7 @@
       : "No items were short.";
     return (
       '<div class="st-receiving st-delivery-saved">' +
+      backButtonHtml() +
       '<div class="st-saved-card"><div class="st-saved-check" aria-hidden="true">✓</div><h1>Delivery saved</h1>' +
       "<p>" + C.escape(detail.po_number || "No PO number") + " from " +
       C.escape(detail.supplier_name || "No supplier") + " is updated. " + C.escape(shortText) + "</p></div>" +
@@ -392,6 +405,10 @@
       if (action === "save-delivery") save();
       else if (action === "back") back();
       else if (action === "back-to-count") backToCount();
+      else if (action === "back-to-orders") {
+        if (!button.closest(".st-receiving")) return;
+        if (options.onBack) options.onBack();
+      }
     }
 
     function handleInput(event) {
