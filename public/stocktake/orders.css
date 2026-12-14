@@ -308,8 +308,7 @@ button.st-back-orders .st-back-icon {
   .st-request-po,
   .st-request-sep { display: inline; font-weight: 700; color: var(--text); }
   .st-request-supplier { display: inline; font-size: 0.94rem; }
-  .st-request-sub,
-  .st-request-reject { display: none; }
+  .st-request-sub { display: none; }
   .st-request-items,
   .st-request-created { display: block; justify-self: start; }
   .st-request-meta { justify-self: start; justify-content: flex-start; }

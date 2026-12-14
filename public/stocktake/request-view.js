@@ -41,19 +41,10 @@
   }
 
   function lineIdentityHtml(line) {
-    const name = C.escape(line.name);
-    const unit = line.count_unit ? C.escape(line.count_unit) : "";
     const noPrice = line.price === null || line.price === undefined ? "No price" : "";
-    const meta = [unit, noPrice].filter(Boolean).join(" · ");
-    const photo = line.image_id
-      ? '<img class="st-photo" src="/api/stocktake/images/' + encodeURIComponent(line.image_id) + '" alt="" loading="lazy" decoding="async">'
-      : "";
-    const inc = increaseLabel(line);
-    const increase = inc ? '<span class="st-increase">' + C.escape(inc) + "</span>" : "";
-    return (
-      '<div class="who-cell st-item">' + photo + "<span><strong>" + name + "</strong>" +
-      (meta ? "<small>" + meta + "</small>" : "") + increase + "</span></div>"
-    );
+    return C.itemIdentity(Object.assign({}, line, { category: noPrice }), {
+      increase: increaseLabel(line),
+    });
   }
 
   function adjustmentHtml(adjustment) {

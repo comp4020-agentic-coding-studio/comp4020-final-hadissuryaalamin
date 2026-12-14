@@ -97,18 +97,7 @@
   }
 
   function lineIdentityHtml(line, options = {}) {
-    const name = C.escape(line.name);
-    const unit = line.count_unit ? C.escape(line.count_unit) : "";
-    const category = line.category ? C.escape(line.category) : "";
-    const meta = [unit, category].filter(Boolean).join(" · ");
-    const photo = line.image_id
-      ? '<img class="st-photo" src="/api/stocktake/images/' + encodeURIComponent(line.image_id) + '" alt="" loading="lazy" decoding="async">'
-      : "";
-    const increase = options.increase ? '<span class="st-increase">' + C.escape(options.increase) + "</span>" : "";
-    return (
-      '<div class="who-cell st-item">' + photo + "<span><strong>" + name + "</strong>" +
-      (meta ? "<small>" + meta + "</small>" : "") + increase + "</span></div>"
-    );
+    return C.itemIdentity(line, options);
   }
 
   function pendingLineHtml(line, state, readOnly) {

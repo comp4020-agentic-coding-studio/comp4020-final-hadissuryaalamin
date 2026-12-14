@@ -300,4 +300,19 @@ describe("S10 finished request", () => {
     expect(html).not.toContain("<img src=x");
     expect(html).toContain("&" + "lt;img src=x");
   });
+
+  it("renders item photo or No photo placeholder on S10 lines (FR-43)", () => {
+    const h = harness();
+    const html = h.view.detailHtml(
+      detail({
+        lines: [
+          line({ id: 21, name: "With Photo", image_id: 42 }),
+          line({ id: 22, name: "Without Photo", image_id: null }),
+        ],
+      }),
+      { role: "admin" },
+    );
+    expect(html).toContain("/api/stocktake/images/42");
+    expect(html).toContain('aria-label="No photo"');
+  });
 });

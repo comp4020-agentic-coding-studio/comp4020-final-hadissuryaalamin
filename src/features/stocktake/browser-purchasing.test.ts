@@ -572,4 +572,26 @@ describe("orders page integration", () => {
     expect(h.root.querySelector('[data-action="approve"]')).toBeNull();
     expect(h.root.textContent).toContain("Timeline");
   });
+
+  it("renders item photo or No photo placeholder on S7 and S8 lines (FR-43)", () => {
+    const h = harness();
+    const c = controller(h);
+    c.render(detail({
+      lines: [
+        line({ id: 21, name: "With Photo", image_id: 42 }),
+        line({ id: 22, name: "Without Photo", image_id: null }),
+      ],
+    }));
+    expect(h.root.innerHTML).toContain("/api/stocktake/images/42");
+    expect(h.root.innerHTML).toContain('aria-label="No photo"');
+
+    c.render(incoming({
+      lines: [
+        line({ id: 21, name: "With Photo", image_id: 42, confirmed: 10, expected: 10 }),
+        line({ id: 22, name: "Without Photo", image_id: null, confirmed: 5, expected: 5 }),
+      ],
+    }));
+    expect(h.root.innerHTML).toContain("/api/stocktake/images/42");
+    expect(h.root.innerHTML).toContain('aria-label="No photo"');
+  });
 });
