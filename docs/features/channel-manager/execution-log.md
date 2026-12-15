@@ -22,7 +22,8 @@ Records who ran each step and task, and every approved or unapproved deviation f
 | T04 | Claude Sonnet 5.5 (D-003) | ff43a2d | Channex client and sync authentication |
 | T05 | OpenRouter @preset/coding-execute through headless Claude Code (scripts/run-executor.ts), reviewed by Claude Sonnet 5.5 | 59a27e3 | Two runs: the first had five defects found in review, the second fixed them. Answering model recorded in the step check table |
 | T06 | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | Two runs: seven defects found in review, fixed in the second |
-| T07 to T11 | Not started | | |
+| T07 | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | Two runs: invalid upsert SQL and a flaky T05 test found in review |
+| T08 to T11 | Not started | | |
 
 ## Decisions recorded outside the plan
 
