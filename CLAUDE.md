@@ -22,10 +22,15 @@ user's input.
 Steps 1, 3, 4, 5, 6 and 7 name a model, a preset or a tool. A named executor is
 a requirement, not a preference. No step may start on a substitute.
 
-1. **Prove it first.** Before starting a step, make one real call to the
-   required model, preset or tool and record the result. Run
-   `scripts/workflow-preflight.ts <step>` where it covers the step. Reading a
-   config file or guessing is not proof.
+1. **Prove it first, and prove the model.** `config/workflow-executors.json`
+   lists the models allowed for each step. Before a step starts, run
+   `node scripts/workflow-preflight.ts <step> [--model <id>] --record <feature>`.
+   It makes one real call and judges the model that actually answered: a
+   preset step passes only if the model behind the preset is on the list, and a
+   session step passes only if the active session's own model id (give it with
+   `--model`) is on the list. A step with no allowed model is unpinned and
+   fails until the user pins one. Each verdict is written to
+   `execution-log.md`. Reading a config file or guessing is not proof.
 2. **Stop if it fails.** If the call fails, or the executor cannot be reached
    from the primary harness, stop and ask the user before doing any of the
    step's work. This applies to every agent in the session, including
@@ -41,6 +46,9 @@ a requirement, not a preference. No step may start on a substitute.
 5. **Review enforces it.** The final review (step 7) returns
    `CHANGES_REQUIRED` for any step whose executor differs from the requirement
    and has no recorded approval.
+
+Step 5 runs only through `scripts/run-executor.ts`, which repeats this check
+and refuses to start on a failure. Do not launch a delegate any other way.
 
 Keep secrets such as `openrouter.env` out of the repository, the chat and the
 logs. Scripts and agents check that a key is present and that a call works,

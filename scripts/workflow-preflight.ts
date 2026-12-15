@@ -1,81 +1,21 @@
-// Executor gate (CLAUDE.md): proves the model, preset or tool a workflow step
-// requires can really be called before that step starts. It makes one real
-// call per check and prints PASS or FAIL. It never prints a key.
+// Executor gate (CLAUDE.md): before a workflow step starts, prove which model
+// will do it and that it is allowed. One real call per check. It prints PASS or
+// FAIL and never prints a key.
 //
-//   node scripts/workflow-preflight.ts <3|5|6|7|all> [--env-file path]
+//   node scripts/workflow-preflight.ts <1..7|all> [--model <id>] [--record <feature>]
 //
-// The OpenRouter key is read from OPENROUTER_API_KEY or from an env file
-// (`--env-file`, OPENROUTER_ENV_FILE, or data/tooling/openrouter.env, then ./openrouter.env). Only the key name
-// and its presence are reported.
+// Session steps (1 to 4, 7) run in the active Claude Code session. Pass the
+// session's own model id with --model; it must match config/workflow-executors.json.
+// Preset steps (5, 6) call the OpenRouter preset and judge the model that really
+// answered. --record appends each verdict to docs/features/<feature>/execution-log.md.
 
-import { existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createConnection } from "node:net";
 import { resolve } from "node:path";
+import { judgeModel, loadSteps, openRouterKey, probePreset, type StepConfig } from "./lib/executors.ts";
 
-type Result = { name: string; ok: boolean; detail: string };
-
-const PRESETS = {
-  execute: "@preset/coding-execute",
-  review: "@preset/ui-design-review",
-} as const;
-
-function parseEnvFile(path: string): Record<string, string> {
-  const values: Record<string, string> = {};
-  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
-    const match = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
-    if (!match || match[1].startsWith("#")) continue;
-    values[match[1]] = match[2].replace(/^(["'])(.*)\1$/, "$2");
-  }
-  return values;
-}
-
-function openRouterKey(envFileArg: string | undefined): { key: string | null; source: string } {
-  if (process.env.OPENROUTER_API_KEY) return { key: process.env.OPENROUTER_API_KEY, source: "environment" };
-  const candidates = [envFileArg, process.env.OPENROUTER_ENV_FILE, "data/tooling/openrouter.env", "openrouter.env"].filter((value): value is string => Boolean(value));
-  for (const candidate of candidates) {
-    const path = resolve(candidate);
-    if (!existsSync(path)) continue;
-    const key = parseEnvFile(path).OPENROUTER_API_KEY;
-    if (key) return { key, source: path };
-    return { key: null, source: `${path} has no OPENROUTER_API_KEY entry` };
-  }
-  return { key: null, source: "no OPENROUTER_API_KEY and no openrouter.env found" };
-}
-
-async function checkOpenRouterKey(envFileArg: string | undefined): Promise<Result[]> {
-  const { key, source } = openRouterKey(envFileArg);
-  if (!key) return [{ name: "OpenRouter key", ok: false, detail: source }];
-  try {
-    const response = await fetch("https://openrouter.ai/api/v1/auth/key", {
-      headers: { authorization: `Bearer ${key}` },
-      signal: AbortSignal.timeout(15_000),
-    });
-    return [{ name: "OpenRouter key", ok: response.ok, detail: `${source}, HTTP ${response.status}` }];
-  } catch (error) {
-    return [{ name: "OpenRouter key", ok: false, detail: `${source}, ${error instanceof Error ? error.name : "failed"}` }];
-  }
-}
-
-/** One tiny completion through the preset proves the preset exists and answers. */
-async function checkPreset(preset: string, envFileArg: string | undefined): Promise<Result> {
-  const { key } = openRouterKey(envFileArg);
-  const name = `OpenRouter preset ${preset}`;
-  if (!key) return { name, ok: false, detail: "no key, cannot call the preset" };
-  try {
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({ model: preset, max_tokens: 8, messages: [{ role: "user", content: "Reply with: ok" }] }),
-      signal: AbortSignal.timeout(60_000),
-    });
-    const body = (await response.json().catch(() => ({}))) as { model?: string; error?: { message?: string } };
-    if (!response.ok) return { name, ok: false, detail: `HTTP ${response.status} ${body.error?.message ?? ""}`.trim() };
-    return { name, ok: true, detail: `answered by ${body.model ?? "unknown model"}` };
-  } catch (error) {
-    return { name, ok: false, detail: error instanceof Error ? error.name : "failed" };
-  }
-}
+type Result = { name: string; ok: boolean; detail: string; model?: string | null };
 
 function checkPort(port: number, name: string): Promise<Result> {
   return new Promise((done) => {
@@ -96,44 +36,83 @@ function checkCommand(name: string, command: string, args: string[]): Result {
   }
 }
 
-async function runStep(step: string, envFileArg: string | undefined): Promise<Result[]> {
-  switch (step) {
-    case "3": // Mockup: FigCraft must be open and reachable.
-      return [await checkPort(7979, "FigCraft app")];
-    case "5": // Execution: the OpenRouter execute preset.
-      return [...(await checkOpenRouterKey(envFileArg)), await checkPreset(PRESETS.execute, envFileArg)];
-    case "6": // Visual review: the review preset and a browser test runner.
-      return [
-        ...(await checkOpenRouterKey(envFileArg)),
-        await checkPreset(PRESETS.review, envFileArg),
-        checkCommand("Playwright", "pnpm", ["exec", "playwright", "--version"]),
-      ];
-    case "7": // Final review: GitHub access, and Docker for the PostgreSQL suites.
-      return [checkCommand("GitHub CLI", "gh", ["auth", "status"]), checkCommand("Docker daemon", "docker", ["info", "--format", "{{.ServerVersion}}"])];
-    default:
-      throw new Error(`Unknown step "${step}". Use 3, 5, 6, 7 or all.`);
+async function runStep(step: string, config: StepConfig, sessionModel: string | undefined, envFile: string | undefined): Promise<Result[]> {
+  const results: Result[] = [];
+  if (config.kind === "session") {
+    if (!sessionModel) {
+      results.push({ name: `Session model for step ${step}`, ok: false, detail: "pass the active session's model id with --model <id>" });
+    } else {
+      const verdict = judgeModel(step, config, sessionModel);
+      results.push({ name: `Session model for step ${step}`, ok: verdict.ok, detail: verdict.detail, model: sessionModel });
+    }
+  } else {
+    const { key, source } = openRouterKey(envFile);
+    if (!key) {
+      results.push({ name: "OpenRouter key", ok: false, detail: source });
+    } else {
+      const probe = await probePreset(config.preset!, key);
+      results.push({ name: "OpenRouter key", ok: probe.ok, detail: source });
+      if (probe.ok) {
+        const verdict = judgeModel(step, config, probe.model);
+        results.push({ name: `Preset ${config.preset}`, ok: verdict.ok, detail: verdict.detail, model: probe.model });
+      } else {
+        results.push({ name: `Preset ${config.preset}`, ok: false, detail: probe.detail });
+      }
+    }
   }
+  if (step === "3") results.push(await checkPort(7979, "FigCraft app"));
+  if (step === "6") results.push(checkCommand("Playwright", "pnpm", ["exec", "playwright", "--version"]));
+  if (step === "7") {
+    results.push(checkCommand("GitHub CLI", "gh", ["auth", "status"]));
+    results.push(checkCommand("Docker daemon", "docker", ["info", "--format", "{{.ServerVersion}}"]));
+  }
+  return results;
+}
+
+/** Appends one verdict row to the feature's execution log, creating the table once. */
+function record(feature: string, step: string, config: StepConfig, results: Result[]): void {
+  const path = resolve(`docs/features/${feature}/execution-log.md`);
+  if (!existsSync(path)) throw new Error(`No execution log at ${path}`);
+  const heading = "## Step checks";
+  let text = readFileSync(path, "utf8");
+  if (!text.includes(heading)) {
+    text = `${text.replace(/\s*$/, "\n")}\n${heading}\n\nVerified by \`scripts/workflow-preflight.ts\` before the step started.\n\n| Date | Step | Required | Model that answered | Result |\n| --- | --- | --- | --- | --- |\n`;
+    writeFileSync(path, text);
+  }
+  const model = results.find((result) => result.model)?.model ?? "none";
+  const required = config.kind === "preset" ? `${config.preset} (${config.allowedModels.join(", ") || "unpinned"})` : config.allowedModels.join(", ");
+  const ok = results.every((result) => result.ok);
+  appendFileSync(path, `| ${new Date().toISOString().slice(0, 16).replace("T", " ")} | ${step} ${config.name} | ${required} | ${model} | ${ok ? "PASS" : "FAIL"} |\n`);
 }
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  const envFileIndex = args.indexOf("--env-file");
-  const envFile = envFileIndex >= 0 ? args[envFileIndex + 1] : undefined;
-  const steps = args.filter((arg, index) => !arg.startsWith("--") && (envFileIndex < 0 || index !== envFileIndex + 1));
-  const wanted = steps.length === 0 || steps[0] === "all" ? ["3", "5", "6", "7"] : steps;
+  const valueOf = (name: string): string | undefined => {
+    const index = args.indexOf(name);
+    return index >= 0 ? args[index + 1] : undefined;
+  };
+  const model = valueOf("--model");
+  const feature = valueOf("--record");
+  const envFile = valueOf("--env-file");
+  const skip = new Set(["--model", "--record", "--env-file"].flatMap((name) => (args.indexOf(name) >= 0 ? [args.indexOf(name) + 1] : [])));
+  const steps = args.filter((arg, index) => !arg.startsWith("--") && !skip.has(index));
+  const all = loadSteps();
+  const wanted = steps.length === 0 || steps[0] === "all" ? Object.keys(all) : steps;
   let failed = false;
   for (const step of wanted) {
-    console.log(`Step ${step}`);
-    for (const result of await runStep(step, envFile)) {
-      console.log(`  ${result.ok ? "PASS" : "FAIL"}  ${result.name}: ${result.detail}`);
-      if (!result.ok) failed = true;
-    }
+    const config = all[step];
+    if (!config) throw new Error(`Unknown step "${step}". Use 1 to 7 or all.`);
+    console.log(`Step ${step}: ${config.name}`);
+    const results = await runStep(step, config, model, envFile);
+    for (const result of results) console.log(`  ${result.ok ? "PASS" : "FAIL"}  ${result.name}: ${result.detail}`);
+    if (feature) record(feature, step, config, results);
+    if (results.some((result) => !result.ok)) failed = true;
   }
   if (failed) {
     console.log("\nFAIL: do not start a failing step. Ask the user, and record any approved substitute in execution-log.md.");
     process.exitCode = 1;
   } else {
-    console.log("\nPASS: every required executor answered.");
+    console.log("\nPASS: every required executor answered with an allowed model.");
   }
 }
 
