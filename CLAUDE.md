@@ -97,16 +97,17 @@ code changes through step 5.
 
 - Return `CHANGES_REQUIRED` when there are actionable findings. Add each finding
   to `review-issues.md` with a stable ID, location, impact, and a verification
-  step. Keep closed findings as a record.
+  step. Keep previous entries as a record.
 - Keep a separate `fix-plan.md`. For each review round, add the issue IDs,
-  intended fixes, and checks. Execute the fixes, repeat visual review where
-  affected, push to the same PR, and review the updated diff. Repeat until the
-  reviewer verifies and closes the findings.
+  intended fixes, and checks. Execute the fixes, record them in the issue log,
+  and repeat visual review where affected. Commit the log and plan updates
+  with the fixes, push to the same PR, and review the updated diff.
 - If a finding requires new or changed product behavior, return to step 1 for
   approval. Update the affected design, mockups, and fix plan before
   implementing the newly approved behavior.
-- Return `PASS` when the latest PR diff has no actionable findings. Record the
-  reviewed commit and verification results.
+- When the latest PR diff has no actionable findings, record `PASS`, the
+  reviewed commit, verified issue closures, and check results in the PR
+  review. This keeps the reviewed commit as the merge candidate.
 
 Mark the PR ready after final review passes and applicable verification is
 complete. Merge automatically once the latest PR commit has a `PASS`, all
@@ -124,9 +125,10 @@ worktree in the same session.
    Use the PR's merge record to verify squash or rebase merges. Preserve any
    branch or worktree with commits or edits outside the merged PR and report
    what remains. Preserve needed local data before removing a worktree.
-2. Remove the feature's dedicated worktree. If the feature used the primary
-   checkout, switch it back to the PR's base branch and fast-forward it when
-   clean.
-3. Delete the merged feature branch locally and on its remote if it still
-   exists. Prune its stale remote-tracking ref and verify the remaining
-   worktrees. Include the merge and cleanup results in the final report.
+2. Remove a dedicated worktree only after verifying its changes are in the PR
+   or preserved. If the feature used the primary checkout, switch it back to
+   the PR's base branch and fast-forward it when clean.
+3. Delete a local or remote feature branch only when its tip still matches the
+   merged PR head and no worktree needs it. Prune its stale remote-tracking
+   ref and verify the remaining worktrees. Include the merge and cleanup
+   results in the final report.
