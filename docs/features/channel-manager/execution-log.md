@@ -24,7 +24,8 @@ Records who ran each step and task, and every approved or unapproved deviation f
 | T06 | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | Two runs: seven defects found in review, fixed in the second |
 | T07 | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | Two runs: invalid upsert SQL and a flaky T05 test found in review |
 | T08 | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | One run, no defects found in review |
-| T09 to T11 | Not started | | |
+| T09a | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | T09 is split into a to d (shell and shared helpers, Bookings, Calendar, Properties and Accounts). Two runs: a shell regression found in review |
+| T09b to T11 | Not started | | |
 
 ## Decisions recorded outside the plan
 
