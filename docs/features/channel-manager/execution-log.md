@@ -9,7 +9,6 @@ Records who ran each step and task, and every approved or unapproved deviation f
 | D-001 | 3 Mockup | Sonnet or a comparable model through FigCraft | First run: Carbon in Antigravity, HTML and Playwright renders instead of FigCraft | Antigravity had no connection to Claude Code, so it could not select Sonnet or Neon | No. The renders were deleted and the mockup was rebuilt in FigCraft on 15 December 2026 |
 | D-002 | 3 Mockup (revisions) | Sonnet or a comparable model through FigCraft | Claude Sonnet 5.5 in Claude Code, driving the live FigCraft app | Meets the requirement | Not needed |
 | D-003 | 5 Execution | OpenRouter preset `@preset/coding-execute` | Claude Sonnet 5.5 in Claude Code (T01 to T04) | The preset was never tried. It was assumed to be unavailable without a check | No. Raised by the user on 16 December 2026. The route was proven the same day (preflight 5 PASS, Codex through the preset), so T05 onward uses it |
-
 | D-004 | 5 Execution (harness) | The active harness, Claude Code, as the primary harness | Codex was chosen to reach the preset without asking | The harness change was an unchecked assumption | No. The user objected on 16 December 2026 and Codex was dropped before it changed any file. The wrapper now runs Claude Code headless against OpenRouter |
 
 ## Tasks
