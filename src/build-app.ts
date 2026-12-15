@@ -9,6 +9,8 @@ import assistantAdminRoutes from "./assistant/admin-routes.ts";
 import assistantRoutes from "./assistant/routes.ts";
 import preferredPropertyAdminRoutes from "./features/preferred-property/admin-routes.ts";
 import cleanerRoutes from "./features/preferred-property/routes.ts";
+import channelManagerRoutes from "./features/channel-manager/routes.ts";
+import type { ChannexClient } from "./features/channel-manager/channex-client.ts";
 import stocktakeRoutes from "./features/stocktake/routes.ts";
 import type { StocktakeImageStorage } from "./features/stocktake/types.ts";
 import slackAdminRoutes from "./slack/admin-routes.ts";
@@ -39,6 +41,8 @@ export function buildApp(opts: {
   telemetry?: ManagedTelemetry;
   /** Injected private image storage; Stocktake routes return 503 when absent. */
   imageStorage?: StocktakeImageStorage;
+  /** Injected Channex client; created from the environment in server.ts. */
+  channexClient?: ChannexClient;
 }): ReturnType<typeof Fastify> {
   const { db } = opts;
   const app = Fastify({ logger: true });
@@ -191,6 +195,7 @@ ${body}
 
   app.register(preferredPropertyAdminRoutes, { db });
   app.register(stocktakeRoutes, { db, imageStorage: opts.imageStorage });
+  app.register(channelManagerRoutes, { db, channexClient: opts.channexClient });
   app.register(assistantAdminRoutes, { db });
   app.register(slackAdminRoutes, { db });
   app.register(cleanerRoutes, { db });

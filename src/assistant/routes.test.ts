@@ -71,7 +71,7 @@ function insertUser(db: Database.Database, username: string, role: Role): number
 }
 
 /** The legacy SQLite schema only allows Admin/Cleaner; PostgreSQL owns the Stocktake roles. */
-function insertStocktakeUser(db: Database.Database, username: string, role: "storekeeper" | "purchasing"): number {
+function insertStocktakeUser(db: Database.Database, username: string, role: "storekeeper" | "purchasing" | "frontdesk"): number {
   db.pragma("ignore_check_constraints = ON");
   try {
     return insertUser(db, username, role);
@@ -351,7 +351,7 @@ describe("POST /api/assistant", () => {
 });
 
 describe("Stocktake roles stay outside the Assistant surface", () => {
-  for (const role of ["storekeeper", "purchasing"] as const) {
+  for (const role of ["storekeeper", "purchasing", "frontdesk"] as const) {
     it.each([
       ["valid JSON", { message: "hello" }],
       ["an empty object", {}],

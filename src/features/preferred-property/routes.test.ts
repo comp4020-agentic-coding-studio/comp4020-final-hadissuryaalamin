@@ -505,7 +505,7 @@ describe("releaseProperty", () => {
 });
 
 describe("new Stocktake roles are locked out of the property app", () => {
-  for (const role of ["storekeeper", "purchasing"] as const) {
+  for (const role of ["storekeeper", "purchasing", "frontdesk"] as const) {
     it(`403s a ${role} session on every property, leaderboard and status route`, async () => {
       const db = createConnection(":memory:");
       const app = buildApp(db);
