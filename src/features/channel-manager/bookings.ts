@@ -452,7 +452,7 @@ async function stampBookingAck(db: PostgresDatabase, bookingId: string): Promise
   });
 }
 
-async function pushAvailabilityForWindow(
+export async function pushAvailabilityForWindow(
   db: PostgresDatabase,
   client: ChannexClient,
   propertyId: number,

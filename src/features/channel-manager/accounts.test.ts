@@ -57,7 +57,7 @@ describe("listFrontdeskAccounts", () => {
 describe("createFrontdeskAccount", () => {
   it("refuses frontdesk and rejects invalid input", async () => {
     const { db } = refuseDb();
-    await expect(createFrontdeskAccount(db, { username: "fd1", password: "pw" }, frontdeskActor)).rejects.toBeInstanceOf(ChannelManagerAccessError);
+    await expect(createFrontdeskAccount(db, { username: "fd1", password: "Zx9-plain-Secret-Value!" }, frontdeskActor)).rejects.toBeInstanceOf(ChannelManagerAccessError);
     const { db: db2 } = makeDb(() => []);
     await expect(createFrontdeskAccount(db2, { username: "fd1" } as never, admin)).rejects.toMatchObject({ code: "invalid_input", status: 400 });
   });
@@ -67,7 +67,7 @@ describe("createFrontdeskAccount", () => {
       if (text.includes("SELECT id FROM staycrew.users WHERE username")) return [{ id: 1 }];
       return [];
     });
-    await expect(createFrontdeskAccount(db, { username: "fd1", password: "pw" }, admin)).rejects.toMatchObject({
+    await expect(createFrontdeskAccount(db, { username: "fd1", password: "Zx9-plain-Secret-Value!" }, admin)).rejects.toMatchObject({
       code: "name_taken",
       status: 409,
     });
@@ -83,13 +83,13 @@ describe("createFrontdeskAccount", () => {
     });
     const audit = captureAudit();
     try {
-      const account = await createFrontdeskAccount(db, { username: "fd1", password: "pw" }, admin);
+      const account = await createFrontdeskAccount(db, { username: "fd1", password: "Zx9-plain-Secret-Value!" }, admin);
       expect(account).toBeDefined();
       for (const call of calls) {
-        expect(JSON.stringify(call)).not.toContain("pw");
+        expect(JSON.stringify(call)).not.toContain("Zx9-plain-Secret-Value!");
       }
       for (const line of audit.lines) {
-        expect(line).not.toContain("pw");
+        expect(line).not.toContain("Zx9-plain-Secret-Value!");
       }
       expect(audit.lines.join(" ")).toContain("create-account");
     } finally {
