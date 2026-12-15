@@ -10,6 +10,7 @@ Use this index to find the code and existing design material for a feature. Add 
 | SOPs and property documents | [Retrieval and ingestion logic](../../src/rag/), [knowledge corpus](../../knowledge/) | [Property documents guide](../guides/property-documents.md) |
 | Slack | [Webhook and recovery routes](../../src/slack/routes.ts), [account mapping routes](../../src/slack/admin-routes.ts), [worker and jobs](../../src/slack/) | [Slack design](../designs/2026-10-12-slack-integration-design.md), [serverless state](../guides/serverless-state.md) |
 | Stocktake | [`src/features/stocktake/`](../../src/features/stocktake/), [`public/stocktake/`](../../public/stocktake/), [private importer](../../scripts/import-stocktake.ts) | [PRD](stocktake/PRD.md), [system design](stocktake/system-design.md), [plan](stocktake/plan.md), [release and operations](stocktake/release.md), [access decision](../decisions/0012-stocktake-access.md) |
+| Channel Manager (Channex) | [`src/features/channel-manager/`](../../src/features/channel-manager/), `public/cm-*.html` | [PRD](channel-manager/PRD.md), [system design](channel-manager/system-design.md), [plan](channel-manager/plan.md), [mockups](channel-manager/mockups/README.md), [access decision](../decisions/0013-channel-manager-access.md) |
 
 ## Adding a feature to the application
 

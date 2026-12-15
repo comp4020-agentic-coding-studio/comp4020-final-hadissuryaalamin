@@ -14,6 +14,7 @@ Use this directory for developing, operating, and reviewing StayCrew. The assist
 | Understand document ingestion and access | [Property documents and SOP retrieval](guides/property-documents.md) |
 | Understand proposals, jobs, and cross-instance state | [Serverless state](guides/serverless-state.md) |
 | Verify a Preview deployment | [Vercel Preview](guides/vercel-preview.md) |
+| Draw or add UI icons | [UI icon standard](guides/ui-icons.md) |
 | Release or recover Production | [Production cutover](guides/production-cutover.md) |
 | Operate Stocktake: import, storage, purge and release | [Stocktake release](features/stocktake/release.md) |
 | Back up and restore SQLite | [SQLite backups](guides/sqlite-backup.md) |
