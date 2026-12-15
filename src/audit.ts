@@ -6,7 +6,7 @@
 import type Database from "better-sqlite3";
 import { PostgresDatabase, type ApplicationDatabase } from "./db/postgres.ts";
 
-export type Via = "web" | "assistant" | "slack";
+export type Via = "web" | "assistant" | "slack" | "webhook" | "cron";
 export type Outcome = "ok" | "refused";
 
 export interface AuditInput {
