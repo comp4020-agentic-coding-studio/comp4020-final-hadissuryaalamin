@@ -185,17 +185,17 @@ Reuse StayCrew's existing visual tokens in [`public/style.css`](../../../public/
 ### Pages to add in `public/`
 
 1. **`public/cm-bookings.html`** (`Admin` and `Frontdesk`, default landing page for `frontdesk` and Channel Manager):
-   - Top summary bar: Connected properties count, sync status indicator (Connected / Sync error banner with "Sync bookings now" button), and active conflict warning count if any overbooking exists.
-   - Filter bar: Property selector, window tabs (`Upcoming`, `Current stays`, `Check-outs`, `All`), status filter (`Confirmed`, `Cancelled`), conflict filter toggle, and guest/OTA code search input.
+   - Top summary bar: Count of properties actually connected to Channex out of all properties (for example 1 of 3), sync status indicator (Connected / Sync error banner with "Sync bookings now" button), and active conflict warning count if any overbooking exists.
+   - Filter bar: Property selector, window tabs (`Upcoming`, `Current stays`, `Check-outs`, `All`), status filter (`All statuses`, `Confirmed`, `Modified`, `Cancelled`), custom date range, `Conflicts only` switch, and guest/OTA code search input.
    - Responsive Bookings list (desktop table, 390 px mobile stacked cards) showing Guest name + guest count, Property, Check-in → Check-out + nights, OTA badge (`Booking.com`, `Trip.com`, `Airbnb`, etc.) + reservation code, Total amount (`AUD 450.00`), and Status badge (`Confirmed`, `Modified`, `Cancelled`, plus high-contrast `Conflict` warning pill with icon when `has_conflict` is true).
-   - Detail drawer / modal card showing full guest contact info (email, phone), arrival hour, nightly rate breakdown, notes, and Channex revision / ACK timestamps.
+   - Detail drawer on desktop (560 px side drawer over the list) and full screen on a phone, showing full guest contact info (email, phone), arrival hour, nightly rate breakdown, notes, and Channex revision / ACK timestamps.
 
 2. **`public/cm-calendar.html`** (`Admin` and `Frontdesk`):
    - Property selector + date range navigator (Previous 14 days / Today / Next 14 days, 14-day desktop grid & mobile scrollable/agenda day cards at 390 px so there is no broken page overflow).
    - Each day cell displays: date & weekday, availability badge (`Open` green check, `Booked` blue stay badge with guest/OTA label, `Blocked` amber/slate lock badge with block reason, `Stop sell` red slash badge), effective nightly rate (`$185`), and minimum stay (`2n min`).
    - Action panels (accessible by keyboard and click):
      - **Update Rates & Restrictions**: date range `[From, To]`, Nightly Rate, Minimum Stay, Stop-sell toggle → calls `PUT /api/channel-manager/ari`.
-     - **Block Dates**: date range `[Check-in / Start, Check-out / End)`, block type (`Maintenance`, `Owner stay`, `Direct booking`, `Other`), label/notes → calls `POST /api/channel-manager/blocks`, plus list of active blocks in view with Edit / Unblock buttons.
+     - **Block Dates**: date range `[Check-in / Start, Check-out / End)`, block type (`Maintenance`, `Owner stay`, `Direct booking`, `Other`), label/notes → calls `POST /api/channel-manager/blocks`, plus list of active blocks in view with Edit / Unblock buttons (Edit reuses the Block Dates form).
 
 3. **`public/cm-properties.html`** (`Admin` only):
    - Lists every StayCrew property with its Channel Manager status (`Not connected`, `Connected`, `Sync error`), currency/timezone (`AUD · Australia/Sydney`), base rate, min stay, last synced time, and actions:
@@ -214,3 +214,6 @@ Capture reference PNGs at desktop (`1440 x 900`) and mobile (`390 x 844`) viewpo
 - `CM3-calendar-ari-1440.png` & `CM3-calendar-ari-390.png` (ARI Calendar showing Open, Booked, Blocked, Stop-sell days + Rate/Block action forms)
 - `CM4-properties-ota-1440.png` & `CM4-properties-ota-390.png` (Admin Channex property connection cards + OTA mapping iframe panel)
 - `CM5-frontdesk-accounts-1440.png` & `CM5-frontdesk-accounts-390.png` (Admin Frontdesk account management)
+- `CM1-bookings-states-390.png` (loading, empty and sync error states)
+- `CM4-connect-form-1440.png` & `CM4-connect-form-390.png` (Configure & Connect to Channex dialog: create new, and link existing IDs)
+- `CM4-ota-states-390.png` (OTA mapping iframe loading, error and not-configured states)
