@@ -8,7 +8,7 @@ Records who ran each step and task, and every approved or unapproved deviation f
 | --- | --- | --- | --- | --- | --- |
 | D-001 | 3 Mockup | Sonnet or a comparable model through FigCraft | First run: Carbon in Antigravity, HTML and Playwright renders instead of FigCraft | Antigravity had no connection to Claude Code, so it could not select Sonnet or Neon | No. The renders were deleted and the mockup was rebuilt in FigCraft on 15 December 2026 |
 | D-002 | 3 Mockup (revisions) | Sonnet or a comparable model through FigCraft | Claude Sonnet 5.5 in Claude Code, driving the live FigCraft app | Meets the requirement | Not needed |
-| D-003 | 5 Execution | OpenRouter preset `@preset/coding-execute` | Claude Sonnet 5.5 in Claude Code (T01 to T04) | The preset was never tried. It was assumed to be unavailable without a check | No. Raised by the user on 16 December 2026. T05 onward waits for the OpenRouter route to be proven |
+| D-003 | 5 Execution | OpenRouter preset `@preset/coding-execute` | Claude Sonnet 5.5 in Claude Code (T01 to T04) | The preset was never tried. It was assumed to be unavailable without a check | No. Raised by the user on 16 December 2026. The route was proven the same day (preflight 5 PASS, Codex through the preset), so T05 onward uses it |
 
 ## Tasks
 
@@ -18,7 +18,8 @@ Records who ran each step and task, and every approved or unapproved deviation f
 | T02 | Claude Sonnet 5.5 (D-003) | 84a4fdb | Types, errors, lock, events |
 | T03 | Claude Sonnet 5.5 (D-003) | c61b9f0 | Availability and range compaction |
 | T04 | Claude Sonnet 5.5 (D-003) | ff43a2d | Channex client and sync authentication |
-| T05 to T11 | Not started | | Blocked on the executor gate |
+| T05 | OpenRouter @preset/coding-execute through Codex (scripts/run-executor.ts) | in progress | Preflight 5 passed on 16 December 2026; the preset answered through recursive/flint-v1.1:free |
+| T06 to T11 | Not started | | |
 
 ## Decisions recorded outside the plan
 
