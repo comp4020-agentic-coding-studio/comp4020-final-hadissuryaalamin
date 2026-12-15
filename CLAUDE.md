@@ -17,6 +17,35 @@ end-to-end work, continue through all applicable steps in the same session.
 Pause for requirement approval as described below or when a blocker needs the
 user's input.
 
+## Executor gate
+
+Steps 1, 3, 4, 5, 6 and 7 name a model, a preset or a tool. A named executor is
+a requirement, not a preference. No step may start on a substitute.
+
+1. **Prove it first.** Before starting a step, make one real call to the
+   required model, preset or tool and record the result. Run
+   `scripts/workflow-preflight.ts <step>` where it covers the step. Reading a
+   config file or guessing is not proof.
+2. **Stop if it fails.** If the call fails, or the executor cannot be reached
+   from the primary harness, stop and ask the user before doing any of the
+   step's work. This applies to every agent in the session, including
+   subagents and swarm workers. Do not switch to a different model, tool or
+   renderer on your own, and do not report the gap only after the work is done.
+3. **Substitute only with approval.** If the user approves a substitute, write
+   it to `docs/features/<feature-name>/execution-log.md` before the work starts.
+   The entry gives the step, the required executor, the substitute, the reason,
+   and the user's approval with its date.
+4. **Record who did the work.** Each task in `execution-log.md` lists the
+   executor that produced it. Each commit for that task ends with an
+   `Executor:` line, for example `Executor: openrouter @preset/coding-execute`.
+5. **Review enforces it.** The final review (step 7) returns
+   `CHANGES_REQUIRED` for any step whose executor differs from the requirement
+   and has no recorded approval.
+
+Keep secrets such as `openrouter.env` out of the repository, the chat and the
+logs. Scripts and agents check that a key is present and that a call works,
+and never print its value.
+
 ## 1. Brainstorming and PRD
 
 Use Opus when available. Clarify the problem, users, goals, flows, scope,

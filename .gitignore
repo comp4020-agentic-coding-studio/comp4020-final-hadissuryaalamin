@@ -34,3 +34,7 @@ mise.local.toml
 # Machine-local agent settings can contain credentials.
 .claude/
 .impeccable/
+
+# OpenRouter and other tool credentials
+*.env
+openrouter.env

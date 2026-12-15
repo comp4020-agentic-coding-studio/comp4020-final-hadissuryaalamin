@@ -1,0 +1,25 @@
+# Channel Manager: execution log
+
+Records who ran each step and task, and every approved or unapproved deviation from the required executor in [CLAUDE.md](../../../CLAUDE.md) ("Executor gate").
+
+## Deviations
+
+| ID | Step | Required executor | Actual executor | Reason | Approved by the user |
+| --- | --- | --- | --- | --- | --- |
+| D-001 | 3 Mockup | Sonnet or a comparable model through FigCraft | First run: Carbon in Antigravity, HTML and Playwright renders instead of FigCraft | Antigravity had no connection to Claude Code, so it could not select Sonnet or Neon | No. The renders were deleted and the mockup was rebuilt in FigCraft on 15 December 2026 |
+| D-002 | 3 Mockup (revisions) | Sonnet or a comparable model through FigCraft | Claude Sonnet 5.5 in Claude Code, driving the live FigCraft app | Meets the requirement | Not needed |
+| D-003 | 5 Execution | OpenRouter preset `@preset/coding-execute` | Claude Sonnet 5.5 in Claude Code (T01 to T04) | The preset was never tried. It was assumed to be unavailable without a check | No. Raised by the user on 16 December 2026. T05 onward waits for the OpenRouter route to be proven |
+
+## Tasks
+
+| Task | Executor | Commit | Notes |
+| --- | --- | --- | --- |
+| T01 | Claude Sonnet 5.5 (D-003) | 8071907 | `frontdesk` role. The migration already existed |
+| T02 | Claude Sonnet 5.5 (D-003) | 84a4fdb | Types, errors, lock, events |
+| T03 | Claude Sonnet 5.5 (D-003) | c61b9f0 | Availability and range compaction |
+| T04 | Claude Sonnet 5.5 (D-003) | ff43a2d | Channex client and sync authentication |
+| T05 to T11 | Not started | | Blocked on the executor gate |
+
+## Decisions recorded outside the plan
+
+- 16 December 2026: Booking detail is a drawer on desktop and a full screen on a phone. Connected counts only properties linked to Channex. See [mockups/README.md](mockups/README.md).
