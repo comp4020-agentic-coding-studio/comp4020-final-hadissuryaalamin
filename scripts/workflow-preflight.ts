@@ -5,7 +5,7 @@
 //   node scripts/workflow-preflight.ts <3|5|6|7|all> [--env-file path]
 //
 // The OpenRouter key is read from OPENROUTER_API_KEY or from an env file
-// (`--env-file`, OPENROUTER_ENV_FILE, or ./openrouter.env). Only the key name
+// (`--env-file`, OPENROUTER_ENV_FILE, or data/tooling/openrouter.env, then ./openrouter.env). Only the key name
 // and its presence are reported.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -32,7 +32,7 @@ function parseEnvFile(path: string): Record<string, string> {
 
 function openRouterKey(envFileArg: string | undefined): { key: string | null; source: string } {
   if (process.env.OPENROUTER_API_KEY) return { key: process.env.OPENROUTER_API_KEY, source: "environment" };
-  const candidates = [envFileArg, process.env.OPENROUTER_ENV_FILE, "openrouter.env"].filter((value): value is string => Boolean(value));
+  const candidates = [envFileArg, process.env.OPENROUTER_ENV_FILE, "data/tooling/openrouter.env", "openrouter.env"].filter((value): value is string => Boolean(value));
   for (const candidate of candidates) {
     const path = resolve(candidate);
     if (!existsSync(path)) continue;
