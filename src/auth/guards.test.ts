@@ -23,6 +23,7 @@ const cleaner: CurrentSession = { user_id: 1, username: "cl", role: "cleaner" };
 const admin: CurrentSession = { user_id: 2, username: "ad", role: "admin" };
 const storekeeper: CurrentSession = { user_id: 3, username: "sk", role: "storekeeper" };
 const purchasing: CurrentSession = { user_id: 4, username: "pu", role: "purchasing" };
+const frontdesk: CurrentSession = { user_id: 5, username: "fd", role: "frontdesk" };
 
 describe("requireAuth", () => {
   it("rejects a request with no resolved session", async () => {
@@ -62,10 +63,10 @@ describe("requireRole", () => {
   });
 
   it("accepts any of several allowed roles", async () => {
-    for (const identity of [admin, cleaner, storekeeper, purchasing]) {
+    for (const identity of [admin, cleaner, storekeeper, purchasing, frontdesk]) {
       const reply = fakeReply();
       await requireRole("admin", "storekeeper", "purchasing")(fakeRequest(identity), reply);
-      if (identity === cleaner) expect(reply.code).toHaveBeenCalledWith(403);
+      if (identity === cleaner || identity === frontdesk) expect(reply.code).toHaveBeenCalledWith(403);
       else expect(reply.code).not.toHaveBeenCalled();
     }
   });

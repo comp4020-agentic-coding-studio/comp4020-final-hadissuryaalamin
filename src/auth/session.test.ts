@@ -30,8 +30,8 @@ describe("session tokens", () => {
     expect(verifySessionToken(null)).toBeNull();
   });
 
-  it("accepts every Stocktake role", () => {
-    for (const role of ["admin", "cleaner", "storekeeper", "purchasing"] as const) {
+  it("accepts every session role", () => {
+    for (const role of ["admin", "cleaner", "storekeeper", "purchasing", "frontdesk"] as const) {
       expect(verifySessionToken(createSessionToken({ user_id: 5, role }))).toEqual({ user_id: 5, role });
     }
   });

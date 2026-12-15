@@ -10,7 +10,7 @@ import type { Role } from "../db/types.ts";
 
 export const SESSION_COOKIE_NAME = "session";
 
-export const SESSION_ROLES: readonly Role[] = ["admin", "cleaner", "storekeeper", "purchasing"];
+export const SESSION_ROLES: readonly Role[] = ["admin", "cleaner", "storekeeper", "purchasing", "frontdesk"];
 
 export function isSessionRole(value: unknown): value is Role {
   return typeof value === "string" && (SESSION_ROLES as readonly string[]).includes(value);
