@@ -1,60 +1,134 @@
 # Project workflow
 
-Claude Code uses Opus for brainstorming, system design and final review. Use the current project brief and keep each feature’s planning, implementation, and review in the same Git worktree. Independent features can use separate worktrees. For new products or features, start at stage 0 unless an approved PRD already covers the requested scope. Run the stage the user requests, respecting its prerequisites. Read stage inputs directly from the worktree rather than asking the user to repeat them. Do not claim to have invoked another agent if its integration is unavailable.
+Use one primary harness, such as Claude Code or Codex, for the full workflow
+in one session. The primary harness owns the worktree, decisions, verification,
+and handoffs. It can delegate bounded tasks through a swarm, subagents, or CLI
+tools. Verify delegated results in the same worktree. Independent features can
+use separate worktrees. Report any required model or preset that is unavailable.
 
-Keep stage outputs for each feature under `docs/features/<feature-name>/`. Use lowercase, hyphenated folder names and write the artifacts in English. See the [feature index](docs/features/README.md) for existing code and design references. When changing an existing feature, document the behavior you verified and write requirements for the requested change.
+Keep feature artifacts in English under `docs/features/<feature-name>/` using
+lowercase, hyphenated directory names. Read the existing artifacts and code
+before asking the user for context. See the [feature index](docs/features/README.md)
+for existing designs and [AGENTS.md](AGENTS.md) for repository conventions and
+verification commands.
 
-## 0. Brainstorming and PRD — Opus in Claude Code
+When the user requests one step, honor that scope and its prerequisites. For
+end-to-end work, continue through all applicable steps in the same session.
+Pause for requirement approval as described below or when a blocker needs the
+user's input.
 
-Discuss the product idea with the user. Inspect existing project context where relevant. Clarify the problem, target users, goals, user flows, priorities, constraints, and scope. Explore alternatives and ask focused questions rather than silently deciding product requirements. Write `PRD.md` with:
+## 1. Brainstorming and PRD
 
-- Problem statement, objectives, target users, and user stories.
-- MVP scope, out-of-scope items, and priorities.
-- Functional and non-functional requirements with stable requirement IDs.
-- Measurable acceptance criteria and success metrics where applicable.
-- Assumptions, constraints, and unresolved questions.
+Use Opus when available. Clarify the problem, users, goals, flows, scope,
+priorities, and constraints. Use a new `PRD.md` for a feature with its own scope.
+Record small additions and fixes in the parent feature's PRD. For a bug fix,
+link the existing requirement and record the expected behavior and the defect.
 
-Mark the PRD as draft and wait for explicit user approval. Do not begin system design before approval. Once approved, record its approved status in `PRD.md` and proceed directly to stage 1 using Opus in the same session; no repeated brief or additional prompt is required. If requirements change materially, revise the PRD and obtain approval again before continuing.
+Give requirements stable IDs and testable acceptance criteria. Include scope,
+out-of-scope items, assumptions, and open questions where they matter.
 
-## 1. System design — Opus in Claude Code
+Draft a new PRD or proposed requirement changes, then send the user a short
+report covering three points.
 
-Read the approved `PRD.md` directly and inspect any existing code. Use the PRD as the source of truth for product requirements. If it is missing, unapproved, or does not cover the requested scope, return to stage 0. For a new project, document the proposed architecture and identify decisions that still need input. Write `system-design.md` with:
+- What will be added or changed.
+- How it will affect users and existing behavior.
+- What risks or trade-offs it introduces.
 
-- Goal, MVP scope, users, and main user flows.
-- Architecture, module responsibilities, and how data moves through the system.
-- Data model, API contracts, business rules, and important failure cases as applicable.
-- A FigCraft brief with required screens, key actions, responsive layouts, and relevant loading, empty, error, and success states.
-- Assumptions, open questions, and system-level acceptance criteria mapped to PRD requirement IDs.
+Wait for explicit approval before designing or implementing the proposed
+behavior. Record the approval in the PRD, then continue in the same session.
+Fixes that restore already approved behavior can proceed after being recorded.
 
-Do not introduce unapproved product requirements. Stop after the design handoff unless the user requests another stage.
+## 2. System design
 
-## 2. Mockup — Sonnet in FigCraft
+Use Opus when available. Create or update `system-design.md` for a new feature
+or a change that affects architecture, data, or APIs. Use the approved PRD and
+inspect the existing implementation. Describe module responsibilities, data
+flow, contracts, business rules, and failure cases as applicable. Map design
+decisions and verification to the relevant requirement IDs. Include a FigCraft
+brief when step 3 applies.
 
-Read `PRD.md` and use the UI brief in `system-design.md` to make the frames. Export reference PNGs and necessary assets to `mockups/`. Include frame names, viewport dimensions, and behavior that a static frame cannot show.
+## 3. Mockup
 
-## 3. Implementation plan — Astra in Codex
+Create new FigCraft mockups for new screens, new flows, or major layout
+changes. Use Sonnet or a comparable model such as Neon in Gravity. Keep the
+existing visual style by reusing components, typography, colors, and spacing.
+Use existing design references for small UI adjustments.
 
-Read `PRD.md`, `system-design.md`, the mockup images and assets if applicable, and the repository. Write `plan.md` with scope, layout and responsive behavior, reusable components, affected files, ordered tasks, acceptance criteria, and verification commands. Map tasks and acceptance criteria to PRD requirement IDs. Identify shared files, contracts, and migrations that need coordination across worktrees. Include project initialization when starting from an empty repository. Group related tasks under an epic when the scope warrants it. Record any assumptions about details missing from the mockup.
+Export reference PNGs and necessary assets to `mockups/`. Name the frames,
+record viewport sizes, and document interactions and relevant loading, empty,
+error, and success states.
 
-## 4. Execute or fix — Zoo Code and OpenRouter
+## 4. Implementation plan
 
-Read the relevant requirements in `PRD.md` and follow `plan.md` or the latest review findings. Reuse existing components and conventions. Run the relevant checks and report the diff, test results, and any remaining gaps.
+Use Opus or Carbon. Read the PRD, applicable design and mockups, and the
+repository. Write `plan.md` once for the initial implementation. List affected
+files, ordered tasks, acceptance criteria, and verification commands. Map tasks
+to requirement IDs and identify shared contracts or migrations that need
+coordination. Scale the plan to the change.
 
-Use Caveman and Ponytail in Zoo Code for both initial implementation and fixes from Opus review. Use Caveman for concise updates that include changes, test results, and blockers. Use Ponytail to choose the simplest implementation that meets the acceptance criteria and follows existing project patterns.
+Start execution when the plan is ready. Keep the initial plan unchanged once
+execution starts. Use the review issue log and a separate fix plan for work
+raised by review.
 
-For text-based implementation, use Flint 1.1 free, then Nemotron 3 Ultra free if the request fails, then DeepSeek V4.1 Flash 1017 as the paid fallback when free capacity is unavailable.
+## 5. Execution
 
-## 5. Visual check or fix — Nemotron 3.5 Super VL
+Use the OpenRouter preset `@preset/coding-execute` for initial implementation
+and fixes.
+Follow `plan.md` for initial work and the issue-linked fix plan for review
+fixes. Reuse existing components and conventions. Run the relevant checks and
+report the changes, test results, and blockers. Use Caveman for concise updates
+and Ponytail for simple implementation where those skills are available.
 
-For UI work, compare the FigCraft PNG and a browser screenshot at the same viewport. Record specific visual differences and either fix them or hand actionable instructions to the implementation agent. Capture a fresh screenshot after a visual fix. Use Sonnet if Nemotron 3.5 Super VL hits its limit.
+## 6. Visual review
 
-## 6. Final review — Opus in Claude Code
+For UI changes, use the OpenRouter preset `@preset/ui-design-review`. Compare
+browser screenshots against the FigCraft PNGs or existing design references at
+matching viewports. Record actionable differences, fix them through step 5,
+and capture fresh screenshots to verify the fixes. Skip this step for work
+without UI changes.
 
-Review the Git diff against the approved `PRD.md`, `system-design.md`, `plan.md`, and the acceptance criteria. Inspect the test results and screenshots where relevant. Prioritize correctness, regressions, missing product requirements, and missing verification. During review, provide findings without editing files.
+## 7. Final review and merge
 
-- Return `PASS` when there are no actionable findings. Note any verification that remains outstanding.
-- Return `CHANGES_REQUIRED` with each finding's file and line where applicable, impact, and how to verify a fix.
-- Route code and behavior findings to stage 4. Route findings that require screenshot comparison to stage 5. Review again after fixes and verification.
-- Route unresolved or changed product requirements to stage 0 for user approval, then update affected downstream artifacts.
+Open a Draft Pull Request after execution and any applicable visual review.
+Use Opus or Carbon to review the PR diff against the approved requirements,
+applicable design and mockups, and acceptance criteria. Check for correctness,
+regressions, and missing verification. Record findings during review and make
+code changes through step 5.
 
-For work without UI changes, use stages 0, 1, 3, 4, and 6, reusing an approved PRD when it covers the scope. Keep stage outputs in their respective files and use this document as the standing workflow.
+- Return `CHANGES_REQUIRED` when there are actionable findings. Add each finding
+  to `review-issues.md` with a stable ID, location, impact, and a verification
+  step. Keep previous entries as a record.
+- Keep a separate `fix-plan.md`. For each review round, add the issue IDs,
+  intended fixes, and checks. Execute the fixes, record them in the issue log,
+  and repeat visual review where affected. Commit the log and plan updates
+  with the fixes, push to the same PR, and review the updated diff.
+- If a finding requires new or changed product behavior, return to step 1 for
+  approval. Update the affected design, mockups, and fix plan before
+  implementing the newly approved behavior.
+- When the latest PR diff has no actionable findings, record `PASS`, the
+  reviewed commit, verified issue closures, and check results in the PR
+  review. This keeps the reviewed commit as the merge candidate.
+
+Mark the PR ready after final review passes and applicable verification is
+complete. Merge automatically once the latest PR commit has a `PASS`, all
+findings for that PR are closed, CI checks are green, and GitHub's required
+approvals and branch protection rules are satisfied. Recheck the affected
+items if the PR changes after review. Report the specific blocker if the merge
+cannot proceed.
+
+### Post-merge cleanup
+
+After GitHub reports the PR as merged, clean up its feature branch and
+worktree in the same session.
+
+1. Check the local and remote branch tips against the merged PR's final head.
+   Use the PR's merge record to verify squash or rebase merges. Preserve any
+   branch or worktree with commits or edits outside the merged PR and report
+   what remains. Preserve needed local data before removing a worktree.
+2. Remove a dedicated worktree only after verifying its changes are in the PR
+   or preserved. If the feature used the primary checkout, switch it back to
+   the PR's base branch and fast-forward it when clean.
+3. Delete a local or remote feature branch only when its tip still matches the
+   merged PR head and no worktree needs it. Prune its stale remote-tracking
+   ref and verify the remaining worktrees. Include the merge and cleanup
+   results in the final report.
