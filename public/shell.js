@@ -33,6 +33,22 @@
     arrow: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
     chevron: '<path d="m9 6 6 6-6 6"/>',
     trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8 21h8M9 17h6v4H9z"/>',
+    bed: '<path d="M3 19V5"/><path d="M3 14h18v5"/><path d="M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5"/><circle cx="7" cy="11" r="1.8"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4M16 3v4"/>',
+    channels: '<circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="5.5" r="2"/><circle cx="19" cy="5.5" r="2"/><circle cx="12" cy="19.5" r="2"/><path d="M10.2 10.4 6.6 7M13.8 10.4 17.4 7M12 14.5V17.5"/>',
+    sync: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 15.5"/><path d="M20 20v-4.5h-4.5"/>',
+    alert: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.5h.01"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+    "chevron-down": '<path d="m6 9 6 6 6-6"/>',
+    back: '<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>',
+    mail: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m4 8 8 6 8-6"/>',
+    phone: '<path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z"/>',
+    moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+    tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M14 9l2 2"/>',
   };
 
   function icon(name, cls) {
@@ -53,6 +69,21 @@
       ["reviews", "/reviews.html", "Reviews", "star"],
       ["home", "/home.html", "Assistant", "chat"],
       ["stocktake", "/stocktake-catalogue.html", "Stocktake", "check"],
+      ["channels", "/cm-bookings.html", "Channels", "channels"],
+    ],
+    // Frontdesk works inside the Channel Manager bookings and calendar.
+    frontdesk: [
+      ["bookings", "/cm-bookings.html", "Bookings", "bed"],
+      ["calendar", "/cm-calendar.html", "Calendar", "calendar"],
+    ],
+    // Admin inside the Channel Manager area keeps a clear route back to
+    // the existing administration.
+    "channel-manager": [
+      ["bookings", "/cm-bookings.html", "Bookings", "bed"],
+      ["calendar", "/cm-calendar.html", "Calendar", "calendar"],
+      ["properties", "/cm-properties.html", "Properties & OTAs", "channels"],
+      ["accounts", "/cm-accounts.html", "Accounts", "user"],
+      ["admin", "/admin.html", "Administration", "shield"],
     ],
     // Admin inside the Stocktake area keeps a clear route back to the
     // existing administration.
@@ -78,7 +109,7 @@
     ],
   };
 
-  const ROLE_LABELS = { admin: "Admin", cleaner: "Cleaner", storekeeper: "Storekeeper", purchasing: "Purchasing" };
+  const ROLE_LABELS = { admin: "Admin", cleaner: "Cleaner", storekeeper: "Storekeeper", purchasing: "Purchasing", frontdesk: "Frontdesk" };
 
   const DEFAULT_CRUMBS = {
     count: "Stock count",
@@ -94,6 +125,7 @@
     stocktake: "/stocktake-orders.html",
     admin: "/home.html",
     cleaner: "/home.html",
+    frontdesk: "/cm-bookings.html",
   };
 
   const CAPS = { legend: 5, awesome: 3, normal: 0 };
@@ -199,19 +231,29 @@
   function defaultCrumb(items) {
     if (Object.prototype.hasOwnProperty.call(DEFAULT_CRUMBS, page)) return DEFAULT_CRUMBS[page];
     const current = items.find(([key]) => key === page);
-    return current ? current[2] : "";
+    if (current) return current[2];
+    // Only the Channel Manager role groups have pages without a matching
+    // nav item; the area name is the default crumb there.
+    if (role === "channel-manager" || role === "frontdesk") return "Channel Manager";
+    return "";
   }
 
-  function renderNav() {
-    const items = NAV[role] ?? [];
-    const html = items
+  function navHtml(items) {
+    return items
       .map(
         ([key, href, label, ic]) =>
           `<a href="${href}"${key === page ? ' aria-current="page"' : ""}>${icon(ic)}<span>${escapeHtml(label)}</span></a>`,
       )
       .join("");
-    document.getElementById("shell-nav").innerHTML = html;
-    mobileNav.innerHTML = html;
+  }
+
+  function renderNav() {
+    const items = NAV[role] ?? [];
+    document.getElementById("shell-nav").innerHTML = navHtml(items);
+    // On a phone the Admin tab bar shows the first four items of the
+    // channel-manager group, as the mockups do.
+    const mobileItems = role === "channel-manager" ? items.slice(0, 4) : items;
+    mobileNav.innerHTML = navHtml(mobileItems);
     mobileNav.hidden = !revealed || items.length === 0;
     const homeHref = HOME_BY_ROLE[role] ?? "/home.html";
     document.getElementById("shell-brand").setAttribute("href", homeHref);

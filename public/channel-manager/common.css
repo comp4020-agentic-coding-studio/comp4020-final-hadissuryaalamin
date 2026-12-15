@@ -1,0 +1,462 @@
+/* Channel Manager interface additions (task T09). Scoped to .cm- classes and
+   the Channel Manager pages; existing tokens and shell styles stay untouched.
+   Light mode only, no animation. */
+
+.cm-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Touch targets: every control is at least 44 px tall. */
+.cm-page button,
+.cm-page input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.cm-page select,
+.cm-page textarea,
+.cm-drawer button,
+.cm-drawer input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.cm-drawer select,
+.cm-drawer textarea,
+.cm-dialog button,
+.cm-dialog input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.cm-dialog select,
+.cm-dialog textarea,
+.cm-page .cm-segmented button,
+.cm-page .cm-tab {
+  min-height: 2.75rem;
+}
+
+/* Page header: title plus subtitle. */
+.cm-page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.4rem 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+.cm-page-header h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.cm-page-header .cm-subtitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+/* Stat cards. */
+.cm-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1.25rem;
+}
+.cm-stat {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  padding: 1.25rem 1.35rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+.cm-stat .cm-stat-value {
+  font-size: 2.1rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  line-height: 1;
+}
+.cm-stat .cm-stat-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Filter bar. */
+.cm-filter-bar {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+.cm-filter-bar .cm-field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.cm-filter-bar .cm-field label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--slate-700);
+}
+
+/* Segmented tabs. */
+.cm-segmented {
+  display: inline-flex;
+  padding: 0.25rem;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  gap: 0.15rem;
+  flex-wrap: wrap;
+}
+.cm-segmented button {
+  min-height: 2.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--slate-700);
+  font-weight: 600;
+  padding: 0.4rem 0.9rem;
+  border-radius: 0.55rem;
+  cursor: pointer;
+}
+.cm-segmented button:hover { background: var(--surface-sunk); }
+.cm-segmented button[aria-pressed="true"] {
+  background: var(--green-800);
+  color: #fff;
+}
+
+/* Badges and pills. Status is never colour alone: each badge carries an icon
+   and a word. */
+.cm-status,
+.cm-ota {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.16rem 0.6rem;
+  border-radius: 0.45rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.cm-status .icon,
+.cm-ota .icon {
+  width: 0.85rem;
+  height: 0.85rem;
+  flex-shrink: 0;
+}
+.cm-status.cm-confirmed,
+.cm-status.cm-open,
+.cm-status.cm-connected,
+.cm-status.cm-active,
+.cm-status.cm-acknowledged {
+  color: var(--green-900);
+  background: var(--green-50);
+  border-color: var(--green-100);
+}
+.cm-status.cm.modified,
+.cm-status.cm.blocked {
+  color: var(--amber-700);
+  background: var(--amber-50);
+  border-color: var(--amber-200);
+}
+.cm-status.cm.cancelled,
+.cm-status.cm.not_connected,
+.cm-status.cm.stop_sell {
+  color: var(--text-muted);
+  background: var(--surface-sunk);
+  border-color: var(--border);
+}
+.cm-status.cm.conflict,
+.cm-status.cm.sync_error,
+.cm-status.cm.needs_mapping {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+}
+.cm-ota {
+  color: var(--green-800);
+  background: var(--green-50);
+  border-color: var(--green-100);
+}
+
+/* Buttons: primary and secondary. */
+.cm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 1rem;
+  cursor: pointer;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--slate-800);
+  font-weight: 700;
+  font-size: 0.92rem;
+  font-family: inherit;
+}
+.cm-btn:hover { border-color: var(--slate-400); background: var(--surface-sunk); }
+.cm-btn.primary {
+  border-color: var(--green-800);
+  background: var(--green-800);
+  color: #fff;
+}
+.cm-btn.primary:hover { background: var(--green-900); border-color: var(--green-900); }
+.cm-btn.secondary { background: var(--surface-tint); }
+.cm-btn.secondary:hover { background: var(--border); }
+.cm-btn .icon { width: 1.05rem; height: 1.05rem; }
+
+/* Form fields with error state. */
+.cm-field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.cm-field label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--slate-700);
+}
+.cm-field input,
+.cm-field select,
+.cm-field textarea {
+  padding: 0.62rem 0.8rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  font-family: inherit;
+  font-size: 0.92rem;
+}
+.cm-field input:focus-visible,
+.cm-field select:focus-visible,
+.cm-field textarea:focus-visible {
+  outline: none;
+  border-color: var(--green-500);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+}
+.cm-field input.cm-input-error,
+.cm-field select.cm-input-error,
+.cm-field textarea.cm-input-error {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.cm-field-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* Banners: error, warning and info. */
+.cm-banner {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface-tint);
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.cm-banner .cm-banner-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: var(--green-900);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.cm-banner > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cm-banner .cm-btn {
+  flex: none;
+}
+.cm-banner.cm-banner-error {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+}
+.cm-banner.cm-banner-error .cm-banner-icon { background: var(--danger); }
+.cm-banner.cm-banner-warning {
+  background: var(--amber-50);
+  border-color: var(--amber-200);
+}
+.cm-banner.cm-banner-warning .cm-banner-icon { background: var(--amber-700); }
+.cm-banner.cm-banner-info {
+  background: var(--info-bg);
+  border-color: var(--info-border);
+}
+.cm-banner.cm-banner-info .cm-banner-icon { background: var(--green-800); }
+
+/* Skeleton blocks. No animation. */
+.cm-skeleton {
+  display: block;
+  height: 1rem;
+  border-radius: 0.4rem;
+  background: var(--surface-sunk);
+  border: 1px solid var(--border);
+}
+.cm-loading {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.cm-loading-label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+/* Empty state. */
+.cm-empty {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+  text-align: center;
+  padding: 2rem 1rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 0.85rem;
+  color: var(--text-muted);
+}
+.cm-empty .cm-empty-title {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* Table that becomes stacked cards below 640 px. */
+.cm-table-wrap {
+  position: relative;
+  overflow-x: auto;
+  max-width: 100%;
+}
+.cm-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.92rem;
+}
+.cm-table th,
+.cm-table td {
+  text-align: left;
+  padding: 0.8rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.cm-table thead th {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--slate-700);
+  background: var(--surface-tint);
+  border-bottom: 0;
+  white-space: nowrap;
+}
+.cm-table tbody tr:last-child td { border-bottom: 0; }
+
+/* Drawer and dialog with a scrim. */
+.cm-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(11, 28, 48, 0.45);
+}
+.cm-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 61;
+  width: min(34rem, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: 0 24px 60px rgba(11, 28, 48, 0.28);
+  overflow-y: auto;
+}
+.cm-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.cm-drawer-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--text);
+}
+.cm-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(11, 28, 48, 0.45);
+}
+.cm-dialog-box {
+  width: min(32rem, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 60px rgba(11, 28, 48, 0.28);
+  padding: 1.25rem;
+  display: grid;
+  gap: 1rem;
+}
+
+/* Mobile: one column, table becomes stacked cards. */
+@media (max-width: 640px) {
+  .cm-table thead { display: none; }
+  .cm-table, .cm-table tbody, .cm-table tr, .cm-table td {
+    display: block;
+    width: 100%;
+  }
+  .cm-table tr {
+    padding: 0.9rem 1.1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .cm-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0;
+    border: 0;
+  }
+  .cm-table td::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+}

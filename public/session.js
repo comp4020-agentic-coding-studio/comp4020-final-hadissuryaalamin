@@ -16,6 +16,7 @@
     cleaner: "/home.html",
     storekeeper: "/stocktake-count.html",
     purchasing: "/stocktake-orders.html",
+    frontdesk: "/cm-bookings.html",
   };
 
   const LABELS = {
@@ -23,6 +24,7 @@
     cleaner: "Cleaner",
     storekeeper: "Storekeeper",
     purchasing: "Purchasing",
+    frontdesk: "Frontdesk",
   };
 
   const ROLES = Object.keys(LABELS);
@@ -65,14 +67,19 @@
   }
 
   /**
-   * Applies a verified identity to the shell. On a Stocktake page the Admin
-   * sees the Stocktake navigation group; every other role keeps its own.
+   * Applies a verified identity to the shell. On a Stocktake or Channel
+   * Manager page the Admin sees that area's navigation group; every other
+   * role keeps its own group.
    */
   function apply(identity, navRole) {
     if (!identity) return;
     const shell = window.StayCrew;
     if (!shell) return;
-    const group = navRole || (identity.role === "admin" && document.body.dataset.role === "stocktake" ? "stocktake" : identity.role);
+    let group;
+    if (identity.role === "frontdesk") group = "frontdesk";
+    else if (navRole) group = navRole;
+    else if (identity.role === "admin" && (document.body.dataset.role === "stocktake" || document.body.dataset.role === "channel-manager")) group = document.body.dataset.role;
+    else group = identity.role;
     if (typeof shell.setRole === "function") shell.setRole(group);
     if (typeof shell.setUser === "function") shell.setUser(identity.username, identity.role, identity.rank);
     if (typeof shell.reveal === "function") shell.reveal();

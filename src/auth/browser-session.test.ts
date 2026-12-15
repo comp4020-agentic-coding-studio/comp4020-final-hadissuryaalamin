@@ -3,6 +3,7 @@ import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const SESSION_SOURCE = readFileSync(new URL("../../public/session.js", import.meta.url), "utf8");
+const SHELL_SOURCE = readFileSync(new URL("../../public/shell.js", import.meta.url), "utf8");
 
 interface Harness {
   dom: JSDOM;
@@ -25,6 +26,18 @@ function harness(bodyRole = "admin"): Harness {
   return h as Harness;
 }
 
+function shellSessionHarness(bodyHtml: string) {
+  const dom = new JSDOM(`<!doctype html><html><body ${bodyHtml}></body></html>`, {
+    url: "http://localhost/cm-bookings.html",
+    runScripts: "outside-only",
+  });
+  dom.window.eval(SHELL_SOURCE);
+  dom.window.eval(SESSION_SOURCE);
+  const h = { dom, session: (dom.window as any).StayCrewSession } as unknown as Harness;
+  open = h;
+  return h;
+}
+
 function jsonResponse(status: number, body: unknown) {
   return { status, ok: status >= 200 && status < 300, json: async () => body } as unknown as Response;
 }
@@ -41,6 +54,7 @@ describe("role destinations and labels", () => {
     expect(session.destinationFor("cleaner")).toBe("/home.html");
     expect(session.destinationFor("storekeeper")).toBe("/stocktake-count.html");
     expect(session.destinationFor("purchasing")).toBe("/stocktake-orders.html");
+    expect(session.destinationFor("frontdesk")).toBe("/cm-bookings.html");
     expect(session.destinationFor("intern")).toBe("/home.html");
   });
 
@@ -50,7 +64,16 @@ describe("role destinations and labels", () => {
     expect(session.roleLabel("cleaner")).toBe("Cleaner");
     expect(session.roleLabel("storekeeper")).toBe("Storekeeper");
     expect(session.roleLabel("purchasing")).toBe("Purchasing");
+    expect(session.roleLabel("frontdesk")).toBe("Frontdesk");
     expect(session.roleLabel("intern")).toBe("");
+  });
+
+  it("recognises every known role", () => {
+    const { session } = harness();
+    for (const role of ["admin", "cleaner", "storekeeper", "purchasing", "frontdesk"]) {
+      expect(session.isRole(role)).toBe(true);
+    }
+    expect(session.isRole("intern")).toBe(false);
   });
 });
 
@@ -100,6 +123,19 @@ describe("requireRole", () => {
     expect(stayCrew.reveal).not.toHaveBeenCalled();
   });
 
+  it("redirects a denied Frontdesk to the Channel Manager bookings page", async () => {
+    const { session, stayCrew } = harness("admin");
+    const redirect = vi.fn();
+    await expect(session.requireRole("admin", {
+      fetch: async () => jsonResponse(200, { user_id: 3, username: "skip", role: "frontdesk" }),
+      redirect,
+    })).rejects.toThrow("not permitted");
+
+    expect(redirect).toHaveBeenCalledWith("/cm-bookings.html");
+    expect(stayCrew.setRole).not.toHaveBeenCalled();
+    expect(stayCrew.reveal).not.toHaveBeenCalled();
+  });
+
   it("accepts any one of several allowed roles", async () => {
     const { session, stayCrew } = harness("auto");
     const identity = await session.requireRole(["admin", "cleaner"], {
@@ -129,5 +165,46 @@ describe("requireRole", () => {
       redirect: vi.fn(),
     });
     expect(stayCrew.setRole).toHaveBeenCalledWith("stocktake");
+  });
+
+  it("uses the channel-manager admin navigation group on channel-manager pages", async () => {
+    const { session, stayCrew } = harness("channel-manager");
+    await session.requireRole("admin", {
+      fetch: async () => jsonResponse(200, { user_id: 1, username: "admin", role: "admin" }),
+      redirect: vi.fn(),
+    });
+    expect(stayCrew.setRole).toHaveBeenCalledWith("channel-manager");
+  });
+
+  it("gives a Frontdesk user the frontdesk navigation group", async () => {
+    const { session, stayCrew } = harness("auto");
+    await session.requireRole("frontdesk", {
+      fetch: async () => jsonResponse(200, { user_id: 9, username: "fd", role: "frontdesk" }),
+      redirect: vi.fn(),
+    });
+    expect(stayCrew.setRole).toHaveBeenCalledWith("frontdesk");
+  });
+});
+
+describe("shell crumb defaults", () => {
+  it("keeps the crumb empty for an admin page with no matching nav item", async () => {
+    const { dom, session } = shellSessionHarness('data-role="auto" data-page="mystery"');
+    await session.requireRole("admin", {
+      fetch: async () => jsonResponse(200, { user_id: 1, username: "a", role: "admin" }),
+      redirect: vi.fn(),
+    });
+    const crumb = dom.window.document.getElementById("shell-crumb");
+    expect(crumb?.textContent).toBe("");
+  });
+
+  it("uses the Channel Manager area crumb for channel-manager pages without a nav match", async () => {
+    const { dom, session } = shellSessionHarness('data-role="auto" data-page="cm-accounts"');
+    await session.requireRole("admin", {
+      fetch: async () => jsonResponse(200, { user_id: 1, username: "a", role: "admin" }),
+      navRole: "channel-manager",
+      redirect: vi.fn(),
+    });
+    const crumb = dom.window.document.getElementById("shell-crumb");
+    expect(crumb?.textContent).toBe("Channel Manager");
   });
 });
