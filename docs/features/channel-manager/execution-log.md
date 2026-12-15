@@ -10,7 +10,7 @@ Records who ran each step and task, and every approved or unapproved deviation f
 | D-002 | 3 Mockup (revisions) | Sonnet or a comparable model through FigCraft | Claude Sonnet 5.5 in Claude Code, driving the live FigCraft app | Meets the requirement | Not needed |
 | D-003 | 5 Execution | OpenRouter preset `@preset/coding-execute` | Claude Sonnet 5.5 in Claude Code (T01 to T04) | The preset was never tried. It was assumed to be unavailable without a check | No. Raised by the user on 16 December 2026. The route was proven the same day (preflight 5 PASS, Codex through the preset), so T05 onward uses it |
 | D-004 | 5 Execution (harness) | The active harness, Claude Code, as the primary harness | Codex was chosen to reach the preset without asking | The harness change was an unchecked assumption | No. The user objected on 16 December 2026 and Codex was dropped before it changed any file. The wrapper now runs Claude Code headless against OpenRouter |
-| D-005 | 5 Execution (model) | A model pinned for the preset in `config/workflow-executors.json` | The T05 run started while the preset was unpinned. It resolved to `recursive/flint-v1.1:free`, and `OPENROUTER_MODEL` in the env file names a different model | The check only proved the preset answered, not which model | No. Raised by the user on 16 December 2026. T05 output is not committed until the user pins a model |
+| D-005 | 5 Execution (model) | A model pinned for the preset in `config/workflow-executors.json` | The T05 run started while the preset was unpinned. It resolved to `recursive/flint-v1.1:free`, and `OPENROUTER_MODEL` in the env file names a different model | The check only proved the preset answered, not which model | Yes, 16 December 2026: the user chose `@preset/coding-execute` for execution and `@preset/ui-design-review` for visual checks, both owned by the user in OpenRouter. Any model behind them is allowed and the answering model is recorded |
 
 ## Tasks
 
@@ -26,3 +26,12 @@ Records who ran each step and task, and every approved or unapproved deviation f
 ## Decisions recorded outside the plan
 
 - 16 December 2026: Booking detail is a drawer on desktop and a full screen on a phone. Connected counts only properties linked to Channex. See [mockups/README.md](mockups/README.md).
+
+## Step checks
+
+Verified by `scripts/workflow-preflight.ts` before the step started.
+
+| Date | Step | Required | Model that answered | Result |
+| --- | --- | --- | --- | --- |
+| 2026-12-15 19:44 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
+| 2026-12-15 19:44 | 6 Visual review | @preset/ui-design-review (*) | nvidia/nemotron-3.5-super-vl:free | PASS |

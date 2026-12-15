@@ -1,12 +1,12 @@
 {
-  "comment": "Models allowed to run each workflow step (CLAUDE.md). A step with no allowed model fails its check until someone pins one. Patterns may end in *.",
+  "comment": "Models allowed to run each workflow step (CLAUDE.md). A step with no allowed model fails its check until someone pins one. Patterns may end in *. The two OpenRouter presets are owned by the user in OpenRouter, so any model they resolve to is allowed (*), and the model that actually answered is recorded in the execution log.",
   "steps": {
     "1": { "name": "Brainstorming and PRD", "kind": "session", "allowedModels": ["claude-opus-*"] },
     "2": { "name": "System design", "kind": "session", "allowedModels": ["claude-opus-*"] },
     "3": { "name": "Mockup", "kind": "session", "allowedModels": ["claude-sonnet-*"], "needs": ["FigCraft at 127.0.0.1:7979"] },
     "4": { "name": "Implementation plan", "kind": "session", "allowedModels": ["claude-opus-*"] },
-    "5": { "name": "Execution", "kind": "preset", "preset": "@preset/coding-execute", "allowedModels": [] },
-    "6": { "name": "Visual review", "kind": "preset", "preset": "@preset/ui-design-review", "allowedModels": [] },
+    "5": { "name": "Execution", "kind": "preset", "preset": "@preset/coding-execute", "allowedModels": ["*"] },
+    "6": { "name": "Visual review", "kind": "preset", "preset": "@preset/ui-design-review", "allowedModels": ["*"] },
     "7": { "name": "Final review and merge", "kind": "session", "allowedModels": ["claude-opus-*"] }
   }
 }
