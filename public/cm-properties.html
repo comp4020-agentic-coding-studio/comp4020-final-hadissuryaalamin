@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Properties &amp; OTAs · StayCrew</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/staycrew-icon-32.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/channel-manager/common.css" />
+    <link rel="stylesheet" href="/channel-manager/properties.css" />
+  </head>
+  <body data-page="properties" data-role="channel-manager">
+    <main id="cm-properties" class="cm-page"></main>
+
+    <script src="/shell.js"></script>
+    <script src="/session.js"></script>
+    <script src="/channel-manager/api.js"></script>
+    <script src="/channel-manager/components.js"></script>
+    <script src="/channel-manager/properties.js"></script>
+    <script>
+      (async function () {
+        try {
+          await StayCrewSession.requireRole(["admin"]);
+          const controller = ChannelManagerProperties.mount({});
+          await controller.load();
+        } catch (error) {
+          // requireRole redirects a signed-out or wrong-role visitor.
+        }
+      })();
+    </script>
+  </body>
+</html>

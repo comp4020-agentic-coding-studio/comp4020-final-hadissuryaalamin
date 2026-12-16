@@ -1,0 +1,359 @@
+/* CM4 Properties and OTAs (task T09d). Property-specific rules only; shared
+   tokens and .cm- classes come from style.css and channel-manager/common.css.
+   Light mode only, no animation. */
+
+.cm-properties {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.cm-properties-head .cm-subtitle {
+  max-width: 70ch;
+}
+
+/* Property cards: details on the left, actions on the right. */
+.cm-property-list {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.cm-property-card {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: 1.25rem 1.35rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+.cm-property-sync_error {
+  border-color: var(--danger-border);
+}
+.cm-property-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.cm-property-body {
+  display: grid;
+  gap: 0.45rem;
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+.cm-property-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.cm-property-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.cm-property-name .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--green-800);
+  flex: none;
+}
+.cm-property-meta,
+.cm-property-ids {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.cm-property-ids {
+  color: var(--text-body);
+}
+.cm-property-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  flex: 0 1 auto;
+  max-width: 34rem;
+}
+.cm-https-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+/* Banners inside a card. */
+.cm-banner-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+.cm-banner-body strong {
+  font-size: 0.95rem;
+}
+.cm-banner-body p {
+  margin: 0;
+  color: var(--text-body);
+}
+.cm-banner-error .cm-banner-body strong {
+  color: var(--danger);
+}
+.cm-banner-info .cm-banner-body strong {
+  color: var(--info-text);
+}
+.cm-sync-note {
+  margin: 0;
+}
+.cm-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.75rem;
+  background: var(--green-50);
+  border: 1px solid var(--green-100);
+  color: var(--green-900);
+  font-weight: 700;
+}
+.cm-saved .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+/* Channex Hosted Channels panel under the card. */
+.cm-ota-panel {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  background: var(--surface-tint);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.cm-ota-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.cm-ota-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.cm-ota-title .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--green-800);
+  flex: none;
+}
+.cm-ota-sub {
+  margin: 0.25rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  max-width: 60ch;
+}
+.cm-token-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--info-text);
+  background: var(--info-bg);
+  border-color: var(--info-border);
+  font-weight: 700;
+}
+.cm-token-badge .icon {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.cm-ota-frame-wrap {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.cm-ota-frame {
+  display: block;
+  width: 100%;
+  height: 32rem;
+  border: 0;
+  background: var(--surface);
+}
+.cm-ota-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Connect and settings dialog. */
+.cm-connect-dialog {
+  width: min(40rem, 100%);
+}
+.cm-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.cm-dialog-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--text);
+}
+.cm-dialog-sub {
+  margin: 0.25rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+.cm-dialog-close {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--slate-700);
+  cursor: pointer;
+}
+.cm-dialog-close:hover {
+  background: var(--surface-sunk);
+}
+.cm-dialog-close .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.cm-connect-form {
+  display: grid;
+  gap: 1rem;
+}
+.cm-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface-tint);
+}
+.cm-mode-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.55rem;
+  color: var(--slate-700);
+  font-weight: 700;
+  font-size: 0.92rem;
+  text-align: center;
+  cursor: pointer;
+}
+.cm-mode-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.cm-mode-option.cm-mode-active {
+  background: var(--surface);
+  color: var(--green-900);
+  box-shadow: var(--shadow-1);
+}
+.cm-mode-option:focus-within {
+  outline: 2px solid var(--green-500);
+  outline-offset: 2px;
+}
+.cm-connect-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  min-width: 0;
+}
+.cm-connect-fields .cm-field {
+  min-width: 0;
+}
+.cm-connect-fields .cm-field-wide {
+  grid-column: 1 / -1;
+}
+.cm-dialog-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.cm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Disabled buttons: the running action shows a status word instead. */
+.cm-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.cm-btn.primary:disabled {
+  background: var(--slate-400);
+  border-color: var(--slate-400);
+  color: #fff;
+}
+
+/* Phone: stacked cards, full-width actions, bottom-sheet dialog. */
+@media (max-width: 640px) {
+  .cm-property-top {
+    flex-direction: column;
+  }
+  .cm-property-actions {
+    width: 100%;
+    max-width: none;
+    justify-content: stretch;
+  }
+  .cm-property-actions .cm-btn {
+    flex: 1 1 100%;
+  }
+  .cm-https-note {
+    text-align: left;
+  }
+  .cm-ota-frame {
+    height: 24rem;
+  }
+  .cm-dialog {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .cm-dialog-box {
+    width: 100%;
+    max-height: 92vh;
+    border-radius: 1rem 1rem 0 0;
+    padding: 1rem;
+  }
+  .cm-connect-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cm-dialog-actions .cm-btn {
+    flex: 1 1 0;
+  }
+}

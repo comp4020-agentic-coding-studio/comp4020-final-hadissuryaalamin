@@ -1,0 +1,169 @@
+/* CM5 Frontdesk accounts (task T09d). Account-specific rules only; shared
+   tokens and .cm- classes come from style.css and channel-manager/common.css.
+   Light mode only, no animation. */
+
+.cm-accounts {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.cm-accounts-head .cm-subtitle {
+  max-width: 70ch;
+}
+
+.cm-accounts-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+  min-width: 0;
+}
+
+/* Account list card. */
+.cm-accounts-list {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+.cm-accounts-list .cm-loading,
+.cm-accounts-list .cm-empty,
+.cm-accounts-list .cm-banner {
+  margin: 1rem;
+}
+.cm-account-user {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.cm-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--green-800);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.cm-account-user strong {
+  color: var(--text);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.cm-role {
+  color: var(--green-900);
+  background: var(--green-50);
+  border-color: var(--green-100);
+  font-weight: 700;
+}
+
+/* Create form card. */
+.cm-account-create {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1.25rem 1.35rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+.cm-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.cm-account-form {
+  display: grid;
+  gap: 0.9rem;
+}
+.cm-account-form .cm-btn {
+  width: 100%;
+}
+
+/* Success message. */
+.cm-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.75rem;
+  background: var(--green-50);
+  border: 1px solid var(--green-100);
+  color: var(--green-900);
+  font-weight: 700;
+}
+.cm-saved .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+/* Disabled buttons: the running action shows a status word instead. */
+.cm-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.cm-btn.primary:disabled {
+  background: var(--slate-400);
+  border-color: var(--slate-400);
+  color: #fff;
+}
+
+@media (max-width: 900px) {
+  .cm-accounts-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Phone: the table becomes stacked cards. */
+@media (max-width: 640px) {
+  .cm-accounts-table thead {
+    display: none;
+  }
+  .cm-accounts-table,
+  .cm-accounts-table tbody,
+  .cm-accounts-table tr,
+  .cm-accounts-table td {
+    display: block;
+    width: 100%;
+  }
+  .cm-accounts-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem 0.75rem;
+    padding: 0.9rem 1.1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .cm-accounts-table tr:last-child {
+    border-bottom: 0;
+  }
+  .cm-accounts-table td {
+    padding: 0;
+    border: 0;
+  }
+  .cm-accounts-table td::before {
+    content: none;
+  }
+  .cm-account-user {
+    grid-column: 1;
+  }
+  .cm-account-role {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .cm-account-status {
+    grid-column: 1 / -1;
+  }
+}
