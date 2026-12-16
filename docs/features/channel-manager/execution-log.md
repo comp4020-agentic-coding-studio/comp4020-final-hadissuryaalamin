@@ -28,7 +28,8 @@ Records who ran each step and task, and every approved or unapproved deviation f
 | T09b | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | ff26766 | Two runs: lost focus while typing, wrong table semantics and a dead switch found in review |
 | T09c | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | 5822338 | Two runs: a block edit that would shorten blocks and wiped form values found in review |
 | T09d | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | Two runs: lost password, unchecked iframe address and lost focus found in review |
-| T10 to T11 | Not started | | |
+| T10a | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | Two runs. First hit the turn limit with 12 failing tests; fix run corrected tests. Real bug proven by 9 bookings tests: new booking left property_id unset in conflict evaluation (bookings.ts) |
+| T10b to T11 | Not started | | |
 
 ## Decisions recorded outside the plan
 
@@ -50,3 +51,4 @@ Verified by `scripts/workflow-preflight.ts` before the step started.
 | 2026-12-16 00:38 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
 | 2026-12-16 01:04 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
 | 2026-12-16 02:04 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
+| 2026-12-16 03:11 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |

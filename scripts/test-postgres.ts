@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { startPostgresTestServer } from "./postgres-test-server.ts";
 import { PostgresDatabase } from "../src/db/postgres.ts";
 import { STOCKTAKE_TABLES } from "../integration/postgres/stocktake-fixture.ts";
+import { CM_TABLES } from "../integration/postgres/channel-manager-fixture.ts";
 import { IMPORT_TABLES } from "./import-sqlite-postgres.ts";
 
 async function runVitest(args: string[], env: NodeJS.ProcessEnv): Promise<number> {
@@ -54,6 +55,9 @@ async function main() {
       // The database suites leave Stocktake fixtures behind. Reset the feature
       // tables and its sequences so the HTTP contracts start from a known state.
       await owner.query(`TRUNCATE ${STOCKTAKE_TABLES.map((table) => `staycrew.${table}`).join(", ")} RESTART IDENTITY CASCADE`);
+      // The Channel Manager database suites leave cm_* fixtures behind. Reset
+      // those tables too so the HTTP contracts start from a known state.
+      await owner.query(`TRUNCATE ${CM_TABLES.map((table) => `staycrew.${table}`).join(", ")} RESTART IDENTITY CASCADE`);
       await owner.query("ALTER SEQUENCE staycrew.stocktake_po_number_seq RESTART WITH 1");
       await owner.query("ALTER SEQUENCE staycrew.stocktake_count_line_revision_seq RESTART WITH 1");
       await owner.query(`CREATE ROLE staycrew_http_runtime LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; GRANT staycrew_backend TO staycrew_http_runtime`);

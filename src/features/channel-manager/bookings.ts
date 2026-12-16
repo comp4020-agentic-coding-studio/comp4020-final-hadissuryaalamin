@@ -367,6 +367,7 @@ async function processRevision(
       return { kind: "out_of_order", needsAck: true, conflict: false, propertyId: property.property_id, window: null };
     }
     // Conflict re-evaluation over the property's bookings with this revision merged.
+    if (!existing) merged.property_id = property.property_id;
     const all = await getBookingsByProperty(clientTx, property.property_id);
     const blocks = await getBlocks(clientTx, property.property_id);
     const byId = new Map<string, BookingRecord>();

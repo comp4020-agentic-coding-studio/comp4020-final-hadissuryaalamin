@@ -345,7 +345,8 @@ describe("database access boundaries and constraints", () => {
   it("enables RLS on every table and gives non-backend readers no rows", async () => {
     const tables = (await owner.query("SELECT relname, relrowsecurity FROM pg_class WHERE relnamespace = 'staycrew'::regnamespace AND relkind = 'r' ORDER BY relname")).rows;
     expect(tables.map((row) => row.relname)).toEqual([
-      "assistant_usage", "cleaners", "doc_chunks", "pending_proposals", "picks",
+      "assistant_usage", "cleaners", "cm_ari_days", "cm_blocks", "cm_bookings", "cm_events", "cm_properties",
+      "doc_chunks", "pending_proposals", "picks",
       "properties", "reviews", "slack_jobs",
       "stocktake_categories", "stocktake_count_lines", "stocktake_counts", "stocktake_events",
       "stocktake_images", "stocktake_items", "stocktake_request_lines", "stocktake_requests",
