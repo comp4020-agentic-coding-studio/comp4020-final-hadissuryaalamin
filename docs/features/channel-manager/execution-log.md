@@ -25,7 +25,9 @@ Records who ran each step and task, and every approved or unapproved deviation f
 | T07 | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | Two runs: invalid upsert SQL and a flaky T05 test found in review |
 | T08 | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | One run, no defects found in review |
 | T09a | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | T09 is split into a to d (shell and shared helpers, Bookings, Calendar, Properties and Accounts). Two runs: a shell regression found in review |
-| T09b to T11 | Not started | | |
+| T09b | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | ff26766 | Two runs: lost focus while typing, wrong table semantics and a dead switch found in review |
+| T09c | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | 5822338 | Two runs: a block edit that would shorten blocks and wiped form values found in review |
+| T09d to T11 | Not started | | |
 
 ## Decisions recorded outside the plan
 
@@ -45,3 +47,4 @@ Verified by `scripts/workflow-preflight.ts` before the step started.
 | 2026-12-15 23:13 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
 | 2026-12-15 23:45 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
 | 2026-12-16 00:38 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
+| 2026-12-16 01:04 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
