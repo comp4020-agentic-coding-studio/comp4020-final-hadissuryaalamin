@@ -89,6 +89,19 @@ async function stocktakeRoleCookie(role: "storekeeper" | "purchasing"): Promise<
   return { userId, cookie: `session=${encodeURIComponent(createSessionToken({ user_id: userId, role }, process.env))}` };
 }
 
+/** Creates a frontdesk account through the Channel Manager admin API and logs in. */
+async function channelManagerFrontdeskCookie(adminCookie: string): Promise<{ cookie: string }> {
+  const username = uniqueName("assistant-fd");
+  const password = "password123";
+  const res = await fetch(new URL("/api/channel-manager/accounts", baseUrl), {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: adminCookie },
+    body: JSON.stringify({ username, password }),
+  });
+  if (res.status !== 201) throw new Error(`creating a frontdesk account failed with ${res.status}`);
+  return { cookie: await login(username, password) };
+}
+
 beforeAll(async () => {
   if (!ADMIN_USERNAME || !ADMIN_PASSWORD) {
     throw new Error(
@@ -148,9 +161,11 @@ describe("Assistant stays an Admin/Cleaner surface", () => {
     await owner?.close();
   });
 
-  for (const role of ["storekeeper", "purchasing"] as const) {
+  for (const role of ["storekeeper", "purchasing", "frontdesk"] as const) {
     it.skipIf(!databaseUrl)(`403s a ${role} on chat and source inspection`, async () => {
-      const { cookie } = await stocktakeRoleCookie(role);
+      const { cookie } = role === "frontdesk"
+        ? await channelManagerFrontdeskCookie(adminCookie)
+        : await stocktakeRoleCookie(role);
 
       for (const body of [{ message: "what is on the leaderboard?" }, {}, { message: 42 }]) {
         const chat = await postAssistant(body, cookie);
@@ -168,7 +183,9 @@ describe("Assistant stays an Admin/Cleaner surface", () => {
     });
 
     it.skipIf(!databaseUrl)(`403s a ${role} before parsing malformed raw JSON on both routes`, async () => {
-      const { cookie } = await stocktakeRoleCookie(role);
+      const { cookie } = role === "frontdesk"
+        ? await channelManagerFrontdeskCookie(adminCookie)
+        : await stocktakeRoleCookie(role);
 
       const chat = await postRaw("/api/assistant", '{"message":', cookie);
       expect(chat.status, await chat.text()).toBe(403);

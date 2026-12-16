@@ -143,6 +143,30 @@ describe("GET /api/session", () => {
     await expectStatus(await request("/api/session", { cookie: cleaner.cookie }), 401);
   });
 
+  it("reports the frontdesk role for a frontdesk user", async () => {
+    const username = uniqueName("session-fd");
+    const password = "password123";
+    const res = await request("/api/channel-manager/accounts", {
+      method: "POST",
+      cookie: adminCookie,
+      body: { username, password },
+    });
+    await expectStatus(res, 201);
+    const cookie = await login(username, password);
+    const body = (await expectStatus(await request("/api/session", { cookie }), 200)) as {
+      user_id: number;
+      username: string;
+      role: string;
+    };
+    expect(body.username).toBe(username);
+    expect(body.role).toBe("frontdesk");
+    expect(Number.isSafeInteger(body.user_id)).toBe(true);
+    // FR-03: signing in as frontdesk opens the Channel Manager workspace
+    // directly (the frontdesk destination is /cm-bookings.html).
+    const pageRes = await fetch(new URL("/cm-bookings.html", baseUrl));
+    expect(pageRes.status).toBe(200);
+  });
+
   it("uses the current database role even when the cookie claims another", async () => {
     const cleaner = await createAndLoginCleaner(adminCookie);
     const forged = cookieFor(cleaner.userId, "admin");

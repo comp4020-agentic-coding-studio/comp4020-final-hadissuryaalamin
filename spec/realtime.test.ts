@@ -26,6 +26,15 @@ async function stocktakeRoleCookie(role: "storekeeper" | "purchasing"): Promise<
   return `session=${encodeURIComponent(createSessionToken({ user_id: row.rows[0].id, role }, process.env))}`;
 }
 
+/** Creates a Frontdesk user and returns a valid signed cookie for it. */
+async function frontdeskRoleCookie(): Promise<string> {
+  const row = await owner!.query<{ id: number }>(
+    `INSERT INTO staycrew.users (username, password_hash, role) VALUES ($1, $2, 'frontdesk') RETURNING id`,
+    [`ws-fd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, "unused"],
+  );
+  return `session=${encodeURIComponent(createSessionToken({ user_id: row.rows[0].id, role: "frontdesk" }, process.env))}`;
+}
+
 async function login(username: string, password: string): Promise<string> {
   const res = await fetch(new URL("/login", baseUrl), {
     method: "POST",
@@ -175,6 +184,31 @@ async function waitForSettled(handle: SocketHandle, graceMs = 300): Promise<void
   await new Promise((resolve) => setTimeout(resolve, graceMs));
 }
 
+/** Opens `/ws` and resolves only if the server rejects the upgrade. */
+function expectUpgradeRejected(cookie: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const wsUrl = new URL("/ws", baseUrl);
+    wsUrl.protocol = wsUrl.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(wsUrl, { headers: { cookie } });
+    const settle = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      ws.terminate();
+      reject(new Error("the server accepted an upgrade it should have refused"));
+    }, 3000);
+    ws.once("error", settle);
+    ws.once("close", settle);
+    ws.once("unexpected-response", settle);
+    ws.once("open", () => {
+      clearTimeout(timer);
+      ws.terminate();
+      reject(new Error("the server accepted an upgrade it should have refused"));
+    });
+  });
+}
+
 let adminCookie: string;
 
 beforeAll(async () => {
@@ -201,6 +235,13 @@ describe("the property app stays an Admin/Cleaner surface", () => {
       }
     });
   }
+});
+
+describe("Frontdesk boundary", () => {
+  it.skipIf(!databaseUrl)("refuses a frontdesk /ws upgrade", async () => {
+    const cookie = await frontdeskRoleCookie();
+    await expectUpgradeRejected(cookie);
+  });
 });
 
 describe("realtime broadcasts over /ws", () => {

@@ -29,7 +29,8 @@ Records who ran each step and task, and every approved or unapproved deviation f
 | T09c | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | 5822338 | Two runs: a block edit that would shorten blocks and wiped form values found in review |
 | T09d | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | Two runs: lost password, unchecked iframe address and lost focus found in review |
 | T10a | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | Two runs. First hit the turn limit with 12 failing tests; fix run corrected tests. Real bug proven by 9 bookings tests: new booking left property_id unset in conflict evaluation (bookings.ts) |
-| T10b to T11 | Not started | | |
+| T10b | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | Running-server contract suite `spec/channel-manager.test.ts` plus frontdesk boundary checks in the stocktake, assistant, realtime and session specs. No production code changed |
+| T11 | Not started | | |
 
 ## Decisions recorded outside the plan
 
@@ -52,3 +53,5 @@ Verified by `scripts/workflow-preflight.ts` before the step started.
 | 2026-12-16 01:04 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
 | 2026-12-16 02:04 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
 | 2026-12-16 03:11 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
+| 2026-12-16 04:08 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
+| 2026-12-16 04:37 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |

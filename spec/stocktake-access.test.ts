@@ -23,7 +23,7 @@ const ROUTE_TABLES = [
   ...STOCKTAKE_IMAGE_ROUTES,
 ];
 
-const STOCKTAKE_ROLES = ["admin", "storekeeper", "purchasing"] as const;
+const STOCKTAKE_ROLES = ["admin", "storekeeper", "purchasing", "frontdesk"] as const;
 const UNKNOWN_ID = 999_999_999;
 
 function uniqueName(prefix: string): string {
@@ -95,6 +95,7 @@ let adminCookie: string;
 let storekeeperCookie: string;
 let purchasingCookie: string;
 let cleanerCookie: string;
+let frontdeskCookie: string;
 
 beforeAll(async () => {
   if (!ADMIN_USERNAME || !ADMIN_PASSWORD) {
@@ -124,12 +125,22 @@ beforeAll(async () => {
     body: cleaner,
   }), 201);
   cleanerCookie = await login(cleaner.username, cleaner.password);
+
+  // The Channel Manager owns frontdesk accounts; create one the same way.
+  const frontdesk = { username: uniqueName("access-fd"), password: "password123" };
+  await expectStatus(await request("/api/channel-manager/accounts", {
+    method: "POST",
+    cookie: adminCookie,
+    body: frontdesk,
+  }), 201);
+  frontdeskCookie = await login(frontdesk.username, frontdesk.password);
 });
 
 function cookieFor(role: (typeof STOCKTAKE_ROLES)[number] | "cleaner"): string {
   if (role === "admin") return adminCookie;
   if (role === "storekeeper") return storekeeperCookie;
   if (role === "purchasing") return purchasingCookie;
+  if (role === "frontdesk") return frontdeskCookie;
   return cleanerCookie;
 }
 
@@ -140,6 +151,7 @@ describe("Stocktake route access matrix", () => {
       const label = `${route.method} ${route.path}`;
       await expectStatus(await request(url, { method: route.method }), 401);
       await expectStatus(await request(url, { method: route.method, cookie: cleanerCookie }), 403);
+      await expectStatus(await request(url, { method: route.method, cookie: frontdeskCookie }), 403);
     }
   });
 
@@ -147,7 +159,7 @@ describe("Stocktake route access matrix", () => {
     for (const route of ROUTE_TABLES) {
       const url = concrete(route.path);
       for (const role of STOCKTAKE_ROLES) {
-        if (route.roles.includes(role)) continue;
+        if ((route.roles as readonly string[]).includes(role)) continue;
         const res = await request(url, { method: route.method, cookie: cookieFor(role) });
         expect(res.status, `${route.method} ${route.path} as ${role}`).toBe(403);
       }
@@ -209,5 +221,6 @@ describe("Existing feature boundaries", () => {
   it("refuses property WebSocket upgrades for the new roles", async () => {
     await expectUpgradeRejected(storekeeperCookie);
     await expectUpgradeRejected(purchasingCookie);
+    await expectUpgradeRejected(frontdeskCookie);
   });
 });

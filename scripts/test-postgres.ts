@@ -69,6 +69,7 @@ async function main() {
       ...process.env, DATABASE_URL: runtimeUrl.toString(), NODE_ENV: "test", SESSION_SECRET: "postgres-http-fixture-only",
       SEED_ADMIN_USERNAME: "ci-admin", SEED_ADMIN_PASSWORD: "ci-admin-password-1", ASSISTANT_TEST_STUB: "1",
       SLACK_TEST_STUB: "1", SLACK_SIGNING_SECRET: "ci-slack-signing-secret", SLACK_CHANNEL_ID: "CCITEST01",
+      CHANNEX_WEBHOOK_SECRET: "ci-channex-webhook-secret", CRON_SECRET: "ci-cron-secret",
     };
     const app = await startHttpApp(env, join(server.directory, "http-server.log"));
     try {
