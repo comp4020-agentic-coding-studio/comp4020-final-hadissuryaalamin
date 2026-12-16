@@ -105,16 +105,19 @@
   height: 1.05rem;
 }
 
-/* Window tabs. */
+/* Window tabs: gray track with a white active pill (mockup CM1). */
 .cm-window-tabs {
   align-self: flex-start;
+  background: var(--surface-sunk);
+  border-color: transparent;
 }
 .cm-window-tabs button[aria-selected="true"] {
-  background: var(--green-800);
-  color: #fff;
+  background: var(--surface);
+  color: var(--green-800);
+  box-shadow: var(--shadow-1);
 }
 .cm-window-tabs button[aria-selected="true"]:hover {
-  background: var(--green-900);
+  background: var(--surface);
 }
 .cm-window-tabs button[aria-selected="false"] {
   background: transparent;
@@ -128,6 +131,12 @@
 }
 .cm-bookings-filters .cm-field {
   flex: 1 1 10rem;
+}
+/* Keep the native chevron inside the field: a long option must not push the
+   select past its column. */
+.cm-bookings-filters .cm-field select {
+  width: 100%;
+  min-width: 0;
 }
 .cm-field-label {
   font-size: 0.78rem;
@@ -246,6 +255,10 @@
 /* Search field. */
 .cm-search-field {
   flex: 1 1 14rem;
+  min-width: 0;
+}
+.cm-bookings-filters .cm-search-field {
+  flex: 1 1 20rem;
 }
 .cm-search-wrap {
   position: relative;

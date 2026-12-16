@@ -145,6 +145,11 @@
   white-space: nowrap;
   border: 1px solid transparent;
 }
+/* Status words are sentence case in the mockups; the shared .pill rule
+   capitalises every word, so opt out here. */
+.cm-status {
+  text-transform: none;
+}
 .cm-status .icon,
 .cm-ota .icon {
   width: 0.85rem;

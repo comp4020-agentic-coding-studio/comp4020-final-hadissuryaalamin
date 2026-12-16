@@ -30,7 +30,7 @@ Records who ran each step and task, and every approved or unapproved deviation f
 | T09d | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | Two runs: lost password, unchecked iframe address and lost focus found in review |
 | T10a | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | Two runs. First hit the turn limit with 12 failing tests; fix run corrected tests. Real bug proven by 9 bookings tests: new booking left property_id unset in conflict evaluation (bookings.ts) |
 | T10b | OpenRouter @preset/coding-execute through headless Claude Code, reviewed by Claude Sonnet 5.5 | see git log | Running-server contract suite `spec/channel-manager.test.ts` plus frontdesk boundary checks in the stocktake, assistant, realtime and session specs. No production code changed |
-| T11 | Checks run by Claude Sonnet 5.5; visual review by OpenRouter @preset/ui-design-review; fixes by @preset/coding-execute | see git log | Step 6 found 7 actionable differences (bare headers, bare filter row, calendar controls placement and one-row range nav at 390, short mobile tab label, stat card casing, tile date casing). All fixed and re-captured. Shell-wide differences recorded in mockups/README.md |
+| T11 | Checks run by Claude Sonnet 5.5; visual review by OpenRouter @preset/ui-design-review; fixes by @preset/coding-execute | see git log | Step 6 found 7 actionable differences (bare headers, bare filter row, calendar controls placement and one-row range nav at 390, short mobile tab label, stat card casing, tile date casing). Round 2 of the review (preset) confirmed all 7 fixed and found 3 more real ones (tab style, select chevron and clipped search placeholder, pill casing), fixed and re-captured. Left on purpose: Accounts Status column, Properties 390 button layout. Shell-wide differences recorded in mockups/README.md |
 
 ## Decisions recorded outside the plan
 
@@ -57,3 +57,6 @@ Verified by `scripts/workflow-preflight.ts` before the step started.
 | 2026-12-16 04:37 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
 | 2026-12-16 04:41 | 6 Visual review | @preset/ui-design-review (*) | nvidia/nemotron-3.5-super-vl:free | PASS |
 | 2026-12-16 04:49 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
+| 2026-12-16 04:59 | 7 Final review and merge | claude-opus-* | claude-sonnet-5-5 | FAIL |
+| 2026-12-16 05:07 | 6 Visual review | @preset/ui-design-review (*) | nvidia/nemotron-3.5-super-vl:free | PASS |
+| 2026-12-16 05:11 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
