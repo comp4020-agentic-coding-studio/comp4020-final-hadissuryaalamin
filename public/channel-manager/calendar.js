@@ -227,16 +227,18 @@
       '<div class="cm-calendar-head-text"><h1>Calendar</h1>' +
       '<p class="cm-subtitle">' + C.escape(subtitle) + "</p></div>" +
       '<div class="cm-calendar-controls">' +
-      '<div class="cm-field cm-property-field"><label for="cm-calendar-property">Property</label>' +
+      '<div class="cm-field cm-property-field"><label class="visually-hidden" for="cm-calendar-property">Property</label>' +
       '<select id="cm-calendar-property" data-property>' +
       (options || '<option value="">No properties</option>') +
       "</select></div>" +
       '<div class="cm-range-nav" role="group" aria-label="Date range">' +
-      '<button type="button" class="cm-btn" data-action="previous-range">' + C.icon("back") +
-      "<span>Previous 14 days</span></button>" +
-      '<button type="button" class="cm-btn" data-action="today-range">Today</button>' +
-      '<button type="button" class="cm-btn" data-action="next-range"><span>Next 14 days</span>' +
-      C.icon("chevron") + "</button></div>" +
+      '<button type="button" class="cm-btn" data-action="previous-range" aria-label="Previous 14 days">' +
+      C.icon("back") + '<span class="cm-range-long">Previous 14 days</span>' +
+      '<span class="cm-range-short" aria-hidden="true">Prev 14</span></button>' +
+      '<button type="button" class="cm-btn" data-action="today-range" aria-label="Today">Today</button>' +
+      '<button type="button" class="cm-btn" data-action="next-range" aria-label="Next 14 days">' +
+      '<span class="cm-range-long">Next 14 days</span>' +
+      '<span class="cm-range-short" aria-hidden="true">Next 14</span>' + C.icon("chevron") + "</button></div>" +
       "</div></header>"
     );
   }

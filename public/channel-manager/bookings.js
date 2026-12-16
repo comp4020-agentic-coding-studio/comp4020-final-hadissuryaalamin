@@ -132,12 +132,12 @@
     const conflicts = Number(summary.conflicts) || 0;
     return (
       '<div class="cm-stat-grid">' +
-      '<div class="cm-stat"><span class="cm-stat-label">Connected</span><span class="cm-stat-number">' +
-      connected + '</span><span class="cm-stat-unit">of ' + total + ' properties</span></div>' +
-      '<div class="cm-stat"><span class="cm-stat-label">Arrivals</span><span class="cm-stat-number">' +
-      arrivals + '</span><span class="cm-stat-unit">next 14 days</span></div>' +
-      '<div class="cm-stat' + (conflicts > 0 ? " cm-stat-danger" : "") + '"><span class="cm-stat-label">Conflicts</span><span class="cm-stat-number">' +
-      conflicts + '</span><span class="cm-stat-unit">needs action</span></div>' +
+      '<div class="cm-stat"><span class="cm-stat-label">Connected</span><span class="cm-stat-line"><span class="cm-stat-number">' +
+      connected + '</span><span class="cm-stat-unit">of ' + total + ' properties</span></span></div>' +
+      '<div class="cm-stat"><span class="cm-stat-label">Arrivals</span><span class="cm-stat-line"><span class="cm-stat-number">' +
+      arrivals + '</span><span class="cm-stat-unit">next 14 days</span></span></div>' +
+      '<div class="cm-stat' + (conflicts > 0 ? " cm-stat-danger" : "") + '"><span class="cm-stat-label">Conflicts</span><span class="cm-stat-line"><span class="cm-stat-number">' +
+      conflicts + '</span><span class="cm-stat-unit">needs action</span></span></div>' +
       "</div>"
     );
   }
@@ -217,11 +217,11 @@
       : "";
     return (
       '<div class="cm-filter-bar cm-bookings-filters">' +
-      '<div class="cm-field"><label for="cm-property-filter">Property</label>' +
+      '<div class="cm-field"><label class="visually-hidden" for="cm-property-filter">Property</label>' +
       '<select id="cm-property-filter" data-filter="propertyId">' + propertyOptions + "</select></div>" +
-      '<div class="cm-field"><label for="cm-status-filter">Status</label>' +
+      '<div class="cm-field"><label class="visually-hidden" for="cm-status-filter">Status</label>' +
       '<select id="cm-status-filter" data-filter="status">' + statusOptions + "</select></div>" +
-      '<div class="cm-field cm-date-field"><span class="cm-field-label" id="cm-date-label">Date range</span>' +
+      '<div class="cm-field cm-date-field"><span class="cm-field-label visually-hidden" id="cm-date-label">Date range</span>' +
       '<button type="button" class="cm-date-button" data-action="toggle-dates" aria-expanded="' +
       (state.datePanelOpen ? "true" : "false") + '" aria-labelledby="cm-date-label cm-date-value">' +
       C.icon("calendar") + '<span id="cm-date-value">' + C.escape(dateFilterLabel(state.filters)) + "</span>" +
@@ -230,7 +230,7 @@
       (state.filters.conflictOnly ? "true" : "false") + '" data-action="toggle-conflicts">' +
       '<span class="cm-switch-track" aria-hidden="true"><span class="cm-switch-knob"></span></span>' +
       C.icon("alert") + "<span>Conflicts only</span></button>" +
-      '<div class="cm-field cm-search-field"><label for="cm-search">Search</label>' +
+      '<div class="cm-field cm-search-field"><label class="visually-hidden" for="cm-search">Search</label>' +
       '<span class="cm-search-wrap">' + C.icon("search") +
       '<input id="cm-search" type="search" data-search placeholder="Search guest or OTA code" ' +
       'aria-label="Search guest or OTA code" value="' + C.escape(state.filters.q) + '"></span></div>' +

@@ -164,6 +164,8 @@ the existing Preview entries. Do not include the owner/import environment file.
 | `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_MODEL` | Independently owned provider credentials and selected model |
 | `ANTHROPIC_BASE_URL` | Only when the selected provider requires a custom endpoint |
 | `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, `SLACK_CHANNEL_ID` | Owned app/workspace configuration |
+| `CHANNEX_API_KEY`, `CHANNEX_BASE_URL`, `CHANNEX_APP_URL` | Channel Manager only. Key is owner-held; without it the Channel Manager answers 503 `channex_unconfigured` for Channex calls |
+| `CHANNEX_WEBHOOK_SECRET` | Channel Manager only. Shared secret sent as `x-channex-webhook-secret`; unset refuses every webhook |
 | `NODE_OPTIONS` | `--experimental-require-module` for the current dependency graph |
 | `ASSISTANT_TEST_STUB`, `SLACK_TEST_STUB` | Absent in Production |
 | `SEED_ADMIN_*` | Do not rely on these to reset an imported account |

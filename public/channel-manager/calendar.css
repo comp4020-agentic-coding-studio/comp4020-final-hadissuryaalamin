@@ -27,7 +27,7 @@
 .cm-calendar-controls {
   display: flex;
   gap: 0.75rem;
-  align-items: flex-end;
+  align-items: center;
   flex-wrap: wrap;
 }
 .cm-property-field {
@@ -52,6 +52,9 @@
 .cm-range-nav .cm-btn .icon {
   width: 1.05rem;
   height: 1.05rem;
+}
+.cm-range-short {
+  display: none;
 }
 .cm-range-nav [data-action="today-range"] {
   background: var(--green-50);
@@ -129,6 +132,8 @@
   margin: 0;
   font-size: 0.95rem;
   font-weight: 800;
+  letter-spacing: -0.01em;
+  text-transform: none;
   color: var(--text);
 }
 .cm-day .cm-status {
@@ -354,9 +359,18 @@
   }
   .cm-range-nav {
     justify-content: space-between;
+    flex-wrap: nowrap;
   }
   .cm-range-nav .cm-btn {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .cm-range-long {
+    display: none;
+  }
+  .cm-range-short {
+    display: inline;
   }
   .cm-calendar-grid {
     grid-template-columns: minmax(0, 1fr);

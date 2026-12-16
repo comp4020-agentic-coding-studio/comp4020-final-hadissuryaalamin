@@ -145,7 +145,7 @@ describe("shared shell navigation", () => {
     ]);
     // On a phone the Admin tab bar shows the first four items.
     const mobile = navLinks(dom, ".mobile-nav");
-    expect(mobile.map((link) => link.textContent)).toEqual(["Bookings", "Calendar", "Properties & OTAs", "Accounts"]);
+    expect(mobile.map((link) => link.textContent)).toEqual(["Bookings", "Calendar", "Properties", "Accounts"]);
   });
 
   it("adds the top-level Channels entry after Stocktake for Admin", () => {

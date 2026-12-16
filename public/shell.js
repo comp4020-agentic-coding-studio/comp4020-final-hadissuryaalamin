@@ -81,7 +81,7 @@
     "channel-manager": [
       ["bookings", "/cm-bookings.html", "Bookings", "bed"],
       ["calendar", "/cm-calendar.html", "Calendar", "calendar"],
-      ["properties", "/cm-properties.html", "Properties & OTAs", "channels"],
+      ["properties", "/cm-properties.html", "Properties & OTAs", "channels", "Properties"],
       ["accounts", "/cm-accounts.html", "Accounts", "user"],
       ["admin", "/admin.html", "Administration", "shield"],
     ],
@@ -238,11 +238,11 @@
     return "";
   }
 
-  function navHtml(items) {
+  function navHtml(items, shortLabels) {
     return items
       .map(
-        ([key, href, label, ic]) =>
-          `<a href="${href}"${key === page ? ' aria-current="page"' : ""}>${icon(ic)}<span>${escapeHtml(label)}</span></a>`,
+        ([key, href, label, ic, short]) =>
+          `<a href="${href}"${key === page ? ' aria-current="page"' : ""}>${icon(ic)}<span>${escapeHtml(shortLabels && short ? short : label)}</span></a>`,
       )
       .join("");
   }
@@ -253,7 +253,7 @@
     // On a phone the Admin tab bar shows the first four items of the
     // channel-manager group, as the mockups do.
     const mobileItems = role === "channel-manager" ? items.slice(0, 4) : items;
-    mobileNav.innerHTML = navHtml(mobileItems);
+    mobileNav.innerHTML = navHtml(mobileItems, true);
     mobileNav.hidden = !revealed || items.length === 0;
     const homeHref = HOME_BY_ROLE[role] ?? "/home.html";
     document.getElementById("shell-brand").setAttribute("href", homeHref);

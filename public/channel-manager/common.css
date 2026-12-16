@@ -28,16 +28,12 @@
   min-height: 2.75rem;
 }
 
-/* Page header: title plus subtitle. */
+/* Page header: title plus subtitle, bare on the page background. */
 .cm-page-header {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  padding: 1.4rem 1.5rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-1);
+  padding: 0;
 }
 .cm-page-header h1 {
   margin: 0;
@@ -76,25 +72,26 @@
   line-height: 1;
 }
 .cm-stat .cm-stat-label {
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--text-muted);
 }
+.cm-stat .cm-stat-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
 
-/* Filter bar. */
+/* Filter bar: bare controls in one row. */
 .cm-filter-bar {
   display: flex;
   gap: 0.75rem;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  padding: 1rem 1.25rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-1);
+  padding: 0;
 }
 .cm-filter-bar .cm-field {
   display: grid;

@@ -51,10 +51,9 @@
   line-height: 1;
 }
 .cm-stat .cm-stat-unit {
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--text-muted);
 }
 .cm-stat-danger {
@@ -478,6 +477,9 @@
   }
   .cm-stat .cm-stat-number {
     font-size: 1.1rem;
+  }
+  .cm-stat .cm-stat-unit {
+    font-size: 0.72rem;
   }
   .cm-banner {
     flex-wrap: wrap;
