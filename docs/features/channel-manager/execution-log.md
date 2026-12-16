@@ -35,6 +35,7 @@ Records who ran each step and task, and every approved or unapproved deviation f
 ## Decisions recorded outside the plan
 
 - 16 December 2026: Booking detail is a drawer on desktop and a full screen on a phone. Connected counts only properties linked to Channex. See [mockups/README.md](mockups/README.md).
+- 16 December 2026: Step 7 final review runs in a headless Claude Code CLI session on `--model opus` (answered as `claude-opus-5-5`), delegated by the primary session, which runs on Sonnet 5.5. The user asked for this on 16 December 2026 and approved it. The review is read-only; fixes still go through step 5.
 
 ## Step checks
 
@@ -60,3 +61,4 @@ Verified by `scripts/workflow-preflight.ts` before the step started.
 | 2026-12-16 04:59 | 7 Final review and merge | claude-opus-* | claude-sonnet-5-5 | FAIL |
 | 2026-12-16 05:07 | 6 Visual review | @preset/ui-design-review (*) | nvidia/nemotron-3.5-super-vl:free | PASS |
 | 2026-12-16 05:11 | 5 Execution | @preset/coding-execute (*) | recursive/flint-v1.1:free | PASS |
+| 2026-12-16 05:43 | 7 Final review and merge | claude-opus-* | claude-opus-5-5 | PASS |
