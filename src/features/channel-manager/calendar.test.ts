@@ -70,7 +70,7 @@ describe("buildCalendarDays", () => {
     expect(result.bookings).toEqual([
       { id: 1, guest_name: "Jane Doe", ota_name: "Booking.com", check_in_date: "2026-12-24", check_out_date: "2026-12-26" },
     ]);
-    expect(result.blocks).toEqual([{ id: 2, kind: "maintenance", label: "Works" }]);
+    expect(result.blocks).toEqual([{ id: 2, kind: "maintenance", label: "Works", start_date: "2026-12-26", end_date: "2026-12-28" }]);
     expect(result.days.map((day) => [day.date, day.state, day.availability])).toEqual([
       ["2026-12-24", "booked", 0],
       ["2026-12-25", "booked", 0],
@@ -83,6 +83,21 @@ describe("buildCalendarDays", () => {
     expect(result.days[2]).toMatchObject({ booking: null, block: { id: 2, kind: "maintenance", label: "Works" } });
     expect(result.days[1]).toMatchObject({ rate: "240.00", min_stay_arrival: 2, stop_sell: true });
     expect(result.days[0]).toMatchObject({ rate: "150.00", min_stay_arrival: 1, stop_sell: false });
+  });
+
+  it("carries the real block dates on the top-level blocks and day blocks", () => {
+    const blocks = [{ id: 7, start_date: "2026-12-20", end_date: "2026-12-30", kind: "maintenance", label: "Works" }];
+    const result = buildCalendarDays("2026-12-24", "2026-12-28", [], blocks, [], { base_rate: 150, default_min_stay: 1 });
+    expect(result.blocks).toEqual([
+      { id: 7, kind: "maintenance", label: "Works", start_date: "2026-12-20", end_date: "2026-12-30" },
+    ]);
+    expect(result.days[0]?.block).toMatchObject({
+      id: 7,
+      kind: "maintenance",
+      label: "Works",
+      start_date: "2026-12-20",
+      end_date: "2026-12-30",
+    });
   });
 });
 
@@ -125,7 +140,7 @@ describe("getPropertyCalendar", () => {
     expect(view.bookings).toEqual([
       { id: 1, guest_name: "Jane Doe", ota_name: "Booking.com", check_in_date: "2026-12-24", check_out_date: "2026-12-26" },
     ]);
-    expect(view.blocks).toEqual([{ id: 2, kind: "maintenance", label: "Works" }]);
+    expect(view.blocks).toEqual([{ id: 2, kind: "maintenance", label: "Works", start_date: "2026-12-26", end_date: "2026-12-28" }]);
     expect(view.days.map((day) => [day.date, day.state, day.availability])).toEqual([
       ["2026-12-24", "booked", 0],
       ["2026-12-25", "booked", 0],

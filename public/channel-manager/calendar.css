@@ -1,0 +1,390 @@
+/* CM3 Calendar and ARI workspace (task T09c). Calendar-specific rules only;
+   shared tokens and .cm- classes come from style.css and
+   channel-manager/common.css. Light mode only, no animation. */
+
+.cm-calendar {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+/* Header: title, subtitle, property select and range navigator. */
+.cm-calendar-head {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.cm-calendar-head-text {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.cm-calendar-head .cm-subtitle {
+  max-width: 60ch;
+}
+.cm-calendar-controls {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.cm-property-field {
+  min-width: 14rem;
+}
+.cm-range-nav {
+  display: inline-flex;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+.cm-range-nav .cm-btn {
+  border-color: transparent;
+  background: transparent;
+}
+.cm-range-nav .cm-btn:hover {
+  background: var(--surface-sunk);
+}
+.cm-range-nav .cm-btn .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.cm-range-nav [data-action="today-range"] {
+  background: var(--green-50);
+  color: var(--green-900);
+}
+.cm-range-nav [data-action="today-range"]:hover {
+  background: var(--green-100);
+}
+
+/* Legend: each entry carries its status badge, so status is never colour
+   alone. */
+.cm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cm-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+/* Messages: saved confirmation and the pending-sync note. */
+.cm-calendar [data-cm-region="messages"] {
+  display: grid;
+  gap: 0.6rem;
+}
+.cm-calendar [data-cm-region="messages"]:empty {
+  display: none;
+}
+.cm-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.75rem;
+  background: var(--green-50);
+  border: 1px solid var(--green-100);
+  color: var(--green-900);
+  font-weight: 700;
+}
+.cm-saved .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.cm-sync-note {
+  margin: 0;
+}
+
+/* Day tiles: two weeks as a seven-column grid on desktop. */
+.cm-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+}
+.cm-day {
+  display: grid;
+  gap: 0.45rem;
+  align-content: start;
+  min-width: 0;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+.cm-day-date {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.cm-day .cm-status {
+  justify-self: start;
+}
+.cm-day-avail {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.cm-day-detail {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.84rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cm-day-rate {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.cm-day-booked {
+  background: var(--info-bg);
+  border-color: var(--info-border);
+}
+.cm-day-blocked {
+  background: var(--amber-50);
+  border-color: var(--amber-200);
+}
+.cm-day-stop_sell {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+}
+.cm-day-open {
+  background: var(--surface);
+}
+
+/* Calendar status badges: booked is blue, blocked amber, stop sell red. The
+   word and icon still carry the meaning, so colour is never the only cue. */
+.cm-calendar .cm-status.cm-booked {
+  color: var(--info-text);
+  background: var(--info-bg);
+  border-color: var(--info-border);
+}
+.cm-calendar .cm-status.cm-blocked {
+  color: var(--amber-700);
+  background: var(--amber-50);
+  border-color: var(--amber-200);
+}
+.cm-calendar .cm-status.cm-stop_sell {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+}
+
+/* Forms: rates and block cards side by side on desktop. */
+.cm-calendar-forms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  align-items: start;
+  min-width: 0;
+}
+.cm-calendar-forms[hidden] {
+  display: none;
+}
+.cm-cal-form-card {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1.25rem 1.35rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+.cm-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.cm-card-title .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--green-800);
+  flex: none;
+}
+.cm-cal-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  min-width: 0;
+}
+.cm-cal-form .cm-field {
+  min-width: 0;
+}
+.cm-cal-form .cm-switch,
+.cm-cal-form .cm-form-actions,
+.cm-cal-form .cm-banner {
+  grid-column: 1 / -1;
+}
+.cm-form-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Block card: the form and the active block list share one card. */
+.cm-calendar-block-col {
+  display: grid;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+.cm-calendar-block-col .cm-cal-form-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.cm-blocks {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.35rem 1.25rem;
+  border-top: 1px solid var(--border);
+}
+.cm-blocks-title {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.cm-block-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cm-block-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 0.9rem;
+  background: var(--amber-50);
+  border: 1px solid var(--amber-200);
+  border-radius: var(--radius);
+}
+.cm-block-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.cm-block-text strong {
+  color: var(--amber-700);
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+.cm-block-text span {
+  color: var(--text-body);
+  font-size: 0.82rem;
+}
+.cm-block-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.cm-btn-danger {
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background: var(--surface);
+}
+.cm-btn-danger:hover {
+  background: var(--danger-soft);
+}
+.cm-block-confirm {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.cm-block-confirm-text {
+  color: var(--danger);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.cm-blocks-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+/* Phone: agenda list of day cards, then the forms stacked. */
+@media (max-width: 900px) {
+  .cm-calendar-forms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .cm-calendar-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cm-calendar-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cm-property-field {
+    min-width: 0;
+  }
+  .cm-range-nav {
+    justify-content: space-between;
+  }
+  .cm-range-nav .cm-btn {
+    flex: 1 1 auto;
+  }
+  .cm-calendar-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+  .cm-day {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "date status rate"
+      "avail detail detail";
+    align-items: center;
+    padding: 0.75rem 0.9rem;
+  }
+  .cm-day-date {
+    grid-area: date;
+  }
+  .cm-day .cm-status {
+    grid-area: status;
+  }
+  .cm-day-avail {
+    grid-area: avail;
+  }
+  .cm-day-detail {
+    grid-area: detail;
+  }
+  .cm-day-rate {
+    grid-area: rate;
+    text-align: right;
+    white-space: nowrap;
+  }
+}

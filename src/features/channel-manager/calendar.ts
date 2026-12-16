@@ -56,6 +56,8 @@ export type BlockBar = {
   id: number;
   kind: string;
   label: string;
+  start_date: string;
+  end_date: string;
 };
 
 export type Day = {
@@ -113,7 +115,13 @@ export function buildCalendarDays(
     }));
   const blockBars: BlockBar[] = blocks
     .filter((block) => block.start_date <= to && block.end_date > from)
-    .map((block) => ({ id: block.id, kind: block.kind, label: block.label }));
+    .map((block) => ({
+      id: block.id,
+      kind: block.kind,
+      label: block.label,
+      start_date: block.start_date,
+      end_date: block.end_date,
+    }));
   const days: Day[] = enumerateDates(from, to).map((date) => {
     const state = dayState(date, stays, blocks);
     const ariDay = ariDays.find((day) => day.date === date) ?? { date, rate: null, min_stay_arrival: null, stop_sell: false };
@@ -136,7 +144,9 @@ export function buildCalendarDays(
             check_out_date: booking.check_out_date,
           }
         : null,
-      block: block ? { id: block.id, kind: block.kind, label: block.label } : null,
+      block: block
+        ? { id: block.id, kind: block.kind, label: block.label, start_date: block.start_date, end_date: block.end_date }
+        : null,
     };
   });
   return { days, bookings, blocks: blockBars };
