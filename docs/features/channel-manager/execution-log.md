@@ -35,7 +35,7 @@ Records who ran each step and task, and every approved or unapproved deviation f
 ## Decisions recorded outside the plan
 
 - 16 December 2026: Booking detail is a drawer on desktop and a full screen on a phone. Connected counts only properties linked to Channex. See [mockups/README.md](mockups/README.md).
-- 16 December 2026: Step 7 final review runs in a headless Claude Code CLI session on `--model opus` (answered as `claude-opus-5-5`), delegated by the primary session, which runs on Sonnet 5.5. The user asked for this on 16 December 2026 and approved it. The review is read-only; fixes still go through step 5.
+- 16 December 2026: Step 7 final review runs in a headless Claude Code CLI session on `--model opus` (answered as `claude-opus-5-5`), delegated by the primary session, which runs on Sonnet 5.5. The user asked for this on 16 December 2026 and approved it. The review is read-only; fixes still go through step 5. Update: the review ran as a Claude Code subagent (`model: opus`, answered as `claude-opus-5-5`) inside the primary session at the user's request, not as a separate CLI session.
 
 ## Step checks
 
